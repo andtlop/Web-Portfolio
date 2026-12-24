@@ -1,0 +1,6 @@
+# Si encuentras un fallo de seguridad en esta web, cuéntamelo. Se agradece de verdad.
+Contact: https://github.com/andtlop
+Expires: 2027-12-31T23:00:00.000Z
+Preferred-Languages: es, en
+
+# Y si vienes de /humans.txt: el cuarto planeta tiene tres rayas de cobertura.
