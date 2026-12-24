@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="iaw">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docker, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Implantación de aplicaciones web: qué es Docker, cómo se instala en Debian y cómo se levanta Apache con PHP, MySQL y phpMyAdmin con Docker Compose.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="docker">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>Docker</h1>
+    <p class="intro">Lo justo para tener Apache con PHP, MySQL y phpMyAdmin funcionando con una sola orden. Es el entorno en el que se hace después todo lo de PHP.</p>
+  </header>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="Qué es Docker" data-grupo="Docker" data-grupo-texto="Son cuatro ideas, la instalación, un proyecto con tres contenedores y una docena de órdenes." data-resumen="Contenedores, imágenes y en qué se diferencian de una máquina virtual" id="que-es">
+<h2>Qué es Docker</h2>
+<p class="intro">Una plataforma que mete una aplicación en un paquete, el contenedor, junto con todo lo que necesita para funcionar: código, librerías, dependencias y configuración.</p>
+<div class="columnas">
+<div><h3>Máquina virtual</h3>
+<ul>
+<li>Lleva un sistema operativo completo.</li>
+<li>Un hipervisor virtualiza el hardware.</li>
+<li>Tarda minutos en arrancar y gasta más memoria y disco.</li>
+<li>El aislamiento es muy fuerte, a nivel de hardware.</li>
+</ul>
+</div>
+<div><h3>Contenedor</h3>
+<ul>
+<li>Usa el kernel del sistema anfitrión.</li>
+<li>Los gestiona Docker Engine.</li>
+<li>Arranca casi al instante y gasta muy poco.</li>
+<li>El aislamiento es a nivel de proceso.</li>
+</ul>
+</div>
+</div>
+<dl>
+<div><dt>Imagen</dt><dd>La plantilla: sistema base, dependencias, configuración y código. Una foto congelada del sistema preparado.</dd></div>
+<div><dt>Contenedor</dt><dd>Una imagen en ejecución. Tiene estado y se puede arrancar, parar y borrar sin tocar el sistema anfitrión.</dd></div>
+<div><dt>Servicio</dt><dd>El programa que hay dentro del contenedor y que se ofrece por la red.</dd></div>
+<div><dt>Docker Compose</dt><dd>Describe todos los servicios, redes y volúmenes en un fichero, <code>docker-compose.yml</code>, y los levanta con una sola orden.</dd></div>
+</dl>
+<p>En clase se usa porque el entorno es el mismo para todo el grupo, con las mismas versiones de Apache, PHP y la base de datos, porque no toca nada del sistema y porque se levanta o se destruye en segundos.</p>
+</section>
+<section class="tema" data-corto="Instalarlo en Debian" data-resumen="Añadir el repositorio de Docker, instalarlo y usarlo sin sudo" id="instalar">
+<h2>Instalarlo en Debian</h2>
+<p class="intro">Se instala desde el repositorio de Docker, así que primero hay que añadir su clave y su dirección.</p>
+<pre data-lang="bash"><code>sudo apt update &amp;&amp; sudo apt upgrade -y
+sudo apt install -y ca-certificates curl gnupg
+
+# la clave con la que están firmados los paquetes
+sudo install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/debian/gpg | sudo gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+sudo chmod a+r /etc/apt/keyrings/docker.gpg
+
+# el repositorio
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/debian $(. /etc/os-release &amp;&amp; echo $VERSION_CODENAME) stable" | sudo tee /etc/apt/sources.list.d/docker.list
+
+# Docker y Compose
+sudo apt update
+sudo apt install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin</code></pre>
+<pre data-lang="bash"><code>docker version                      # la versión instalada
+sudo docker run hello-world         # si saluda, funciona
+sudo usermod -aG docker $USER       # para no tener que poner sudo en cada orden</code></pre>
+</section>
+<section class="tema" data-corto="El proyecto LAMP" data-resumen="Los tres contenedores, sus ficheros y lo que hay que cambiar en cada uno" id="lamp">
+<h2>Apache, PHP y MySQL con Compose</h2>
+<p class="intro">Un contenedor para la web, otro para la base de datos y otro para phpMyAdmin.</p>
+<pre data-lang="bash"><code>git clone https://github.com/jersonmartinez/docker-lamp.git</code></pre>
+<table>
+<thead><tr><th>En la carpeta</th><th>Qué es</th></tr></thead>
+<tbody>
+<tr><td><code>docker-compose.yml</code></td><td>Los tres servicios, las redes y el volumen</td></tr>
+<tr><td><code>Dockerfile</code></td><td>Cómo se construye la imagen de la web</td></tr>
+<tr><td><code>.env</code></td><td>Los puertos, las claves y los límites de PHP. Se crea copiando <code>.env.example</code></td></tr>
+<tr><td><code>www/</code></td><td>Las páginas. <code>www/miweb/hola.html</code> se ve en <code>http://localhost/miweb/hola.html</code></td></tr>
+<tr><td><code>dump/</code></td><td>Los <code>.sql</code> que se cargan al crear la base de datos</td></tr>
+</tbody>
+</table>
+<h3>Los servicios</h3>
+<pre class="nocopy"><code>  navegador
+     |                     red frontend            red backend, interna
+     |
+     +-- localhost:80 ----&gt; [ www ] --------------------+
+     |                      Apache y PHP                |
+     |                                                  v
+     +-- localhost:8080 --&gt; [ phpmyadmin ] ----------&gt; [ db ] ---- volumen
+                                                       MySQL       persistent</code></pre>
+<pre class="explicado" data-fichero="docker-compose.yml" data-lang="yaml">services:
+  db:
+    image: mysql:8.0                          § Una imagen ya hecha.
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MYSQL_PORT}:3306"        § A la izquierda, el puerto de mi equipo. A la derecha, el del contenedor.
+    environment:                              § Los valores entre llaves salen del fichero `.env`.
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes:
+      - ./dump:/docker-entrypoint-initdb.d:ro § Los `.sql` de esta carpeta crean la base de datos.
+      - ./conf:/etc/mysql/conf.d:ro
+      - persistent:/var/lib/mysql             § Aquí se guardan los datos.
+    networks:
+      - backend
+    healthcheck:                              § Pregunta cada 10 segundos si MySQL funciona.
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  www:
+    build:                                    § Esta imagen no se descarga: se construye con el `Dockerfile`.
+      context: .
+      args:                                   § Los límites de PHP, que también vienen de `.env`.
+        PHP_MEMORY_LIMIT: ${PHP_MEMORY_LIMIT}
+        PHP_MAX_EXECUTION_TIME: ${PHP_MAX_EXECUTION_TIME}
+        PHP_UPLOAD_MAX_FILESIZE: ${PHP_UPLOAD_MAX_FILESIZE}
+        PHP_POST_MAX_SIZE: ${PHP_POST_MAX_SIZE}
+    restart: unless-stopped
+    environment:
+      MYSQL_HOST: ${MYSQL_HOST}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    ports:
+      - "127.0.0.1:${APACHE_PORT}:80"
+    volumes:
+      - ./www:/var/www/html                   § Las dos carpetas están sincronizadas: lo que cambies se ve al recargar.
+    depends_on:
+      db:
+        condition: service_healthy            § No arranca hasta que la base de datos responde.
+    networks:
+      - frontend
+      - backend
+
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin:latest
+    restart: unless-stopped
+    environment:
+      PMA_HOST: ${PMA_HOST}
+      PMA_USER: ${PMA_USER}
+      PMA_PASSWORD: ${PMA_PASSWORD}
+      UPLOAD_LIMIT: ${PHP_UPLOAD_MAX_FILESIZE}
+    ports:
+      - "127.0.0.1:${PHPMYADMIN_PORT}:80"     § Por dentro también usa el 80, y por fuera otro para no chocar con la web.
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - frontend
+      - backend
+
+networks:
+  frontend:
+    driver: bridge
+  backend:
+    driver: bridge
+    internal: true                            § Sin salida al exterior.
+
+volumes:
+  persistent:</pre>
+<div class="pestanas sueltas">
+<section data-titulo=".env">
+<pre data-fichero=".env" data-lang="conf"><code>MYSQL_HOST=db
+MYSQL_DATABASE=tienda
+MYSQL_USER=dbuser
+MYSQL_PASSWORD=pon-una-clave
+MYSQL_ROOT_PASSWORD=pon-otra-clave
+
+PMA_HOST=db
+PMA_USER=root
+PMA_PASSWORD=la-misma-de-root
+
+APACHE_PORT=80
+MYSQL_PORT=3306
+PHPMYADMIN_PORT=8080
+
+PHP_MEMORY_LIMIT=256M
+PHP_MAX_EXECUTION_TIME=30
+PHP_UPLOAD_MAX_FILESIZE=20M
+PHP_POST_MAX_SIZE=20M</code></pre>
+<p>El servidor de la base de datos se llama <code>db</code>, que es el nombre del servicio. Desde PHP se conecta a ese nombre y no a <code>localhost</code>.</p>
+</section>
+<section data-titulo="Dockerfile">
+<pre data-fichero="Dockerfile" data-lang="docker"><code>FROM php:8.2-apache
+
+ARG PHP_MEMORY_LIMIT=256M
+ARG PHP_MAX_EXECUTION_TIME=30
+ARG PHP_UPLOAD_MAX_FILESIZE=20M
+ARG PHP_POST_MAX_SIZE=20M
+
+# MySQLi para PHP y curl para las comprobaciones de salud
+RUN apt-get update \
+    &amp;&amp; apt-get install -y --no-install-recommends curl \
+    &amp;&amp; rm -rf /var/lib/apt/lists/* \
+    &amp;&amp; docker-php-ext-install mysqli
+
+# Configuración de PHP
+RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+RUN echo "memory_limit = ${PHP_MEMORY_LIMIT}" &gt; "$PHP_INI_DIR/conf.d/custom.ini" \
+    &amp;&amp; echo "max_execution_time = ${PHP_MAX_EXECUTION_TIME}" &gt;&gt; "$PHP_INI_DIR/conf.d/custom.ini" \
+    &amp;&amp; echo "upload_max_filesize = ${PHP_UPLOAD_MAX_FILESIZE}" &gt;&gt; "$PHP_INI_DIR/conf.d/custom.ini" \
+    &amp;&amp; echo "post_max_size = ${PHP_POST_MAX_SIZE}" &gt;&gt; "$PHP_INI_DIR/conf.d/custom.ini" \
+    &amp;&amp; echo "display_errors = On" &gt;&gt; "$PHP_INI_DIR/conf.d/custom.ini" \
+    &amp;&amp; echo "display_startup_errors = On" &gt;&gt; "$PHP_INI_DIR/conf.d/custom.ini" \
+    &amp;&amp; echo "error_reporting = E_ALL" &gt;&gt; "$PHP_INI_DIR/conf.d/custom.ini"
+
+# Configuración de Apache
+RUN a2enmod rewrite headers ssl
+RUN sed -i 's/ServerTokens OS/ServerTokens Prod/' /etc/apache2/conf-available/security.conf \
+    &amp;&amp; sed -i 's/ServerSignature On/ServerSignature Off/' /etc/apache2/conf-available/security.conf
+
+# Usuario y permisos
+RUN useradd -r -u 1000 -g www-data webuser
+RUN mkdir -p /var/log/php \
+    &amp;&amp; chown -R webuser:www-data /var/log/php \
+    &amp;&amp; chmod 755 /var/log/php
+RUN chown -R webuser:www-data /var/www/html \
+    &amp;&amp; chmod -R 750 /var/www/html
+
+USER webuser</code></pre>
+<ul>
+<li>Parte de una imagen que ya trae Apache y PHP 8.2.</li>
+<li>Las tres líneas de errores hacen que los avisos de PHP salgan en el navegador, que es lo cómodo para programar.</li>
+<li>Los módulos son para las direcciones amigables, las cabeceras HTTP y HTTPS.</li>
+<li><code>ServerTokens</code> y <code>ServerSignature</code> esconden la versión del servidor.</li>
+<li><code>webuser</code> tiene el UID 1000, el mismo que mi usuario de Debian. Así no hay problemas de permisos con los ficheros compartidos, y el contenedor no se ejecuta como root.</li>
+</ul>
+</section>
+<section data-titulo="Solo PHP">
+<p>Para el tema de PHP no hacen falta ni MySQL ni phpMyAdmin. Se deja un único servicio en el <code>docker-compose.yml</code>:</p>
+<pre data-fichero="docker-compose.yml" data-lang="yaml"><code>services:
+  www:
+    build:
+      context: .
+      args:
+        PHP_MEMORY_LIMIT: ${PHP_MEMORY_LIMIT}
+        PHP_MAX_EXECUTION_TIME: ${PHP_MAX_EXECUTION_TIME}
+        PHP_UPLOAD_MAX_FILESIZE: ${PHP_UPLOAD_MAX_FILESIZE}
+        PHP_POST_MAX_SIZE: ${PHP_POST_MAX_SIZE}
+    ports:
+      - "127.0.0.1:${APACHE_PORT}:80"
+    volumes:
+      - ./www:/var/www/html
+    restart: unless-stopped</code></pre>
+<p>Y se quitan los contenedores que sobran con <code>docker compose down --volumes --remove-orphans</code>.</p>
+</section>
+</div>
+</section>
+<section class="tema" data-corto="Órdenes y preguntas" data-resumen="Lo que se escribe cada día y las preguntas de la tarea" id="ordenes">
+<h2>Órdenes y preguntas</h2>
+<p class="intro">Todas se ejecutan dentro de la carpeta del proyecto, donde está el <code>docker-compose.yml</code>.</p>
+<table data-tapa="1" data-tapa-t="Tapar las órdenes">
+<thead><tr><th>Orden</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>docker compose up -d</code></td><td>Levanta los servicios en segundo plano</td></tr>
+<tr><td><code>docker compose ps</code></td><td>Enseña los contenedores y su estado</td></tr>
+<tr><td><code>docker compose logs -f</code></td><td>Enseña los errores en tiempo real. Con el nombre de un servicio detrás, como <code>db</code>, solo los suyos</td></tr>
+<tr><td><code>docker compose stop</code></td><td>Los para</td></tr>
+<tr><td><code>docker compose build</code></td><td>Vuelve a construir la imagen</td></tr>
+<tr><td><code>docker compose up -d --build</code></td><td>La construye y levanta los servicios</td></tr>
+<tr><td><code>docker compose down --remove-orphans</code></td><td>Borra los contenedores, también los de servicios que ya no están en el fichero</td></tr>
+<tr><td><code>docker compose down -v</code></td><td>Borra además los volúmenes, es decir, los datos</td></tr>
+</tbody>
+</table>
+<p>La web queda en <code>http://localhost/</code> y phpMyAdmin en <code>http://localhost:8080</code>.</p>
+<div class="trampa"><b>La base de datos no cambia.</b> Para cargar otro <code>.sql</code> hay que ponerlo en <code>dump/</code> y empezar de cero con <code>docker compose down -v</code> y <code>docker compose up -d --build</code>.</div>
+<h3>Preguntas de la tarea</h3>
+<details><summary>¿Para qué sirve el <code>-d</code> de <code>docker compose up -d</code>?</summary>
+<p>Es de <em>detach</em>. Los contenedores se quedan en segundo plano y la terminal queda libre.</p>
+</details>
+<details><summary>Apago la máquina virtual y la enciendo. ¿Cómo sé si los servicios están activos?</summary>
+<p>Con <code>docker compose ps</code>, o abriendo la web en el navegador.</p>
+</details>
+<details><summary>¿Qué significa cada columna de <code>docker compose ps</code>?</summary>
+<ul>
+<li><code>NAME</code>: el nombre del contenedor.</li>
+<li><code>IMAGE</code>: la imagen de la que sale.</li>
+<li><code>COMMAND</code>: lo que se está ejecutando dentro.</li>
+<li><code>SERVICE</code>: el servicio del <code>docker-compose.yml</code> al que pertenece.</li>
+<li><code>CREATED</code>: cuándo se creó.</li>
+<li><code>STATUS</code>: si está funcionando. Si tiene <em>healthcheck</em>, dice también si está sano.</li>
+<li><code>PORTS</code>: los puertos publicados en nuestra máquina.</li>
+</ul>
+</details>
+<details><summary>¿Qué puerto usa cada servicio, y por qué phpMyAdmin usa otro?</summary>
+<p>La web el 80, MySQL el 3306 y phpMyAdmin el 8080. phpMyAdmin también es una web y por dentro usa el 80, pero en nuestra máquina ese ya lo tiene Apache.</p>
+</details>
+<details><summary>¿Cómo pongo la web en el puerto 8080?</summary>
+<p>Cambiando <code>APACHE_PORT</code> en <code>.env</code> y volviendo a levantar los servicios. Como el 8080 es el de phpMyAdmin, a ese hay que darle otro.</p>
+</details>
+<details><summary>¿Cuándo hace falta <code>docker compose build</code>?</summary>
+<p>La primera vez y cada vez que se cambia el <code>Dockerfile</code> o algo de la configuración que se copia en la imagen.</p>
+</details>
+<details><summary>¿Quién es <code>webuser</code>?</summary>
+<p>El usuario que se crea en el <code>Dockerfile</code> al construir la imagen. Existe dentro del contenedor, no en Debian, y tiene el mismo UID que mi usuario para que los dos puedan usar los ficheros de <code>www/</code>.</p>
+</details>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>

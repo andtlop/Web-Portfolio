@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="sri">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IIS en Windows Server, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Servicios de red: instalar IIS en Windows Server 2012, el sitio por defecto, directorios virtuales, páginas de error, restricciones por IP, autenticación, servidores virtuales y HTTPS, con las tareas resueltas.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>IIS en Windows Server</h1>
+    <p class="intro">El servidor web de Microsoft. Hace lo mismo que Apache, pero con ventanas en lugar de ficheros. La teoría de HTTP está en la página de <a href="apache.html">Apache</a>.</p>
+  </header>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="Instalarlo" data-grupo="Montarlo" data-grupo-texto="Instalarlo y configurar el sitio que ya trae." data-resumen="El rol, la consola, el orden en que manda cada configuración y el firewall" id="instalar">
+<h2>Instalarlo</h2>
+<p class="intro">Publica sitios por HTTP, HTTPS, FTP y SMTP. Se maneja desde una consola, y puede tener varios sitios en la misma máquina con una sola IP.</p>
+<ol class="pasos">
+<li><b>Administrador del servidor</b>, <b>Administrar</b>, <b>Agregar roles y características</b>.</li>
+<li>Marca <b>Servidor web (IIS)</b>.</li>
+<li>En los servicios de rol, abre <b>Seguridad</b> y marca <b>Autenticación básica</b>, <b>Autenticación implícita</b> y <b>Restricciones de IP y dominio</b>.</li>
+<li>Termina el asistente.</li>
+<li>Abre <b>Herramientas</b>, <b>Administrador de Internet Information Services (IIS)</b>.</li>
+</ol>
+<p>Si se te olvida alguna casilla, vuelve a entrar en el asistente y márcala.</p>
+<h3>Quién manda sobre quién</h3>
+<p>A la izquierda están el servidor, sus sitios y las carpetas de cada sitio. Al elegir uno, en el centro salen los iconos con sus opciones.</p>
+<pre class="nocopy"><code>   Servidor                 vale para todos los sitios
+     +-- Sitio              vale para todas sus carpetas
+           +-- Carpeta      vale solo para ella</code></pre>
+<p>Cada nivel <b>hereda</b> lo del anterior y puede cambiarlo. Antes de tocar nada, fíjate en qué está seleccionado a la izquierda: es donde se va a aplicar.</p>
+<h3>El firewall</h3>
+<p>Debería quedar abierto al instalar IIS. Si desde otra máquina no se ve:</p>
+<ol class="pasos">
+<li><b>Panel de control</b>, <b>Sistema y seguridad</b>, <b>Permitir una aplicación a través de Firewall de Windows</b>.</li>
+<li>Marca <b>Servicios de World Wide Web (HTTP)</b> en la columna <b>Privada</b>.</li>
+<li>Prueba desde otro equipo con <code>http://</code> y la IP del servidor.</li>
+</ol>
+</section>
+<section class="tema" data-corto="El sitio por defecto" data-resumen="Qué fichero sale, el listado, las páginas de error, el registro y los directorios virtuales" id="sitio">
+<h2>El sitio por defecto</h2>
+<p class="intro">Al instalar IIS ya hay un sitio creado, <b>Default Web Site</b>, con sus ficheros en <code>C:\inetpub\wwwroot</code>. La ruta se ve en <b>Configuración básica</b>.</p>
+<table data-tapa="2" data-tapa-t="Tapar para qué sirve">
+<thead><tr><th>Icono</th><th>Para qué sirve</th></tr></thead>
+<tbody>
+<tr><td><b>Documento predeterminado</b></td><td>Qué fichero se enseña cuando la dirección no dice ninguno</td></tr>
+<tr><td><b>Examen de directorios</b></td><td>Enseñar la lista de ficheros de la carpeta. Viene desactivado</td></tr>
+<tr><td><b>Páginas de errores</b></td><td>Cambiar la página de cada error, como el 404</td></tr>
+<tr><td><b>Registro</b></td><td>Dónde se guardan las visitas, en qué formato y cada cuánto se cambia de fichero</td></tr>
+<tr><td><b>Autenticación</b></td><td>Pedir usuario y contraseña</td></tr>
+<tr><td><b>Restricciones de direcciones IP y dominios</b></td><td>Dejar entrar o no según la IP</td></tr>
+<tr><td><b>Certificados de servidor</b></td><td>Los certificados para HTTPS. Solo está en el nivel del servidor</td></tr>
+</tbody>
+</table>
+<div class="trampa"><b>El listado no aparece.</b> Si en la carpeta hay un fichero que está en la lista de documentos predeterminados, IIS enseña ese fichero y no el listado. Quítalo de la lista o deshabilítala en esa carpeta.</div>
+<h3>Una página propia para un error</h3>
+<ol class="pasos">
+<li>Crea el fichero, por ejemplo <code>error404.html</code>, en la raíz del sitio.</li>
+<li>En <b>Páginas de errores</b>, modifica el 404.</li>
+<li>Elige <b>Ejecutar una dirección URL en este sitio</b> y escribe la ruta: <code>/error404.html</code>.</li>
+<li>En <b>Modificar configuración de característica</b>, elige <b>Páginas de errores personalizados</b>.</li>
+</ol>
+<p>Sin el último paso, desde el propio servidor se sigue viendo el error detallado de IIS.</p>
+<h3>Directorios virtuales</h3>
+<p>Son lo que en Apache es un <code>Alias</code>: una dirección del sitio que apunta a una carpeta que está en otra parte del disco.</p>
+<p>Clic derecho en el sitio, <b>Agregar directorio virtual</b>. En <b>Alias</b> va el nombre que se escribirá en el navegador, y en <b>Ruta de acceso física</b>, la carpeta de verdad.</p>
+<h3>El registro</h3>
+<p>Está en <code>C:\inetpub\logs\LogFiles\W3SVC1</code>.</p>
+</section>
+<section class="tema" data-corto="Quién puede entrar" data-resumen="Restricciones por IP y autenticación básica o implícita" id="acceso">
+<h2>Quién puede entrar</h2>
+<p class="intro">Se puede filtrar por la IP del visitante o pedirle un usuario. Y se puede hacer en todo el sitio o solo en una carpeta.</p>
+<h3>Por IP</h3>
+<p>En <b>Restricciones de direcciones IP y dominios</b> hay que decidir dos cosas.</p>
+<p>La primera es la regla general, en <b>Modificar configuración de característica</b>:</p>
+<table>
+<thead><tr><th>Acceso para clientes no especificados</th><th>Y después se añaden</th></tr></thead>
+<tbody>
+<tr><td><b>Denegar</b>: no entra nadie, salvo la lista</td><td>Entradas de <b>permiso</b></td></tr>
+<tr><td><b>Permitir</b>: entran todos, salvo la lista</td><td>Entradas de <b>denegación</b></td></tr>
+</tbody>
+</table>
+<p>La segunda, en la misma ventana, es qué error se enseña a quien se queda fuera:</p>
+<table>
+<thead><tr><th>Tipo de acción de denegación</th><th>Error</th></tr></thead>
+<tbody>
+<tr><td>No autorizado</td><td>401</td></tr>
+<tr><td>Prohibido</td><td>403</td></tr>
+<tr><td>No encontrado</td><td>404</td></tr>
+</tbody>
+</table>
+<div class="truco"><b>Permite también <code>127.0.0.1</code>.</b> Es la dirección del propio servidor cuando entras con <code>localhost</code>. Así funciona aunque cambie su IP.</div>
+<h3>Con usuario y contraseña</h3>
+<p>En <b>Autenticación</b>, <b>deshabilita la anónima</b> y habilita la que quieras usar:</p>
+<ul>
+<li><b>Autenticación básica</b>. La contraseña viaja casi en claro.</li>
+<li><b>Autenticación de texto implícita</b>. Es lo que en Apache se llama Digest, y va algo más protegida.</li>
+</ul>
+<div class="trampa"><b>Si la anónima sigue habilitada,</b> no se pide nada a nadie y parece que la otra no funciona.</div>
+<p>Entra cualquier usuario de Windows que tenga permiso de lectura sobre los ficheros. Para que solo entre uno, hay que quitar a los demás en los permisos <b>NTFS</b> de la carpeta.</p>
+<pre data-lang="powershell"><code>net user redes LaContraseñaQueElijas /add</code></pre>
+</section>
+<section class="tema" data-corto="Servidores virtuales" data-resumen="Un sitio con su dominio, el fichero hosts y un certificado autofirmado" id="sitios">
+<h2>Servidores virtuales y HTTPS</h2>
+<p class="intro">Un sitio nuevo con su propia carpeta y su propio dominio, en la misma máquina.</p>
+<p>Clic derecho en <b>Sitios</b>, <b>Agregar sitio web</b>:</p>
+<table>
+<thead><tr><th>Campo</th><th>Qué es</th></tr></thead>
+<tbody>
+<tr><td>Nombre del sitio</td><td>Para reconocerlo en la lista</td></tr>
+<tr><td>Ruta de acceso física</td><td>La carpeta con las páginas, el <code>DocumentRoot</code> de Apache</td></tr>
+<tr><td>Tipo</td><td><code>http</code> o <code>https</code></td></tr>
+<tr><td>Nombre de host</td><td>El dominio, por ejemplo <code>www.midominio.es</code></td></tr>
+</tbody>
+</table>
+<p>El dominio no existe de verdad, así que hay que apuntarlo en cada equipo desde el que se pruebe:</p>
+<table>
+<thead><tr><th>Sistema</th><th>Fichero</th></tr></thead>
+<tbody>
+<tr><td>Windows</td><td><code>C:\Windows\System32\drivers\etc\hosts</code></td></tr>
+<tr><td>Linux</td><td><code>/etc/hosts</code></td></tr>
+</tbody>
+</table>
+<p>Cada sitio se controla por separado, con <b>Iniciar</b>, <b>Detener</b> y <b>Reiniciar</b> en el menú de la derecha.</p>
+<h3>HTTPS</h3>
+<ol class="pasos">
+<li>Selecciona el <b>servidor</b>, a la izquierda, y abre <b>Certificados de servidor</b>.</li>
+<li><b>Crear un certificado autofirmado</b> y ponle un nombre.</li>
+<li>Selecciona el sitio, abre <b>Enlaces</b> y agrega uno de tipo <code>https</code>, puerto 443, con ese certificado.</li>
+</ol>
+<p>El navegador avisa de que el certificado no es de confianza, y es normal: lo has firmado tú.</p>
+<ul>
+<li>Si no aparece la opción de crearlo, falta instalar la <b>Consola de administración de IIS 6</b>, dentro de la compatibilidad con IIS 6.</li>
+<li>Para pasar de HTTP a HTTPS hace falta un módulo que no viene con Windows, <a href="https://www.iis.net/downloads/microsoft/url-rewrite" rel="noopener">URL Rewrite</a>. Se descarga de la web oficial.</li>
+</ul>
+</section>
+<section class="tema" data-corto="Lo mismo en Apache" data-resumen="Cómo se llama cada cosa en los dos servidores" id="equivalencias">
+<h2>Lo mismo en Apache</h2>
+<p class="intro">Si te sabes uno, te sabes el otro. Solo cambian los nombres.</p>
+<table data-tapa="2" data-tapa-t="Tapar IIS">
+<thead><tr><th>Apache</th><th>IIS</th></tr></thead>
+<tbody>
+<tr><td><code>DocumentRoot</code></td><td>Ruta de acceso física</td></tr>
+<tr><td><code>DirectoryIndex</code></td><td>Documento predeterminado</td></tr>
+<tr><td><code>Options Indexes</code></td><td>Examen de directorios</td></tr>
+<tr><td><code>ErrorDocument</code></td><td>Páginas de errores</td></tr>
+<tr><td><code>Alias</code></td><td>Directorio virtual</td></tr>
+<tr><td><code>Require ip</code></td><td>Restricciones de direcciones IP y dominios</td></tr>
+<tr><td><code>AuthType Basic</code></td><td>Autenticación básica</td></tr>
+<tr><td><code>AuthType Digest</code></td><td>Autenticación de texto implícita</td></tr>
+<tr><td><code>&lt;VirtualHost&gt;</code></td><td>Sitio web</td></tr>
+<tr><td><code>ServerName</code></td><td>Nombre de host</td></tr>
+</tbody>
+</table>
+<p>La diferencia más grande está en los usuarios. Apache los guarda en un fichero aparte, creado con <code>htpasswd</code>. IIS usa los del propio Windows.</p>
+</section>
+<section class="tema" data-corto="Tareas resueltas" data-grupo="Practicar" data-grupo-texto="Las tres tareas y un test." data-resumen="Configuración básica, restricciones y un sitio con HTTPS" id="tareas">
+<h2>Tareas resueltas</h2>
+<p class="intro">Las tres tareas, con los pasos que seguí.</p>
+<h3>Configuración básica</h3>
+<section class="ejercicio" data-nivel="Básico" id="i-1">
+<h4><i>1</i> El listado de una carpeta</h4>
+<p>Haz que el sitio por defecto enseñe la lista de ficheros, solo con la fecha larga y el nombre completo.</p>
+<details><summary>Ver la solución</summary>
+<p>En el sitio, <b>Examen de directorios</b>, <b>Habilitar</b>. Marca <b>Fecha</b>, <b>Fecha larga</b> y <b>Extensión</b>, y quita lo demás. Después deshabilita el documento predeterminado, porque si no saldría la página de inicio de IIS.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="i-2">
+<h4><i>2</i> Una página para el error 404</h4>
+<p>Cuando la ruta no exista, tiene que salir una página tuya.</p>
+<details><summary>Ver la solución</summary>
+<p>Crea el HTML dentro del sitio, y en <b>Páginas de errores</b> cambia el 404 para que ejecute su URL. Falta lo que más se olvida: en <b>Modificar configuración de característica</b>, elegir las páginas personalizadas.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="i-3">
+<h4><i>3</i> Otra página por defecto, en una sola carpeta</h4>
+<p>En el sitio hay una carpeta <code>prueba</code>. Al entrar en <code>http://localhost/prueba</code> tiene que salir <code>prueba.html</code>, y en el resto del sitio no puede cambiar nada.</p>
+<details><summary>Ver la solución</summary>
+<p>Selecciona <b>la carpeta</b> a la izquierda, no el sitio, y añade <code>prueba.html</code> en su <b>Documento predeterminado</b>. Si lo haces en el sitio, lo heredan todas las carpetas.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="i-4">
+<h4><i>4</i> Un directorio virtual</h4>
+<p><code>http://localhost/asir</code> tiene que enseñar <code>asir.html</code>, que está en <code>C:\asir</code>.</p>
+<details><summary>Ver la solución</summary>
+<ol class="pasos">
+<li>Crea la carpeta y el fichero.</li>
+<li>Clic derecho en el sitio, <b>Agregar directorio virtual</b>, con el alias <code>asir</code> y la ruta <code>C:\asir</code>.</li>
+<li>Selecciónalo y añade <code>asir.html</code> como documento predeterminado.</li>
+</ol>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="i-5">
+<h4><i>5</i> Un 404 distinto para ese directorio</h4>
+<p>Si la ruta que falla está dentro de <code>/asir</code>, tiene que salir otra página de error, guardada en <code>C:\asir</code>.</p>
+<details><summary>Una pista</summary>
+<p>La URL de la página de error siempre empieza desde la raíz del sitio.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<p>Con el directorio <code>asir</code> seleccionado, en sus <b>Páginas de errores</b>, cambia el 404 por <code>/asir/error404.html</code>. El error general del sitio se queda como estaba.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="i-6">
+<h4><i>6</i> Entrar desde el equipo anfitrión</h4>
+<p>Abre alguna de las páginas desde tu ordenador, no desde la máquina virtual.</p>
+<details><summary>Ver la solución</summary>
+<p>Pon la tarjeta de la máquina en <b>adaptador puente</b>, para que esté en la misma red que tu equipo. Mira su IP con <code>ipconfig</code> y escríbela en el navegador.</p>
+</details>
+</section>
+<h3>Restricciones de acceso</h3>
+<section class="ejercicio" data-nivel="Importante" id="i-7">
+<h4><i>7</i> Solo dos equipos</h4>
+<p>En la carpeta <code>privadoip</code> solo pueden entrar el propio servidor y el equipo anfitrión. A los demás les sale un 401.</p>
+<details><summary>Ver la solución</summary>
+<p>Con la carpeta seleccionada, en <b>Restricciones de direcciones IP y dominios</b>:</p>
+<ol class="pasos">
+<li>Dos entradas de permiso: <code>127.0.0.1</code> y la IP del anfitrión.</li>
+<li>En la configuración de la característica, acceso para clientes no especificados: <b>Denegar</b>.</li>
+<li>Tipo de acción de denegación: <b>No autorizado</b>.</li>
+</ol>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="i-8">
+<h4><i>8</i> Todos menos uno</h4>
+<p>En <code>privadoip2</code> entra cualquiera menos el equipo anfitrión, que recibe un 403.</p>
+<details><summary>Ver la solución</summary>
+<p>Al revés que la anterior: una entrada de <b>denegación</b> con la IP del anfitrión, los clientes no especificados en <b>Permitir</b> y la acción en <b>Prohibido</b>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="i-9">
+<h4><i>9</i> Con contraseña</h4>
+<p>A <code>privadoBasic</code> solo entra el usuario <code>redes</code>, con autenticación básica. Al entrar se ve el listado completo de la carpeta.</p>
+<details><summary>Ver la solución</summary>
+<ol class="pasos">
+<li>Crea el usuario con <code>net user redes LaContraseñaQueElijas /add</code>. Windows no la acepta si es demasiado simple o si lleva el nombre del usuario.</li>
+<li>En la carpeta, <b>Autenticación</b>: deshabilita la anónima y habilita la básica.</li>
+<li>Para que no entre ningún otro usuario de Windows, deja solo a <code>redes</code> en los permisos NTFS de la carpeta.</li>
+<li>En <b>Examen de directorios</b>, habilítalo con todas las opciones.</li>
+</ol>
+</details>
+</section>
+<h3>Un sitio completo</h3>
+<section class="ejercicio" data-nivel="Clave" id="i-10">
+<h4><i>10</i> Un dominio con HTTPS</h4>
+<p>Con el resto de sitios detenidos, crea uno para <code>www.midominio.es</code> que escuche en el 443 con un certificado autofirmado. Sus ficheros están en <code>C:\inetpub\midominio</code>, enseña por defecto <code>midominio.html</code> y tiene su propia página para el 404.</p>
+<details><summary>Ver la solución</summary>
+<ol class="pasos">
+<li>En el servidor, <b>Certificados de servidor</b>, crea el certificado autofirmado.</li>
+<li>Detén <b>Default Web Site</b>.</li>
+<li><b>Agregar sitio web</b>, con la ruta física, tipo <code>https</code>, puerto 443, nombre de host <code>www.midominio.es</code> y el certificado.</li>
+<li>Añade <code>midominio.html</code> como documento predeterminado.</li>
+<li>Crea el HTML del error, ponlo en el 404 y elige las páginas personalizadas.</li>
+<li>Apunta el dominio en el fichero <code>hosts</code>: <code>127.0.0.1 www.midominio.es</code>.</li>
+</ol>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="i-11">
+<h4><i>11</i> Una carpeta de fuera, con contraseña</h4>
+<p>En ese sitio, <code>/virtual</code> enseña el contenido de <code>C:\virtual</code>, solo con la fecha y el nombre completo, y pide usuario con autenticación básica.</p>
+<details><summary>Ver la solución</summary>
+<p>Un directorio virtual con el alias <code>virtual</code> y la ruta <code>C:\virtual</code>. Sobre él, habilita el examen de directorios con <b>Fecha</b> y <b>Extensión</b>, deshabilita la autenticación anónima y habilita la básica.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="i-12">
+<h4><i>12</i> Que se vea siempre el listado</h4>
+<p>La carpeta <code>privado</code> tiene un <code>midominio.html</code>, pero al entrar tiene que salir el listado, con toda la información posible. Solo se entra desde el servidor y desde el anfitrión. Los demás ven un 404.</p>
+<details><summary>Una pista</summary>
+<p>La carpeta hereda del sitio el documento predeterminado.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<ol class="pasos">
+<li>En la carpeta, quita <code>midominio.html</code> del documento predeterminado o deshabilítalo.</li>
+<li>Habilita el examen de directorios con todas las casillas.</li>
+<li>Permite <code>127.0.0.1</code> y la IP del anfitrión, deniega a los no especificados y elige <b>No encontrado</b>.</li>
+</ol>
+<p>Con el 404, quien no tiene permiso ni siquiera sabe que la carpeta existe.</p>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Test" data-resumen="Doce preguntas sobre la consola, los permisos y HTTPS" id="test">
+<h2>Test</h2>
+<p class="intro">Elige una respuesta y mira la explicación.</p>
+<div class="practica" data-ejercicios="TEST"></div>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+TEST: [
+  { t: "IIS", i: "Elige una y mira la explicación.", x: [
+    ["¿Dónde están los ficheros del sitio por defecto?", ["`C:\\inetpub\\wwwroot`", "`C:\\inetpub\\logs`", "`C:\\Windows\\System32\\inetsrv`", "`C:\\www`"], 0, ""],
+    ["Has cambiado el documento predeterminado con el sitio seleccionado. ¿A qué afecta?", ["Al sitio y a todas sus carpetas", "Solo a la raíz del sitio", "A todos los sitios del servidor", "A ninguna carpeta"], 0, "Las carpetas heredan del sitio, salvo que tengan su propia configuración."],
+    ["Has habilitado el examen de directorios y sigue saliendo una página. ¿Por qué?", ["Porque hay un documento predeterminado en la carpeta", "Porque falta reiniciar Windows", "Porque el listado solo se ve con HTTPS", "Porque hay que crear un directorio virtual"], 0, ""],
+    ["¿Cómo se llama en Apache lo que en IIS es un directorio virtual?", ["`Alias`", "`VirtualHost`", "`DocumentRoot`", "`DirectoryIndex`"], 0, ""],
+    ["Has puesto una página propia para el 404 y desde el servidor sigue saliendo la de IIS. ¿Qué falta?", ["Elegir las páginas de errores personalizados en la configuración de la característica", "Un certificado", "Abrir el firewall", "Crear otro sitio"], 0, ""],
+    ["Solo quieres que entren tres equipos. ¿Qué pones en clientes no especificados?", ["Denegar", "Permitir", "Prohibido", "Nada"], 0, "Y después tres entradas de permiso."],
+    ["¿Qué tipo de acción de denegación enseña un 403?", ["Prohibido", "No autorizado", "No encontrado", "Anónima"], 0, ""],
+    ["Habilitas la autenticación básica y nadie tiene que escribir su contraseña. ¿Qué pasa?", ["La anónima sigue habilitada", "Falta el certificado", "El usuario no existe", "El navegador no la admite"], 0, ""],
+    ["¿Qué usuarios sirven para la autenticación básica en IIS?", ["Los de Windows", "Los de un fichero creado con `htpasswd`", "Los de la base de datos", "Solo el administrador"], 0, "Siempre que tengan permiso de lectura en los ficheros."],
+    ["¿Dónde se crea el certificado autofirmado?", ["En el nivel del servidor, en Certificados de servidor", "En los enlaces del sitio", "En el fichero `hosts`", "En la carpeta del sitio"], 0, "En los enlaces del sitio se elige, pero se crea en el servidor."],
+    ["El sitio `www.midominio.es` funciona en el servidor y desde otro equipo no se encuentra. ¿Qué falta?", ["Apuntar el dominio en el fichero `hosts` del otro equipo", "Otro certificado", "Un segundo sitio", "Habilitar el examen de directorios"], 0, ""],
+    ["¿Qué hace falta para redirigir de HTTP a HTTPS?", ["Instalar el módulo URL Rewrite", "Marcar una casilla en los enlaces", "Un certificado de pago", "La consola de IIS 6"], 0, ""]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>

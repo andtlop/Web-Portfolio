@@ -1,0 +1,29 @@
+﻿#
+#                                                .-------------.
+#          .-------------------------.          (  ¿Directiva?  )
+#         (   Oye, ¿qué haces aquí?   )          '----.  .-----'
+#          '-------.  .--------------'                | /
+#                  | /                                |/
+#                  |/
+#                                                   _..--.._
+#               _.---. .---._                    .' .-''''-. `.
+#              / (0)  '  (0) \                  /  /(=)  (=)\  \
+#              \   _.-^-._   /                  \  '.______.'  /
+#               `-'   \\  `-'                    '-.________.-'
+#              _______//_______                  .------------.
+#            .----. :: == .----.              .\ |            | /.
+#            []---|    == |---[]              | ||            || |
+#            '----'_______'----'              | ||            || |
+#        _____ |  |   |   |  | _____          | | \          / | |
+#       |_-_-_||  |   |   |  ||_-_-_|          \|  \        /  |/
+#       |_-_-_|'-------------'|_-_-_|           `   \      /   `
+#       |_-_-_|               |_-_-_| LGB            `.__.' LGB
+#
+# Los robots pueden pasar. Estas son sus directivas:
+
+User-agent: *
+Disallow: /apuntes/_plantilla.html
+Disallow: /admin/
+
+# Y esto, para quien ha venido a leerlo a mano: /admin/ es una broma, pero se puede entrar.
+# La primera pista está en /humans.txt

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="iot">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Internet de las cosas, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Internet de las cosas: qué es el IoT, sus tres capas, dónde se procesan los datos, sensores, actuadores, controladores y pasarelas, con un test.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>Internet de las cosas</h1>
+    <p class="intro">La teoría, que es corta: qué es, de qué partes se compone y para qué sirve cada una. La práctica está en <a href="micropython.html">MicroPython con el ESP32</a> y en <a href="wifi-mqtt.html">Wi-Fi y MQTT</a>.</p>
+  </header>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="Qué es y sus capas" data-grupo="Teoría" data-grupo-texto="Las capas y los cuatro tipos de dispositivos." data-resumen="Las tres capas y dónde se procesan los datos" id="que-es">
+<h2>Qué es y cómo se organiza</h2>
+<p class="intro">Conectar objetos físicos a Internet para que recojan, envíen y reciban datos y, muchas veces, actúen solos.</p>
+<p>Una bombilla que se enciende desde el móvil, un comedero que echa la comida a su hora y avisa cuando el gato ha terminado, o un llavero que enseña en un mapa dónde están las llaves.</p>
+<h3>Las tres capas</h3>
+<p>Es el modelo más sencillo. Cada capa hace una parte del camino que va del mundo real a la pantalla:</p>
+<pre class="nocopy"><code>   +------------------------------------------------+
+   |  APLICACIÓN   panel de control, app del móvil  |
+   +------------------------------------------------+
+                         ^
+                         |
+   +------------------------------------------------+
+   |  RED          Wi-Fi, Bluetooth, 4G/5G,         |
+   |               LoRaWAN, Zigbee                  |
+   +------------------------------------------------+
+                         ^
+                         |
+   +------------------------------------------------+
+   |  PERCEPCIÓN   sensores y actuadores            |
+   +------------------------------------------------+</code></pre>
+<h3>Dónde se procesan los datos</h3>
+<table data-tapa="2" data-tapa-t="Tapar dónde">
+<thead><tr><th>Tipo</th><th>Dónde</th><th>Para qué</th></tr></thead>
+<tbody>
+<tr><td>Cloud</td><td>En servidores remotos, como AWS, Azure o Google Cloud</td><td>Analizar muchos datos históricos</td></tr>
+<tr><td>Edge</td><td>En el propio dispositivo o en una pasarela cercana</td><td>Responder al momento o con poca conexión: coches autónomos, seguridad industrial</td></tr>
+<tr><td>Fog</td><td>En una red intermedia, entre los dispositivos y la nube</td><td>Miles de sensores repartidos: ciudades inteligentes, fábricas</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Sensores y actuadores" data-resumen="Los que miden y los que hacen algo" id="sensores">
+<h2>Sensores y actuadores</h2>
+<p class="intro">Los sensores son los ojos y los oídos. Los actuadores, los brazos y las piernas.</p>
+<div class="columnas">
+<div><h3>Sensores</h3>
+<p>Convierten algo físico en una señal eléctrica.</p>
+<ul>
+<li>Temperatura y humedad: invernaderos, domótica, cadena de frío.</li>
+<li>Presión y flujo: tuberías y fugas.</li>
+<li>Proximidad y presencia, por ultrasonidos o infrarrojos: aparcamientos, intrusos.</li>
+<li>Calidad del aire y gases: CO2, metano, humo.</li>
+<li>Acelerómetros y giroscopios: vibración, inclinación, movimiento.</li>
+</ul>
+</div>
+<div><h3>Actuadores</h3>
+<p>Reciben una orden y hacen algo en el mundo real.</p>
+<ul>
+<li>Relés e interruptores: encienden aparatos de más potencia.</li>
+<li>Motores y servomotores: cerraduras, persianas, brazos robóticos.</li>
+<li>Electroválvulas: riego y tuberías.</li>
+<li>Calefactores y refrigeradores: termostatos.</li>
+<li>Pantallas, LED, altavoces y zumbadores: avisar a la persona.</li>
+</ul>
+</div>
+</div>
+</section>
+<section class="tema" data-corto="Controladores y pasarelas" data-resumen="El cerebro del sistema, los tres tipos y quién lo une con Internet" id="controladores">
+<h2>Controladores y pasarelas</h2>
+<p class="intro">El controlador lee los sensores, decide y manda a los actuadores. También se encarga de hablar con la red.</p>
+<table>
+<thead><tr><th>Tipo</th><th>Qué es</th><th>Ejemplos</th></tr></thead>
+<tbody>
+<tr><td>Microcontrolador</td><td>Placa barata, de bajo consumo, para una tarea concreta</td><td>ESP32, ESP8266, Raspberry Pi Pico W, Arduino UNO R4</td></tr>
+<tr><td>Ordenador de placa única</td><td>Lleva un sistema operativo completo, Linux</td><td>Raspberry Pi 4 y 5</td></tr>
+<tr><td>Autómata programable con IoT</td><td>Equipo industrial, hecho para entornos duros</td><td></td></tr>
+</tbody>
+</table>
+<h3>El ESP32</h3>
+<p>Es el que usamos en clase. Lo hace la empresa Espressif.</p>
+<ul>
+<li>Dos núcleos de 32 bits, hasta 240 MHz.</li>
+<li>Wi-Fi 802.11 b/g/n y Bluetooth 4.2 con BLE en el mismo chip.</li>
+<li>Entradas y salidas digitales y analógicas, SPI, I2C, UART, PWM y sensores táctiles.</li>
+<li>Modos de suspensión para durar meses con una batería.</li>
+<li>Se programa en C o C++, en MicroPython o con bloques.</li>
+</ul>
+<h3>La pasarela</h3>
+<p>Une la red local de los sensores con Internet. Muchos usan protocolos de bajo consumo que no son IP, y alguien tiene que traducir.</p>
+<pre class="nocopy"><code>   sensores                     pasarela                     nube
+   Zigbee, LoRaWAN,  --------&gt;  traduce,  ----------------&gt;  MQTT, HTTP
+   Bluetooth                    filtra y cifra</code></pre>
+<ul>
+<li><b>Traduce</b> de Zigbee, LoRaWAN, Z-Wave o Modbus a TCP/IP.</li>
+<li><b>Filtra</b> y agrupa los datos antes de subirlos, para gastar menos red. Eso es <em>edge computing</em>.</li>
+<li><b>Protege</b> con autenticación, cortafuegos y cifrado a los dispositivos que no pueden hacerlo ellos.</li>
+<li><b>Guarda</b> los datos si se corta la conexión y los envía cuando vuelve.</li>
+</ul>
+</section>
+<section class="tema" data-corto="Test" data-grupo="Repaso" data-grupo-texto="Un test corto." data-resumen="Ocho preguntas para comprobar que lo tienes" id="test">
+<h2>Test</h2>
+<p class="intro">Tapa la página y contesta.</p>
+<div class="practica" data-ejercicios="TEST"></div>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+TEST: [
+  { t: "Internet de las cosas", i: "Elige una y mira la explicación.", x: [
+    ["¿En qué capa están los sensores?", ["Percepción", "Red", "Aplicación", "Transporte"], 0, "La capa física, la que toca el mundo real. La de red también se llama de transporte."],
+    ["Un coche autónomo tiene que frenar al momento. ¿Dónde se procesan los datos?", ["En el propio dispositivo, edge", "En la nube, cloud", "En una red intermedia, fog", "En la aplicación"], 0, ""],
+    ["¿Cuál de estos es un actuador?", ["Un relé", "Un giroscopio", "Un DHT22", "Un detector de CO2"], 0, "Los otros tres miden."],
+    ["Una pantalla OLED, ¿qué es?", ["Un actuador", "Un sensor", "Un controlador", "Una pasarela"], 0, "Recibe una orden y enseña algo a la persona."],
+    ["¿Qué diferencia a una Raspberry Pi 5 de un ESP32?", ["Lleva un sistema operativo completo", "No se puede programar", "No tiene conexión a la red", "Consume menos"], 0, "Es un ordenador de placa única. El ESP32 es un microcontrolador."],
+    ["Tienes sensores Zigbee y un servidor en Internet. ¿Qué te falta?", ["Una pasarela", "Un actuador", "Otro sensor", "Un relé"], 0, "Traduce de Zigbee a protocolos IP, como MQTT o HTTP."],
+    ["Se corta Internet en la fábrica. ¿Qué hace una buena pasarela?", ["Guarda los datos y los envía cuando vuelve la conexión", "Los borra", "Apaga los sensores", "Los manda por Bluetooth a la nube"], 0, ""],
+    ["¿Para qué va bien el fog computing?", ["Para miles de sensores repartidos por una ciudad", "Para una sola bombilla", "Para guardar datos de hace años", "Para programar sin conexión"], 0, ""]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>

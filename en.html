@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<!-- La misma página que index.html, en inglés. Si cambias algo allí, cámbialo también aquí. Las instrucciones están en los comentarios de index.html -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Andrés T. López, systems and networks</title>
+<meta name="description" content="Portfolio of Andrés T. López, a second-year student of systems and network administration in Spain: systems, networking and security projects.">
+<meta name="theme-color" content="#05080f">
+<!-- Cuando tengas dominio, quita los guiones de abajo y pon el tuyo (ver LEEME.md)
+<link rel="canonical" href="https://TU-DOMINIO/en">
+<meta property="og:url" content="https://TU-DOMINIO/en">
+<meta property="og:image" content="https://TU-DOMINIO/assets/vista-previa-en.jpg">
+-->
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Andrés T. López, systems and networks">
+<meta property="og:description" content="Systems, networking and security projects by a second-year student of systems and network administration in Spain.">
+<link rel="alternate" hreflang="es" href="index.html">
+<link rel="alternate" hreflang="en" href="en.html">
+<link rel="icon" href="assets/icono-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="assets/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icono-180.png">
+<script src="assets/tema.js"></script>
+<link rel="stylesheet" href="assets/letras.css">
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" href="assets/portada.css">
+</head>
+<body>
+<a class="salto" href="#proyectos">Skip to content</a>
+<header class="barra" id="barra">
+  <a class="marca" href="#portada">Andrés T. López</a>
+  <nav aria-label="Sections">
+    <a href="#proyectos">Projects</a>
+    <a href="#habilidades">Skills</a>
+    <a href="#apuntes">Notes</a>
+    <a href="#sobre-mi">About me</a>
+    <a href="#contacto">Contact</a>
+    <a class="idioma" href="index.html" lang="es" hreflang="es">Español</a>
+  </nav>
+</header>
+
+<main>
+<section id="portada" aria-label="Introduction">
+  <div id="halo" aria-hidden="true"></div>
+  <canvas id="sombra" aria-hidden="true"></canvas>
+  <canvas id="cielo" aria-hidden="true"></canvas>
+  <div id="mundo"></div>
+  <div class="bajo">
+    <div class="intro">
+      <h1><b>Hi, I’m <br>Andrés T. López.</b> I build servers and networks, and I keep them running.</h1>
+      <p id="busco">I’m a systems administration student looking for an internship or a first job.</p>
+    </div>
+    <p class="acciones"><a class="btn" href="#proyectos"><span>See projects</span></a><a class="btn otro" href="#apuntes"><span>Notes</span></a></p>
+    <div class="juego">
+      <p id="pista">Click a planet, drag it or throw a comet.</p>
+      <button id="pausa" type="button">Pause</button>
+    </div>
+  </div>
+  <aside id="panel" aria-live="polite"></aside>
+</section>
+
+<section class="s" id="proyectos">
+ <div class="proy">
+  <h2>Projects</h2>
+  <div class="galaxia"><canvas id="galaxia" aria-hidden="true"></canvas><p>Every sun is a project. Pick one to see it.</p></div>
+  <ul id="lista-proyectos">
+
+    <li id="hackybox" data-nombre="HackyBox" data-areas="seguridad datos servicios sistemas">
+      <div>
+        <h3>HackyBox, a pocket cybersecurity lab</h3>
+        <p class="estado">In progress. Capstone project, in a team of four</p>
+        <p>A Raspberry Pi 5 running Kali Linux that audits the machines in our own lab. It stores every result with its <span class="nb">SHA-256</span> hash, so we can prove nobody has touched it, and shows it in a web dashboard with users and roles.</p>
+        <p>The Pi, key-only SSH access and the touchscreen already work. Next come the web server, the database and the probe.</p>
+        <p class="tec">Kali Linux, Apache, PHP, MariaDB, Python, Git</p>
+      </div>
+      <pre class="esquema" role="img" aria-label="The touchscreen starts the probe, the probe sends the result and its hash to the API, the API stores it in MariaDB and the web dashboard shows it">
+ touchscreen
+    |
+    |
+ Python probe --------- nmap, Lynis, nikto
+    |
+    |
+ result and its SHA-256
+    |
+    |
+ PHP API -------------- MariaDB
+                           |
+                           |
+                        web dashboard
+                           |
+                           +--- administrator
+                           |
+                           +--- auditor
+                           |
+                           +--- reader</pre>
+    </li>
+
+    <li id="panel-tactil" data-nombre="Touch panel" data-areas="automatizacion sistemas">
+      <div>
+        <h3>Touch panel for a Raspberry Pi 5</h3>
+        <p class="estado">In progress. Personal project</p>
+        <p>My own panel on a 3.5-inch screen: music, clock, notes, PC control, home services and a pet that lives inside. It is a web app served with Python that opens full screen and only listens on the Pi itself.</p>
+        <p>I’m rewriting version 2 and measuring on the real Pi. Idle, it takes 1.8% of one core; the previous one took 11.1%.</p>
+        <p class="tec">Python, aiohttp, Chromium, systemd, Bash</p>
+      </div>
+      <pre class="esquema" role="img" aria-label="The touchscreen shows a full-screen browser connected to a local Python server with modules for music, notes, PC control, home services and a pet">
+ touchscreen, 480x320
+    |
+    |
+ full-screen browser
+    |
+    |
+ Python server, local only
+    |
+    +--- music and clock
+    |
+    +--- notes
+    |
+    +--- PC control
+    |
+    +--- home services
+    |
+    +--- pet</pre>
+    </li>
+
+    <li id="servidor-casa" data-nombre="Home server" data-areas="virtualizacion servicios sistemas redes">
+      <div>
+        <h3>Home server with Docker</h3>
+        <p class="estado">In progress. Personal project</p>
+        <p>Four services for the home network on a Raspberry Pi, each in its own container. <span class="nb">Pi-hole</span> blocks ads at DNS level, Jellyfin streams films and music, Uptime Kuma tells me when something goes down, and a file manager moves everything from the browser.</p>
+        <p>One script installs it, asking before each step, and another removes it without touching the data.</p>
+        <p class="tec">Docker Compose, Pi-hole, Jellyfin, Uptime Kuma, Bash</p>
+      </div>
+      <pre class="esquema" role="img" aria-label="The devices at home connect to the Raspberry Pi, which runs Pi-hole, Jellyfin, Uptime Kuma and a file manager with docker compose">
+ phone, TV and computer
+    |
+    |
+ Raspberry Pi 5
+    |
+ ...|............ docker compose ............
+ :  |                                       :
+ :  +--- Pi-hole -------- ad-free DNS       :
+ :  |                                       :
+ :  +--- Jellyfin ------- films and music   :
+ :  |                                       :
+ :  +--- Uptime Kuma ---- outage alerts     :
+ :  |                                       :
+ :  +--- Files ---------- up and down       :
+ :..........................................:</pre>
+    </li>
+  </ul>
+ </div>
+
+  <div class="planes">
+    <h3>Up next</h3>
+    <p>I haven’t started these yet. They are planned, and this is the plan for each one.</p>
+    <ul id="lista-planes">
+
+    <li id="active-directory" data-nombre="Active Directory" data-areas="sistemas servicios virtualizacion">
+      <div>
+        <h4>Active Directory domain for a small business</h4>
+        <p>A simulated company with 20 computers in virtual machines: a domain controller with DNS and DHCP, one organizational unit per department, roaming profiles and different group policies for each one.</p>
+        <p class="tec">Windows Server, AD DS, GPO, PowerShell</p>
+      </div>
+      <pre class="esquema" role="img" aria-label="The company.local domain with one domain controller and three departments, each with its own group policy">
+ company.local
+   |
+   +--- DC01 -------- DNS and DHCP
+   |
+   +--- Office ------ 12 PCs --- desktop
+   |
+   +--- Workshop ----- 6 PCs --- no USB
+   |
+   +--- Management --- 2 PCs --- BitLocker</pre>
+    </li>
+
+    <li id="alta-disponibilidad" data-nombre="A site that stays up" data-areas="servicios redes seguridad datos">
+      <div>
+        <h4>A website that stays up</h4>
+        <p>Two Apache servers behind two HAProxy load balancers that share a virtual IP with Keepalived. Switch off any of the four machines and the site keeps answering at the same address.</p>
+        <p class="tec">Debian, HAProxy, Keepalived, Apache</p>
+      </div>
+      <pre class="esquema" role="img" aria-label="Visitors reach a virtual IP shared by two load balancers, which spread the requests between two web servers">
+ visitors
+    |
+    |
+ virtual IP
+    |
+    +-------- balancer 1 -----------+
+    |                               |
+    +-------- balancer 2 -----------+
+                                    |
+              web 1 ----------------+
+                                    |
+              web 2 ----------------+</pre>
+    </li>
+
+    <li id="copias" data-nombre="3-2-1 backups" data-areas="automatizacion sistemas seguridad">
+      <div>
+        <h4>Automatic 3-2-1 backups</h4>
+        <p>Every night, one encrypted copy to a disk at home and another off-site, with restic and a systemd timer. Once a month it restores a random file, because a backup that has never been restored doesn’t count.</p>
+        <p class="tec">restic, systemd, Bash, SSH</p>
+      </div>
+      <pre class="esquema" role="img" aria-label="At three in the morning the server makes one copy on a local disk and another off-site, and warns if something fails">
+ server
+    |
+    |
+ every night, 3:00
+    |
+    +--- disk at home ------ copy 1
+    |
+    +--- off-site ---------- copy 2
+    |
+    +--- every month
+            |
+            +--- restore and check</pre>
+    </li>
+    </ul>
+  </div>
+</section>
+
+<section class="s" id="habilidades">
+ <div class="hab">
+  <div class="escena"><canvas id="visor" aria-hidden="true"></canvas></div>
+  <div>
+    <h2>Skills</h2>
+    <ul id="lista-habilidades">
+      <li id="sistemas" data-planeta="oceano" data-nombre="Systems" data-apuntes="aso">
+        <h3>Operating systems</h3>
+        <p>I install and manage Linux and Windows servers: users, permissions, disks, processes and services.</p>
+        <p class="tec">Debian, Ubuntu, Kali Linux, Windows Server</p>
+      </li>
+      <li id="redes" data-planeta="red" data-nombre="Networks">
+        <h3>Networks</h3>
+        <p>I plan a network’s addressing and get it running: VLSM subnets, VLANs, switching and routing.</p>
+        <p class="tec">Packet Tracer, VLAN, RIP, OSPF</p>
+      </li>
+      <li id="virtualizacion" data-planeta="gigante" data-nombre="Virtualization" data-apuntes="iaw">
+        <h3>Virtualization and containers</h3>
+        <p>I build my labs in virtual machines and pack each service in its own container, so I can break it and start again.</p>
+        <p class="tec">VirtualBox, VMware, Docker, Docker Compose</p>
+      </li>
+      <li id="seguridad" data-planeta="escudo" data-nombre="Security" data-apuntes="sad">
+        <h3>Cybersecurity</h3>
+        <p>I close what isn’t needed and watch what’s left: key-based remote access, firewalls, VPN and audits of my own machines.</p>
+        <p class="tec">SSH, iptables, WireGuard, Wireshark</p>
+      </li>
+      <li id="servicios" data-planeta="anillos" data-nombre="Services" data-apuntes="sri">
+        <h3>Network services</h3>
+        <p>I deploy the services an organization runs on, on Debian and Windows Server: names, addresses, web, files and email.</p>
+        <p class="tec">DNS with Bind9, DHCP, Apache, IIS, vsftpd</p>
+      </li>
+      <li id="automatizacion" data-planeta="maquina" data-nombre="Automation" data-apuntes="aso">
+        <h3>Scripting and automation</h3>
+        <p>I write scripts so I don’t repeat myself: creating users, backups, monitoring and checking that nobody has changed a file.</p>
+        <p class="tec">Bash, PowerShell, cron, Python</p>
+      </li>
+      <li id="datos" data-planeta="datos" data-nombre="Web and data" data-apuntes="sgbd">
+        <h3>Web and databases</h3>
+        <p>I write PHP applications with sessions and prepared statements, and I manage the database behind them: permissions, views, procedures and triggers.</p>
+        <p class="tec">PHP, MariaDB, SQL, HTML and CSS</p>
+      </li>
+    </ul>
+  </div>
+ </div>
+</section>
+
+<section class="s" id="apuntes">
+  <div class="dos">
+    <h2>Class notes</h2>
+    <div>
+      <p>The topics I cover in class, organized for studying. Every subject has its own planet and color. The notes are in Spanish.</p>
+      <p><a href="apuntes/index.html">See all the notes</a></p>
+    </div>
+  </div>
+  <div id="asignaturas" lang="es"></div>
+</section>
+
+<section class="s dos" id="sobre-mi">
+  <h2>About me</h2>
+  <div>
+    <p class="grande">I’m in the second year of ASIR, a higher vocational degree in systems and network administration, and I like to know exactly why the things I build work.</p>
+    <p>I learn by building. At home I have a Raspberry Pi 5 running real services, and when one goes down, I’m the support team. I measure before I say something got better, I back up before I touch anything, and I write it down: that’s where the notes I share with my classmates come from.</p>
+    <dl>
+      <div><dt>Studies</dt><dd>ASIR, second year, <span class="nb">2026–2027</span></dd></div>
+      <div><dt>Right now</dt><dd>HackyBox and my touch panel</dd></div>
+      <div><dt>Looking for</dt><dd>An internship or a first job in systems, networks or support</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section id="contacto" data-lugar="Spain" data-lat="40.4" data-lon="-3.7" data-zona="Europe/Madrid">
+  <canvas id="noche" aria-hidden="true"></canvas>
+  <div class="s dos">
+    <div>
+      <h2>Contact</h2>
+      <p>If you have infrastructure to build or improve, let’s talk.</p>
+      <dl>
+        <div><dt>GitHub</dt><dd><a href="https://github.com/andtlop">github.com/andtlop</a></dd></div>
+      </dl>
+    </div>
+    <div class="globo"><p id="hora"></p></div>
+  </div>
+  <footer><span>© 2026 Andrés T. López</span><span id="luna-pista">Drawn with the 95 ASCII characters</span></footer>
+</section>
+</main>
+
+<script src="apuntes/lista.js"></script>
+<script src="assets/ascii.js"></script>
+<script src="assets/galaxia.js"></script>
+<script src="assets/menu.js"></script>
+<script src="assets/portada.js"></script>
+</body>
+</html>

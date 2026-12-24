@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="sri">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DHCP en Debian y Windows Server, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Servicios de red: cómo reparte IP un servidor DHCP, isc-dhcp-server en Debian, ámbitos y reservas en Windows Server, balanceo de carga, alta disponibilidad y las tareas resueltas.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="conf">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>DHCP</h1>
+    <p class="intro">El servicio que da a cada equipo su IP, su máscara, su puerta de enlace y su DNS sin que nadie lo configure a mano. La teoría, los dos servidores y las tareas resueltas.</p>
+  </header>
+<p>En todas las prácticas se usa la misma red: <code>c1</code> y <code>c2</code> como clientes y <code>server1</code> como servidor, unidos por una red interna de VirtualBox.</p>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="Qué es DHCP" data-grupo="Cómo funciona" data-grupo-texto="Los mensajes, la concesión y qué pasa cuando algo falla." data-resumen="Para qué sirve, quién participa y las dos formas de repartir direcciones" id="que-es">
+<h2>Qué es DHCP</h2>
+<p class="intro">Dynamic Host Configuration Protocol: un protocolo de la capa de aplicación con el que los equipos de una red reciben solos su configuración.</p>
+<div class="columnas">
+<div><h3>Configurar a mano</h3>
+<ul>
+<li>Hay que ir equipo por equipo.</li>
+<li>Es fácil equivocarse en un número y dejar un equipo sin red.</li>
+<li>Si alguien cambia de sitio, hay que volver a configurarlo.</li>
+<li>Cambiar el DNS de toda la red es cambiarlo en cada máquina.</li>
+</ul>
+</div>
+<div><h3>Con DHCP</h3>
+<ul>
+<li>Un equipo nuevo se conecta y funciona.</li>
+<li>Todos reciben la configuración correcta.</li>
+<li>Los cambios se hacen una vez, en el servidor.</li>
+<li>Las direcciones que dejan de usarse se vuelven a repartir.</li>
+</ul>
+</div>
+</div>
+<h3>Quién participa</h3>
+<table>
+<thead><tr><th>Pieza</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td>Servidor</td><td>Reparte la configuración. Escucha en el puerto <b>67 de UDP</b>. En casa suele ser el propio router</td></tr>
+<tr><td>Cliente</td><td>La pide y la aplica. Usa el puerto <b>68 de UDP</b></td></tr>
+<tr><td>Agente de retransmisión</td><td>Escucha a los clientes de una red y pasa sus mensajes a un servidor que está en otra</td></tr>
+</tbody>
+</table>
+<h3>Qué entrega</h3>
+<p>La IP y la máscara, la puerta de enlace, los servidores DNS, el nombre de dominio y el tiempo de concesión, que es cuánto dura el préstamo.</p>
+<h3>Dos formas de asignar</h3>
+<table>
+<thead><tr><th>Tipo</th><th>Cómo funciona</th><th>Para quién</th></tr></thead>
+<tbody>
+<tr><td>Dinámica</td><td>El servidor elige una IP libre de un rango y la presta un tiempo</td><td>La mayoría de los clientes</td></tr>
+<tr><td>Manual o estática</td><td>Una <b>reserva</b>: a cada MAC, siempre la misma IP</td><td>Equipos conocidos que necesitan una IP fija, como una impresora</td></tr>
+</tbody>
+</table>
+<p>Lo normal es usar las dos a la vez.</p>
+<div class="trampa"><b>Un servidor no debería depender de DHCP.</b> Si falla el DHCP, se quedarían sin red el servidor web, el de correo o el DNS, y con ellos todos los demás. A los servidores se les pone la IP a mano.</div>
+</section>
+<section class="tema" data-corto="Los cuatro mensajes" data-resumen="DISCOVER, OFFER, REQUEST y ACK, y qué pasa si algo sale mal" id="mensajes">
+<h2>Cómo consigue un equipo su IP</h2>
+<p class="intro">Son cuatro mensajes. El cliente todavía no tiene IP, así que pregunta a toda la red.</p>
+<div class="esquema pasos-red"><svg aria-label="El cliente envía DHCPDISCOVER, el servidor contesta con DHCPOFFER, el cliente pide con DHCPREQUEST y el servidor confirma con DHCPACK" font-size="13" role="img" viewbox="0 0 440 266"><text font-weight="600" text-anchor="middle" x="58" y="16">Cliente</text><path d="M58 26V266" stroke="var(--faint)" stroke-width="1"></path><text font-weight="600" text-anchor="middle" x="382" y="16">Servidor</text><path d="M382 26V266" stroke="var(--faint)" stroke-width="1"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="220" y="66">DHCPDISCOVER</text><path d="M58 74H375" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M381 74l-9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="220" y="90">a toda la red: ¿hay algún servidor?</text><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="220" y="118">DHCPOFFER</text><path d="M382 126H65" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M59 126l9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="220" y="142">te ofrezco la 192.168.0.11</text><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="220" y="170">DHCPREQUEST</text><path d="M58 178H375" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M381 178l-9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="220" y="194">a toda la red: me quedo con la de este</text><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="220" y="222">DHCPACK</text><path d="M382 230H65" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M59 230l9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="220" y="246">es tuya durante 10 minutos</text></svg></div>
+<ol class="pasos">
+<li><b>Descubrimiento.</b> Sale de <code>0.0.0.0</code> hacia <code>255.255.255.255</code>, del puerto 68 al 67, con la MAC del cliente.</li>
+<li><b>Oferta.</b> Cada servidor que lo recibe propone una IP, con su máscara y su tiempo, y la aparta para no ofrecérsela a otro.</li>
+<li><b>Solicitud.</b> El cliente se queda con <b>la primera oferta que llega</b> y lo dice otra vez a toda la red, con el nombre del servidor elegido. Los demás ven que no son ellos y liberan la IP que habían apartado.</li>
+<li><b>Reconocimiento.</b> El servidor comprueba que la IP sigue libre y la confirma. A partir de aquí el cliente ya la usa.</li>
+</ol>
+<table data-tapa="2" data-tapa-t="Tapar cuándo se envía cada uno">
+<thead><tr><th>Otros mensajes</th><th>Cuándo</th></tr></thead>
+<tbody>
+<tr><td><code>DHCPNAK</code></td><td>El servidor rechaza la solicitud porque esa IP ya no está disponible o no es válida. Se vuelve a empezar</td></tr>
+<tr><td><code>DHCPDECLINE</code></td><td>El cliente ve que esa IP ya la está usando otro. También se vuelve a empezar</td></tr>
+<tr><td><code>DHCPRELEASE</code></td><td>El cliente devuelve su IP antes de tiempo. El servidor no contesta, solo la libera</td></tr>
+</tbody>
+</table>
+<h3>Si no contesta nadie</h3>
+<p>Windows se pone él mismo una dirección del rango <code>169.254.0.1</code> a <code>169.254.255.254</code>. Se llama <b>APIPA</b>. Comprueba que esa IP no la use otro, y cada 5 minutos vuelve a buscar un servidor.</p>
+<ul>
+<li>No pone puerta de enlace ni DNS, así que solo se llega a equipos de la misma red. No hay Internet.</li>
+<li>En Linux lo hace Avahi y en Apple, Bonjour.</li>
+</ul>
+<div class="clave"><b>Una IP que empieza por 169.254</b> significa que el equipo ha pedido una dirección y no se la ha dado nadie.</div>
+</section>
+<section class="tema" data-corto="El tiempo de concesión" data-resumen="Cuánto dura una IP, cuándo se renueva y qué tiempo poner" id="concesion">
+<h2>El tiempo de concesión</h2>
+<p class="intro">La IP no se regala, se presta. El tiempo de concesión, <em>lease time</em>, es lo que dura el préstamo.</p>
+<p>El cliente intenta renovarla:</p>
+<ul>
+<li>Cuando arranca el equipo o la tarjeta de red.</li>
+<li>Al llegar <b>a la mitad</b> del tiempo, por defecto.</li>
+<li>Cuando se lo pides tú.</li>
+</ul>
+<p>Si el servidor no contesta, el cliente sigue usando su IP hasta que se acaba el tiempo. Entonces la suelta.</p>
+<h3>Cuánto poner</h3>
+<table>
+<thead><tr><th>Cómo es la red</th><th>Tiempo</th></tr></thead>
+<tbody>
+<tr><td>Sobran direcciones y casi no hay cambios</td><td>Largo, para tener menos tráfico</td></tr>
+<tr><td>Faltan direcciones o la gente entra y sale</td><td>Corto, para que las que no se usan vuelvan pronto al reparto</td></tr>
+</tbody>
+</table>
+<div class="trampa"><b>El servidor no avisa de los cambios.</b> Es un modelo de cliente y servidor: quien pregunta es el cliente. Si cambias el DNS en el servidor, cada equipo se entera la próxima vez que renueve.</div>
+</section>
+<section class="tema" data-corto="Varios servidores y seguridad" data-resumen="Repartir el rango, el agente de retransmisión, los ataques y DHCP snooping" id="varios">
+<h2>Varios servidores, otras redes y seguridad</h2>
+<p class="intro">Puede haber más de un servidor DHCP en la misma red, y así si uno falla queda otro.</p>
+<h3>Dos servidores en la misma red</h3>
+<p>Los servidores no se hablan entre ellos para saber qué IP ha dado cada uno. Hay dos formas de que no repitan:</p>
+<ul>
+<li><b>Rangos distintos</b>, sin ninguna dirección en común.</li>
+<li><b>El mismo rango con DHCP Failover</b>, un protocolo que sincroniza las concesiones de los dos. Está más abajo, en <a href="#failover-debian">Debian</a> y en <a href="#failover-windows">Windows Server</a>.</li>
+</ul>
+<h3>Un servidor en otra red</h3>
+<p>Las difusiones no pasan por los routers, así que el <code>DHCPDISCOVER</code> no sale de su red. Un <b>agente de retransmisión</b> lo recoge y se lo envía al servidor. Puede ser un equipo o el propio router, y sirve para tener un único DHCP para varias redes.</p>
+<pre class="nocopy"><code>   Aula 1                                           Sala de servidores
+   [ cliente ]  -- difusión --&gt;  [ agente ]  -- mensaje directo --&gt;  [ DHCP ]
+                                  router</code></pre>
+<h3>Seguridad</h3>
+<p>DHCP no comprueba quién pregunta ni quién contesta. De ahí salen los ataques:</p>
+<table>
+<thead><tr><th>Ataque</th><th>En qué consiste</th></tr></thead>
+<tbody>
+<tr><td>Suplantación o <em>spoofing</em></td><td>Un servidor falso contesta antes y reparte una configuración falsa</td></tr>
+<tr><td>Hombre en medio</td><td>El servidor falso da una IP buena, pero se pone a sí mismo como puerta de enlace y lee todo lo que pasa</td></tr>
+<tr><td>Denegación de servicio</td><td>Un cliente pide IP sin parar cambiando su MAC, hasta agotarlas</td></tr>
+<tr><td>Clientes sin permiso</td><td>Alguien se pone la configuración a mano y entra en la red</td></tr>
+</tbody>
+</table>
+<p>Contra los dos primeros está <b>DHCP snooping</b>: en el switch se marca como de confianza el puerto del servidor bueno, y las respuestas que lleguen por cualquier otro se descartan. Y conviene revisar los registros del servidor.</p>
+</section>
+<section class="tema" data-corto="Preparar la red" data-grupo="En Debian" data-grupo-texto="La red, el servidor, los clientes y dos servidores a la vez." data-resumen="El nombre, el fichero hosts y las tarjetas de c1, c2 y server1" id="red">
+<h2>Preparar la red en Debian</h2>
+<p class="intro">Antes del DHCP se monta la red a mano, para comprobar que las tres máquinas se ven.</p>
+<pre class="nocopy"><code>                    red interna «red-local», 192.168.0.0/24
+        +--------------------+---------------------+
+        |                    |                     |
+     [ c1 ]               [ c2 ]              [ server1 ] ---- NAT ---- Internet
+   192.168.0.1          192.168.0.2          192.168.0.254
+                                             enp0s3 y enp0s8</code></pre>
+<table>
+<thead><tr><th>Fichero</th><th>Para qué</th><th>Cómo se aplica</th></tr></thead>
+<tbody>
+<tr><td><code>/etc/hostname</code></td><td>El nombre del equipo</td><td>Reiniciando</td></tr>
+<tr><td><code>/etc/hosts</code></td><td>Asocia nombres e IP sin usar DNS</td><td>Al momento</td></tr>
+<tr><td><code>/etc/network/interfaces</code></td><td>La configuración de cada tarjeta</td><td>Reiniciando el servicio de red</td></tr>
+</tbody>
+</table>
+<div class="pestanas">
+<section data-titulo="c1">
+<pre data-fichero="/etc/hostname" data-lang="conf"><code>c1</code></pre>
+<pre data-fichero="/etc/hosts" data-lang="conf"><code>127.0.0.1   localhost
+192.168.0.1 c1.redlocal.local c1</code></pre>
+<pre class="explicado" data-fichero="/etc/network/interfaces" data-lang="conf">auto lo
+iface lo inet loopback
+
+auto enp0s3                            § Se activa al arrancar.
+iface enp0s3 inet static               § IP puesta a mano.
+    address 192.168.0.1/24
+    gateway 192.168.0.254              § La puerta de enlace.
+    dns-nameservers 192.168.0.254
+    dns-search redlocal.local          § Se añade a los nombres que escribas sin dominio.</pre>
+<p><code>c2</code> es igual, con su nombre y la IP <code>192.168.0.2/24</code>.</p>
+</section>
+<section data-titulo="server1">
+<pre data-fichero="/etc/hostname" data-lang="conf"><code>server1</code></pre>
+<pre class="explicado" data-fichero="/etc/network/interfaces" data-lang="conf">auto lo
+iface lo inet loopback
+
+auto enp0s3                            § La tarjeta interna.
+iface enp0s3 inet static
+    address 192.168.0.254/24           § Aquí no van ni puerta de enlace ni DNS.
+
+auto enp0s8                            § La tarjeta NAT, para salir a Internet.
+iface enp0s8 inet dhcp                 § La IP se la da VirtualBox.</pre>
+</section>
+</div>
+<pre data-lang="bash"><code>sudo systemctl stop networking
+sudo systemctl start networking
+hostnamectl                 # el nombre y los datos del sistema
+ip a                        # las tarjetas y sus direcciones</code></pre>
+<div class="trampa"><b>Si no hace caso al fichero,</b> puede que NetworkManager esté gestionando la tarjeta a la vez. Páralo y desactívalo. Y las líneas <code>dns-</code> solo se aplican si está instalado el paquete <code>resolvconf</code>: sin él, el DNS se escribe en <code>/etc/resolv.conf</code>.</div>
+<p><code>allow-hotplug enp0s3</code> se usa a veces en lugar de <code>auto</code>: activa la tarjeta cuando detecta que está conectada.</p>
+</section>
+<section class="tema" data-corto="El servidor en Debian" data-resumen="Instalar isc-dhcp-server, los dos ficheros y las reservas" id="servidor">
+<h2>El servidor DHCP en Debian</h2>
+<p class="intro">Se instala un paquete y se tocan dos ficheros: en uno se dice por qué tarjeta escucha y en el otro qué reparte.</p>
+<pre data-lang="bash"><code>sudo apt update
+sudo apt install isc-dhcp-server</code></pre>
+<div class="nota"><b>Es normal que al instalarlo salga un error.</b> El servicio intenta arrancar y todavía no tiene nada configurado.</div>
+<h3>Por qué tarjeta escucha</h3>
+<pre data-fichero="/etc/default/isc-dhcp-server" data-lang="conf"><code>INTERFACESv4="enp0s3"</code></pre>
+<p>Con varias tarjetas van en la misma línea, separadas por un espacio.</p>
+<h3>Qué reparte</h3>
+<pre data-lang="bash"><code>sudo cp /etc/dhcp/dhcpd.conf /etc/dhcp/dhcpd.conf.bak       # siempre una copia antes
+sudo nano /etc/dhcp/dhcpd.conf</code></pre>
+<pre class="explicado" data-fichero="/etc/dhcp/dhcpd.conf" data-lang="conf">default-lease-time 600;                              § Lo que dura una concesión si el cliente no pide otra cosa. En segundos: 10 minutos.
+max-lease-time 7200;                                 § Lo máximo que se le concede, aunque pida más.
+ddns-update-style none;                              § No actualiza el DNS por su cuenta.
+
+subnet 192.168.0.0 netmask 255.255.255.0 {           § La red y su máscara. Una tarjeta del servidor tiene que estar en ella.
+  range 192.168.0.10 192.168.0.20;                   § Las direcciones que puede prestar, de la primera a la última.
+  option routers 192.168.0.254;                      § La puerta de enlace.
+  option domain-name "redlocal.local";               § El dominio, entre comillas.
+  option domain-name-servers 192.168.0.254;          § El DNS. Si hay varios, separados por comas.
+}
+
+host c1 {                                            § Una reserva.
+  hardware ethernet 02:00:00:00:00:11;               § La MAC del cliente, con dos puntos.
+  fixed-address 192.168.0.51;                        § La IP que recibe siempre, fuera del rango.
+}</pre>
+<div class="trampa"><b>Dos fallos muy repetidos.</b> Olvidar el punto y coma al final de una línea, y no cerrar una llave. Con cualquiera de los dos el servicio no arranca.</div>
+<h3>Arrancarlo y ver qué hace</h3>
+<pre data-lang="bash"><code>sudo systemctl restart isc-dhcp-server
+sudo systemctl status isc-dhcp-server
+sudo journalctl -u isc-dhcp-server -f          # los mensajes, según van llegando
+grep dhcpd /var/log/syslog                     # lo mismo, en el registro del sistema</code></pre>
+<p>En los registros se ven pasar los cuatro mensajes: <code>DHCPDISCOVER</code>, <code>DHCPOFFER</code>, <code>DHCPREQUEST</code> y <code>DHCPACK</code>.</p>
+<h3>Las concesiones</h3>
+<p>El servidor apunta todas las que da en <code>/var/lib/dhcp/dhcpd.leases</code>:</p>
+<pre data-lang="conf"><code>lease 192.168.0.11 {
+  starts 4 2026/10/22 18:48:05;
+  ends 4 2026/10/22 18:58:05;
+  binding state active;
+  hardware ethernet 02:00:00:00:00:11;
+  client-hostname "c1";
+}</code></pre>
+<p>Dice qué IP se ha dado, a qué MAC, desde cuándo y hasta cuándo.</p>
+</section>
+<section class="tema" data-corto="Los clientes" data-resumen="Pedir, renovar y soltar la IP en Debian y en Windows" id="cliente">
+<h2>Los clientes</h2>
+<p class="intro">El cliente solo necesita una cosa: decirle a la tarjeta que use DHCP.</p>
+<div class="pestanas">
+<section data-titulo="Debian">
+<pre data-fichero="/etc/network/interfaces" data-lang="conf"><code>auto enp0s3
+iface enp0s3 inet dhcp</code></pre>
+<pre data-lang="bash"><code>sudo systemctl restart networking</code></pre>
+<table>
+<thead><tr><th>Orden</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>sudo dhclient enp0s3</code></td><td>Pide una IP o renueva la que tiene</td></tr>
+<tr><td><code>sudo dhclient -v enp0s3</code></td><td>Igual, y enseña los mensajes que se intercambian</td></tr>
+<tr><td><code>sudo dhclient -r enp0s3</code></td><td>Suelta la IP y avisa al servidor</td></tr>
+<tr><td><code>ip addr show enp0s3</code></td><td>La IP. En <code>valid_lft</code> salen los segundos que le quedan</td></tr>
+<tr><td><code>cat /etc/resolv.conf</code></td><td>El DNS que ha recibido</td></tr>
+<tr><td><code>cat /var/lib/dhcp/dhclient.enp0s3.leases</code></td><td>Los datos de la concesión: servidor, tiempos, puerta de enlace y DNS. A veces el fichero es <code>dhclient.leases</code></td></tr>
+<tr><td><code>dhcpcd -U enp0s3</code></td><td>Lo que ha mandado el servidor, sin cambiar nada</td></tr>
+</tbody>
+</table>
+<p>En el fichero de concesiones, <code>renew</code> es cuándo intentará renovar y <code>expire</code>, cuándo se acaba.</p>
+</section>
+<section data-titulo="Windows">
+<ol class="pasos">
+<li>Pulsa <kbd>Windows + R</kbd> y escribe <code>ncpa.cpl</code>.</li>
+<li>Clic derecho en el adaptador y <b>Propiedades</b>.</li>
+<li><b>Protocolo de Internet versión 4 (TCP/IPv4)</b> y <b>Propiedades</b>.</li>
+<li>Marca <b>Obtener una dirección IP automáticamente</b> y lo mismo con el DNS.</li>
+</ol>
+<table>
+<thead><tr><th>Orden</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>ipconfig /all</code></td><td>Todo: IP, servidor DHCP, DNS y cuándo caduca la concesión</td></tr>
+<tr><td><code>ipconfig /release</code></td><td>Suelta la IP. Envía un <code>DHCPRELEASE</code></td></tr>
+<tr><td><code>ipconfig /renew</code></td><td>Pide otra o renueva la que tiene</td></tr>
+<tr><td><code>ipconfig /displaydns</code></td><td>Los nombres que tiene guardados el DNS del equipo</td></tr>
+</tbody>
+</table>
+</section>
+</div>
+<div class="trampa"><b>Dos IP en la misma tarjeta.</b> Al ejecutar <code>dhclient</code> puede llegar una dirección distinta y añadirse a la que ya había, sobre todo si hay otro programa gestionando la red. No son dos tarjetas: suelta la concesión con <code>-r</code> y vuelve a pedirla.</div>
+</section>
+<section class="tema" data-corto="Dos servidores en Debian" data-resumen="Balanceo de carga y alta disponibilidad con failover peer" id="failover-debian">
+<h2>Dos servidores en Debian</h2>
+<p class="intro">Dos servidores con el mismo rango que se cuentan en todo momento qué direcciones ha dado cada uno.</p>
+<div class="columnas">
+<div><h3>Balanceo de carga</h3>
+<p>Los dos atienden a la vez y se reparten el trabajo, normalmente mitad y mitad.</p>
+</div>
+<div><h3>Alta disponibilidad</h3>
+<p>Uno atiende a todos y el otro espera. Si el primero falla, el segundo sigue.</p>
+</div>
+</div>
+<div class="pestanas">
+<section data-titulo="Primario">
+<pre class="explicado" data-fichero="/etc/dhcp/dhcpd.conf" data-lang="conf">failover peer "dhcp-failover" {        § El nombre de la pareja. Tiene que ser el mismo en los dos.
+  primary;                             § El papel de este servidor.
+  address 192.168.0.1;                 § Su IP.
+  port 647;                            § Su puerto, el habitual para esto.
+  peer address 192.168.0.2;            § La IP del otro.
+  peer port 647;
+  max-response-delay 30;               § Si en 30 segundos no sabe nada del otro, lo da por perdido.
+  max-unacked-updates 10;              § Cuántos avisos puede enviar sin que le confirmen.
+  load balance max seconds 3;          § Si un cliente lleva 3 segundos sin respuesta, le contesta el otro.
+  mclt 1800;                           § Cuánto puede alargar una concesión sin consultarlo. Solo en el primario.
+  split 128;                           § El reparto, de 0 a 256. Con 128, la mitad para cada uno. Solo en el primario.
+}
+
+subnet 192.168.0.0 netmask 255.255.255.0 {
+  pool {                               § El rango va dentro de un `pool` que dice qué pareja lo comparte.
+    failover peer "dhcp-failover";
+    range 192.168.0.10 192.168.0.20;
+  }
+  option routers 192.168.0.254;
+  option domain-name-servers 8.8.4.4;
+}</pre>
+</section>
+<section data-titulo="Secundario">
+<pre class="explicado" data-fichero="/etc/dhcp/dhcpd.conf" data-lang="conf">failover peer "dhcp-failover" {
+  secondary;                           § Cambia el papel.
+  address 192.168.0.2;                 § Y las dos IP van al revés.
+  port 647;
+  peer address 192.168.0.1;
+  peer port 647;
+  max-response-delay 30;
+  max-unacked-updates 10;
+  load balance max seconds 3;
+}                                      § Sin `mclt` ni `split`.
+
+subnet 192.168.0.0 netmask 255.255.255.0 {
+  pool {
+    failover peer "dhcp-failover";
+    range 192.168.0.10 192.168.0.20;   § La subred es idéntica en los dos.
+  }
+  option routers 192.168.0.254;
+  option domain-name-servers 8.8.4.4;
+}</pre>
+</section>
+</div>
+<h3>Pasar a alta disponibilidad</h3>
+<p>Solo cambia una línea del primario:</p>
+<pre data-lang="conf"><code>split 256;</code></pre>
+<p>Con 256 el primario se queda con todos los clientes y el secundario solo contesta si el primario no responde.</p>
+<div class="trampa"><b>Con <code>split 0</code> es al revés.</b> El número dice cuántas partes de 256 atiende el primario. Con 0 no atiende ninguna, y quien trabaja es el secundario.</div>
+<h3>Comprobarlo</h3>
+<p>En un cliente, pon varias tarjetas en la misma red interna para que pida varias IP. En el fichero de concesiones de cada una, <code>dhcp-server-identifier</code> dice qué servidor se la ha dado.</p>
+</section>
+<section class="tema" data-corto="El servidor en Windows" data-grupo="En Windows Server" data-grupo-texto="El mismo servicio, con ventanas." data-resumen="Instalar el rol, crear un ámbito y hacer reservas" id="windows">
+<h2>El servidor en Windows Server</h2>
+<p class="intro">Lo mismo que en Debian, pero con un asistente. A la subred con su rango la llama <b>ámbito</b>.</p>
+<p>El servidor necesita antes una IP puesta a mano, aquí <code>192.168.0.254/24</code> en la tarjeta de la red interna.</p>
+<h3>Instalar el rol</h3>
+<p><b>Administrador del servidor</b>, menú <b>Administrar</b>, <b>Agregar roles y características</b>, <b>Servidor DHCP</b>.</p>
+<h3>Crear el ámbito</h3>
+<ol class="pasos">
+<li>Abre <b>Herramientas administrativas</b>, <b>DHCP</b>.</li>
+<li>En <b>Agregar o quitar enlaces</b>, comprueba que escucha en la tarjeta interna.</li>
+<li>Clic derecho en <b>IPv4</b>, <b>Ámbito nuevo</b>, y ponle nombre.</li>
+<li>Escribe la primera y la última dirección del intervalo y la máscara.</li>
+<li>Añade exclusiones, si hay direcciones del intervalo que no se deben prestar.</li>
+<li>Pon la duración de la concesión. Por defecto son 8 días.</li>
+<li>Añade la puerta de enlace y el DNS.</li>
+<li>Activa el ámbito.</li>
+</ol>
+<h3>Dónde está cada cosa</h3>
+<table>
+<thead><tr><th>En el árbol del ámbito</th><th>Qué enseña</th></tr></thead>
+<tbody>
+<tr><td><b>Conjunto de direcciones</b></td><td>El intervalo y las exclusiones</td></tr>
+<tr><td><b>Concesiones de direcciones</b></td><td>Qué equipo tiene cada IP y hasta cuándo</td></tr>
+<tr><td><b>Reservas</b></td><td>Las IP fijas. Se crean con <b>Reserva nueva</b></td></tr>
+<tr><td><b>Opciones de ámbito</b></td><td>La puerta de enlace y el DNS que reparte</td></tr>
+</tbody>
+</table>
+<div class="trampa"><b>La MAC se escribe con guiones.</b> En una reserva de Windows va como <code>02-00-00-00-00-11</code>. En Debian, con dos puntos.</div>
+<table class="corta">
+<thead><tr><th>Lo mismo en cada uno</th><th>Debian</th><th>Windows Server</th></tr></thead>
+<tbody>
+<tr><td>Por qué tarjeta escucha</td><td><code>INTERFACESv4</code></td><td>Enlaces</td></tr>
+<tr><td>La subred con su rango</td><td><code>subnet</code> y <code>range</code></td><td>Ámbito e intervalo</td></tr>
+<tr><td>Una IP fija</td><td><code>host</code></td><td>Reserva</td></tr>
+<tr><td>Quién tiene cada IP</td><td><code>dhcpd.leases</code></td><td>Concesiones de direcciones</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Dos servidores en Windows" data-resumen="Conmutación por error, equilibrio de carga y espera activa" id="failover-windows">
+<h2>Dos servidores en Windows</h2>
+<p class="intro">El ámbito se crea solo en el principal. Al configurar la conmutación por error se copia al otro.</p>
+<p>En la práctica, el principal es <code>192.168.0.1</code> y el secundario <code>192.168.0.2</code>, los dos en la misma red interna.</p>
+<h3>Equilibrio de carga</h3>
+<ol class="pasos">
+<li>Crea el ámbito en el principal, por ejemplo de la <code>192.168.0.10</code> a la <code>192.168.0.20</code>.</li>
+<li>Clic derecho en el ámbito, <b>Configurar conmutación por error</b>.</li>
+<li>Escribe el nombre o la IP del secundario, que ya tiene que tener el rol DHCP.</li>
+<li>Elige <b>Equilibrio de carga</b> con 50 % y 50 %.</li>
+<li>Pon una clave secreta, la misma para los dos.</li>
+</ol>
+<p>Cada servidor gestiona su mitad del intervalo. Si uno se queda sin direcciones, puede usar las del otro.</p>
+<h3>Alta disponibilidad</h3>
+<p>En <b>Propiedades</b> del ámbito, pestaña <b>Conmutación por error</b>, edita la relación y cambia el modo a <b>Espera activa</b>. Uno queda como activo y el otro en espera, con un porcentaje de direcciones reservado, normalmente un 5 %, para poder atender si el activo cae.</p>
+<div class="trampa"><p><b>No deja elegir el segundo servidor.</b> Suele pasar con máquinas clonadas, que arrastran la configuración de la original. Para el servicio, borra los ámbitos y el contenido de <code>C:\Windows\System32\dhcp\</code>, y arráncalo otra vez. En el principal también puedes quitarlo todo con PowerShell y crear después el ámbito de nuevo:</p>
+<pre data-lang="powershell"><code>Get-DhcpServerv4Failover | Remove-DhcpServerv4Failover -Force
+Get-DhcpServerv4Scope | Remove-DhcpServerv4Scope -Force</code></pre>
+</div>
+</section>
+<section class="tema" data-corto="Tareas resueltas" data-grupo="Practicar" data-grupo-texto="Las tareas y un test." data-resumen="Las de Debian y las de Windows Server, con mis respuestas" id="ejercicios">
+<h2>Tareas resueltas</h2>
+<p class="intro">Las respuestas son las de mis tareas, revisadas.</p>
+<h3>En Debian</h3>
+<section class="ejercicio" data-nivel="Básico" id="d-1">
+<h4><i>1</i> El primer servidor</h4>
+<p>Configura <code>server1</code> para que reparta de la <code>192.168.0.10</code> a la <code>192.168.0.20</code>, con el dominio <code>redlocal.local</code> y él mismo como puerta de enlace y DNS. Los tiempos se quedan como vienen. Pon después <code>c1</code> y <code>c2</code> por DHCP.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="/etc/default/isc-dhcp-server" data-lang="conf"><code>INTERFACESv4="enp0s3"</code></pre>
+<pre data-fichero="/etc/dhcp/dhcpd.conf" data-lang="conf"><code>default-lease-time 600;
+max-lease-time 7200;
+
+subnet 192.168.0.0 netmask 255.255.255.0 {
+  range 192.168.0.10 192.168.0.20;
+  option routers 192.168.0.254;
+  option domain-name "redlocal.local";
+  option domain-name-servers 192.168.0.254;
+}</code></pre>
+<p>En los clientes, <code>iface enp0s3 inet dhcp</code>. A mí me dio la <code>.11</code> en <code>c1</code> y la <code>.10</code> en <code>c2</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="d-2">
+<h4><i>2</i> ¿Cuánto le queda?</h4>
+<p>¿Cómo ves en el cliente el tiempo que le queda a la concesión?</p>
+<details><summary>Ver la respuesta</summary>
+<p>Con <code>ip a</code>. En la línea de la IP, <code>valid_lft</code> da los segundos que quedan, y si lo repites ves cómo bajan.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="d-3">
+<h4><i>3</i> Renovar, soltar y volver a pedir</h4>
+<p>Mira el fichero de concesiones del servidor mientras haces esto en <code>c1</code> y explica qué pasa en cada caso: renovar con <code>dhclient</code>, soltar la IP, pedir otra y pedir otra vez.</p>
+<details><summary>Ver la respuesta</summary>
+<table>
+<thead><tr><th>Qué haces</th><th>Qué pasa</th></tr></thead>
+<tbody>
+<tr><td>Renovar</td><td>Sigue con la misma IP. En <code>dhcpd.leases</code>, la hora de <code>ends</code> es más tarde</td></tr>
+<tr><td>Soltar</td><td><code>c1</code> se queda sin IP. El servidor lo sabe y se la puede dar a otro</td></tr>
+<tr><td>Pedir otra</td><td>Recibe una, en mi caso la misma de antes</td></tr>
+<tr><td>Pedir otra vez</td><td>Nada nuevo, solo renueva la que ya tenía</td></tr>
+</tbody>
+</table>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="d-4">
+<h4><i>4</i> Direcciones fijas</h4>
+<p><code>c1</code> tiene que recibir siempre la <code>192.168.0.51</code>, y el Windows, la <code>192.168.0.52</code>.</p>
+<details><summary>Una pista</summary>
+<p>Necesitas la MAC de los dos. En Debian sale con <code>ip a</code>, en <code>link/ether</code>. En Windows, con <code>ipconfig /all</code>, como dirección física.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<p>Se añade al final del <code>dhcpd.conf</code> anterior:</p>
+<pre data-fichero="/etc/dhcp/dhcpd.conf" data-lang="conf"><code>host c1 {
+  hardware ethernet 02:00:00:00:00:11;
+  fixed-address 192.168.0.51;
+}
+
+host windows {
+  hardware ethernet 02:00:00:00:00:52;
+  fixed-address 192.168.0.52;
+}</code></pre>
+<p>Windows enseña la MAC con guiones, y aquí hay que escribirla con dos puntos.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="d-5">
+<h4><i>5</i> Cambia el DNS</h4>
+<p>El DNS pasa a ser <code>8.8.8.8</code> y lo cambias en el servidor. ¿Tienen que hacer algo los clientes?</p>
+<details><summary>Ver la respuesta</summary>
+<p>No, pero no lo reciben al momento. El servidor no avisa: cada cliente se entera al renovar su concesión. Para no esperar, se suelta y se pide otra vez:</p>
+<pre data-lang="bash"><code>sudo dhclient -r enp0s3
+sudo dhclient -v enp0s3
+cat /etc/resolv.conf</code></pre>
+<p>Pasa aunque la IP sea fija, porque una reserva también se entrega por DHCP y también caduca.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="d-6">
+<h4><i>6</i> ¿Puede ser la 192.168.0.25?</h4>
+<p>¿Podría <code>c1</code> tener siempre la <code>192.168.0.25</code>?</p>
+<details><summary>Ver la respuesta</summary>
+<p>Sí. Está dentro de la red y fuera del rango, que va de la <code>.10</code> a la <code>.20</code>, así que no puede chocar con una IP que el servidor le haya prestado a otro.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="d-7">
+<h4><i>7</i> Dos aulas</h4>
+<p>Un solo servidor da servicio a dos aulas, sacadas de la <code>192.168.1.0/24</code>. En las dos, la primera dirección es la del servidor y la siguiente, la puerta de enlace. El DNS es <code>8.8.8.8</code>.</p>
+<table>
+<thead><tr><th></th><th>Equipos</th><th>Concesión</th><th>Máximo</th></tr></thead>
+<tbody>
+<tr><td>Aula 1</td><td>20</td><td>3 minutos</td><td>5 minutos</td></tr>
+<tr><td>Aula 2</td><td>25</td><td>5 minutos</td><td>10 minutos</td></tr>
+</tbody>
+</table>
+<details><summary>Una pista</summary>
+<p>Calcula primero las subredes, contando también el servidor y la puerta de enlace. Está en <a href="subnetting-ipv4.html">Subnetting con VLSM</a>. El servidor necesita una tarjeta en cada aula, y los tiempos van en segundos.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<p>Aula 1 necesita 22 direcciones y aula 2, 27. Con 5 bits hay 30, así que las dos son <code>/27</code>.</p>
+<table>
+<thead><tr><th></th><th>Red</th><th>Servidor</th><th>Puerta de enlace</th><th>Difusión</th></tr></thead>
+<tbody>
+<tr><td>Aula 1</td><td><code>192.168.1.0/27</code></td><td><code>192.168.1.1</code></td><td><code>192.168.1.2</code></td><td><code>192.168.1.31</code></td></tr>
+<tr><td>Aula 2</td><td><code>192.168.1.32/27</code></td><td><code>192.168.1.33</code></td><td><code>192.168.1.34</code></td><td><code>192.168.1.63</code></td></tr>
+</tbody>
+</table>
+<pre data-fichero="/etc/default/isc-dhcp-server" data-lang="conf"><code>INTERFACESv4="enp0s3 enp0s8"</code></pre>
+<pre data-fichero="/etc/dhcp/dhcpd.conf" data-lang="conf"><code>option domain-name "redlocal.local";
+option domain-name-servers 8.8.8.8;
+
+# aula 1
+subnet 192.168.1.0 netmask 255.255.255.224 {
+  range 192.168.1.3 192.168.1.22;
+  option routers 192.168.1.2;
+  default-lease-time 180;
+  max-lease-time 300;
+}
+
+# aula 2
+subnet 192.168.1.32 netmask 255.255.255.224 {
+  range 192.168.1.35 192.168.1.59;
+  option routers 192.168.1.34;
+  default-lease-time 300;
+  max-lease-time 600;
+}</code></pre>
+<p>Lo que va fuera de las llaves vale para todas las subredes. El servidor sabe qué darle a cada cliente por la tarjeta por la que le llega la petición.</p>
+</details>
+</section>
+<h3>En Windows Server</h3>
+<section class="ejercicio" data-nivel="Básico" id="w-1">
+<h4><i>8</i> Un ámbito con una reserva</h4>
+<p>En un servidor con la IP <code>192.168.0.254/24</code>, crea un ámbito de la <code>192.168.0.10</code> a la <code>192.168.0.20</code>, con él mismo como puerta de enlace, DNS <code>8.8.8.8</code> y concesiones de 5 minutos. <code>c2</code> recibe siempre la <code>192.168.0.51</code>.</p>
+<details><summary>Ver la solución</summary>
+<ol class="pasos">
+<li>En los enlaces, deja marcada solo la tarjeta interna.</li>
+<li>Ámbito nuevo, con el intervalo, la máscara <code>255.255.255.0</code>, 0 días, 0 horas y 5 minutos.</li>
+<li>Puerta de enlace <code>192.168.0.254</code> y DNS <code>8.8.8.8</code>. Actívalo.</li>
+<li>En <b>Reservas</b>, <b>Reserva nueva</b> con la <code>192.168.0.51</code> y la MAC de <code>c2</code>, con guiones.</li>
+</ol>
+<p>Se comprueba en el cliente con <code>ip a</code> y en el servidor, en las concesiones.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="w-2">
+<h4><i>9</i> Dos aulas, en Windows</h4>
+<p>Igual que el de Debian, sobre la <code>192.168.1.0/24</code>, pero con 10 equipos y 5 minutos en el aula 1 y 15 equipos y 3 minutos en el aula 2.</p>
+<details><summary>Una pista</summary>
+<p>Empieza por la subred más grande.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<p>Aula 2: 15 equipos, el servidor y la puerta de enlace son 17. Hacen falta 5 bits, <code>/27</code>. Aula 1: 12, y con 4 bits hay 14, <code>/28</code>.</p>
+<table>
+<thead><tr><th></th><th>Red</th><th>Servidor</th><th>Puerta de enlace</th><th>Intervalo</th></tr></thead>
+<tbody>
+<tr><td>Aula 2</td><td><code>192.168.1.0/27</code></td><td><code>192.168.1.1</code></td><td><code>192.168.1.2</code></td><td>De <code>192.168.1.3</code> a <code>192.168.1.17</code></td></tr>
+<tr><td>Aula 1</td><td><code>192.168.1.32/28</code></td><td><code>192.168.1.33</code></td><td><code>192.168.1.34</code></td><td>De <code>192.168.1.35</code> a <code>192.168.1.44</code></td></tr>
+</tbody>
+</table>
+<p>Son dos ámbitos, uno por subred, y dos tarjetas en el servidor, cada una con su IP y las dos marcadas en los enlaces.</p>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Test" data-resumen="Veinte preguntas sobre los mensajes, la concesión y los ficheros" id="test">
+<h2>Test</h2>
+<p class="intro">Elige una respuesta y mira la explicación.</p>
+<div class="practica" data-ejercicios="TEST" data-examen="15"></div>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+TEST: [
+  { t: "Cómo funciona", i: "Elige una y mira la explicación.", x: [
+    ["¿En qué orden van los mensajes?", ["DISCOVER, OFFER, REQUEST, ACK", "REQUEST, OFFER, DISCOVER, ACK", "DISCOVER, REQUEST, OFFER, ACK", "OFFER, DISCOVER, ACK, REQUEST"], 0, ""],
+    ["¿En qué puerto escucha el servidor?", ["67 de UDP", "68 de UDP", "67 de TCP", "53 de UDP"], 0, "El 68 es el del cliente."],
+    ["¿Con qué IP de origen sale el DHCPDISCOVER?", ["`0.0.0.0`", "`255.255.255.255`", "`127.0.0.1`", "`169.254.0.1`"], 0, "Todavía no tiene ninguna. La de destino es `255.255.255.255`."],
+    ["Contestan tres servidores. ¿Con cuál se queda el cliente?", ["Con el primero que contesta", "Con el que tenga más direcciones libres", "Con el de la concesión más larga", "Con los tres"], 0, ""],
+    ["El servidor ve que la IP pedida ya no está libre. ¿Qué envía?", ["`DHCPNAK`", "`DHCPDECLINE`", "`DHCPRELEASE`", "`DHCPACK`"], 0, "`DHCPDECLINE` lo envía el cliente, cuando descubre que la IP está repetida."],
+    ["Un Windows tiene la IP `169.254.10.5`. ¿Qué ha pasado?", ["No ha encontrado ningún servidor DHCP", "Tiene una reserva", "Se la ha dado el router", "La red va por IPv6"], 0, "Es APIPA. Se la ha puesto él mismo."],
+    ["Una concesión dura 8 días. ¿Cuándo intenta renovarla el cliente por primera vez?", ["A los 4 días", "A los 8 días", "Cada hora", "A los 7 días"], 0, "A la mitad del tiempo, por defecto."],
+    ["El servidor DHCP se apaga. ¿Qué pasa con los equipos que ya tenían IP?", ["La siguen usando hasta que caduque", "Se quedan sin red al momento", "Pasan a APIPA en 5 minutos", "Se reparten las IP entre ellos"], 0, ""],
+    ["En una cafetería entra y sale gente todo el día. ¿Qué tiempo de concesión pones?", ["Corto", "Largo", "Da igual", "Sin límite"], 0, "Así las direcciones de quien se ha ido vuelven pronto al reparto."],
+    ["¿A quién no le darías la IP por DHCP dinámico?", ["Al servidor DNS", "A un portátil", "A un móvil", "A un equipo del aula"], 0, ""],
+    ["Los clientes están en otra red, detrás de un router. ¿Qué falta?", ["Un agente de retransmisión", "Un servidor DNS", "Una reserva", "Un segundo rango"], 0, "El router no deja pasar las difusiones."],
+    ["¿Qué hace DHCP snooping?", ["Descarta en el switch las respuestas de servidores no autorizados", "Reparte la carga entre dos servidores", "Guarda las concesiones", "Asigna IP fijas"], 0, ""]
+  ] },
+  { t: "Configurarlo", i: "Ficheros, órdenes y ventanas.", x: [
+    ["¿Dónde se dice por qué tarjeta escucha el servidor en Debian?", ["`/etc/default/isc-dhcp-server`", "`/etc/dhcp/dhcpd.conf`", "`/etc/network/interfaces`", "`/var/lib/dhcp/dhcpd.leases`"], 0, ""],
+    ["¿En qué unidad va `default-lease-time`?", ["Segundos", "Minutos", "Horas", "Días"], 0, ""],
+    ["¿Qué líneas lleva una reserva en Debian?", ["`hardware ethernet` y `fixed-address`", "`range` y `option routers`", "`mac` y `ip`", "`reserve` y `address`"], 0, ""],
+    ["¿Dónde conviene que esté la IP de una reserva?", ["Dentro de la red y fuera del rango", "Dentro del rango", "En otra red", "En la última del rango"], 0, "Así el servidor no se la puede prestar a otro."],
+    ["¿Qué orden suelta la IP en Debian?", ["`dhclient -r enp0s3`", "`dhclient -v enp0s3`", "`ipconfig /release`", "`ip addr show enp0s3`"], 0, ""],
+    ["Dos servidores en Debian con balanceo a partes iguales. ¿Qué valor lleva `split`?", ["128", "50", "0", "256"], 0, "Va de 0 a 256, no en tanto por ciento."],
+    ["¿Cómo se llama en Windows Server la subred con su rango?", ["Ámbito", "Reserva", "Enlace", "Concesión"], 0, ""],
+    ["¿Cómo se escribe la MAC en una reserva de Windows Server?", ["`02-00-00-00-00-11`", "`02:00:00:00:00:11`", "`0200.0000.0011`", "`02 00 00 00 00 11`"], 0, ""]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>

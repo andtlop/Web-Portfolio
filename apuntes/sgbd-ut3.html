@@ -1,0 +1,2095 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="sgbd">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automatización en MariaDB, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Procedimientos, funciones, triggers y eventos en MariaDB, con ejercicios resueltos sobre una base de una tienda. Apuntes de 2.º de ASIR.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="sql">
+<section class="inicio" id="inicio">
+<header class="cabecera">
+<h1>Automatización en MariaDB</h1>
+<p class="intro">Procedimientos, funciones, triggers y eventos, practicados sobre una misma base de datos de una tienda. Todas las soluciones están probadas en MariaDB 10.11.</p>
+</header>
+<div class="guion"></div>
+</section>
+<section class="tema" data-corto="Cómo estudiarlo" data-grupo="Empezar" data-grupo-texto="Antes de ponerse" data-resumen="Las prioridades, un orden de cuatro pasos y las cuatro piezas en una tabla." id="metodo">
+<h2>Cómo estudiarlo</h2>
+<p class="intro">Qué hacer primero y en qué se diferencian las cuatro piezas.</p>
+<h3>Por dónde empezar</h3>
+<p>Cada ejercicio lleva una marca, y con «Esconder los extra» (en el menú) solo se ven los dos primeros grupos:</p>
+<ol class="ranking">
+<li><b>Clave.</b> Lo que hay que saber hacer sin mirar.</li>
+<li><b>Importante.</b> Variantes de lo anterior, y suelen caer.</li>
+<li><b>Extra.</b> Para cuando ya sale lo demás.</li>
+</ol>
+<div class="clave"><b>Es siempre la misma receta.</b> El SELECT se escribe siempre igual, y un procedimiento, una función, un trigger o un evento son ese SELECT con un envoltorio distinto. Compensa aprenderse la receta y no las cuarenta consultas.</div>
+<h3>Un orden para estudiarlo</h3>
+<ol class="pasos">
+<li><b>La receta del SELECT.</b> Lee <a href="#sql">SQL</a> hasta los seis patrones. Con eso se hacen casi todas las consultas.</li>
+<li><b>Dos procedimientos gemelos.</b> <a href="#ej-P1">P1</a> y <a href="#ej-P2">P2</a> hacen lo mismo: uno muestra el resultado y el otro lo devuelve con <code>OUT</code>. Hazlos sin mirar.</li>
+<li><b>El trigger.</b> <a href="#ej-T1">T1</a> y <a href="#ej-T2">T2</a> escriben en una tabla de log, y <a href="#ej-T6">T6</a> impide un cambio. Usa el <a href="#generador">generador</a> para ver cuándo hay <code>OLD</code> y cuándo <code>NEW</code>.</li>
+<li><b>Funciones, eventos y teoría.</b> De <a href="#ej-F1">F1</a> a <a href="#ej-F3">F3</a>, <a href="#ej-E1">E1</a> y <a href="#ej-E2">E2</a>, que son cortos. Después, <a href="#teoria">las preguntas</a> y el <a href="#test">test</a>.</li>
+</ol>
+<h3>Qué es cada pieza</h3>
+<table>
+<thead><tr><th>Pieza</th><th>Quién la pone en marcha</th><th>Para qué</th></tr></thead>
+<tbody>
+<tr><td><a href="#proc">Procedimiento</a></td><td>Tú, con <code>CALL</code></td><td>Guardar una tarea completa: consultas, cambios y decisiones</td></tr>
+<tr><td><a href="#func">Función</a></td><td>Tú, dentro de un <code>SELECT</code></td><td>Calcular un único valor</td></tr>
+<tr><td><a href="#trig">Trigger</a></td><td>Un <code>INSERT</code>, <code>UPDATE</code> o <code>DELETE</code></td><td>Apuntar, corregir o impedir un cambio</td></tr>
+<tr><td><a href="#even">Evento</a></td><td>El reloj del servidor</td><td>Hacer algo en una fecha o cada cierto tiempo</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="La base de datos" data-grupo="Empezar" data-resumen="El esquema, cada tabla por dentro, lo que tienen los datos y el script para montarla." id="base">
+<h2>La base de datos</h2>
+<p class="intro">Una tienda con clientes, pedidos y productos. Saber qué hay en cada tabla ahorra mucho tiempo.</p>
+<h3>Cómo se relacionan</h3>
+<p>Las flechas son las claves foráneas: por ahí van los JOIN.</p>
+<div class="esquema ancho"><svg aria-label="Esquema de la base: preferencias y pedidos apuntan a clientes, pedidos apunta también a empleados, lineas apunta a pedidos y a productos, y productos apunta a categorias" font-size="13" role="img" viewbox="-1 -1 834 383"><path d="M292 88H268V42H221" fill="none" stroke="var(--c)" stroke-width="1.5"></path><path d="M215 42l9 -4.5v9z" fill="var(--c)"></path><circle cx="292" cy="88" fill="var(--c)" r="3.2"></circle><path d="M292 65H238V192H221" fill="none" stroke="var(--c)" stroke-width="1.5"></path><path d="M215 192l9 -4.5v9z" fill="var(--c)"></path><circle cx="292" cy="65" fill="var(--c)" r="3.2"></circle><path d="M214 342H238V192H221" fill="none" stroke="var(--c)" stroke-width="1.5"></path><path d="M215 192l9 -4.5v9z" fill="var(--c)"></path><circle cx="214" cy="342" fill="var(--c)" r="3.2"></circle><path d="M584 42H545V42H513" fill="none" stroke="var(--c)" stroke-width="1.5"></path><path d="M507 42l9 -4.5v9z" fill="var(--c)"></path><circle cx="584" cy="42" fill="var(--c)" r="3.2"></circle><path d="M798 88H822V238H805" fill="none" stroke="var(--c)" stroke-width="1.5"></path><path d="M799 238l9 -4.5v9z" fill="var(--c)"></path><circle cx="798" cy="88" fill="var(--c)" r="3.2"></circle><path d="M584 284H545V288H513" fill="none" stroke="var(--c)" stroke-width="1.5"></path><path d="M507 288l9 -4.5v9z" fill="var(--c)"></path><circle cx="584" cy="284" fill="var(--c)" r="3.2"></circle><rect fill="none" height="104" stroke="var(--faint)" width="214" x="0" y="0"></rect><rect fill="var(--cs)" height="26" width="214" x="0" y="0"></rect><text fill="var(--c)" font-weight="600" x="11" y="18">empleados_tienda</text><text x="11" y="46">id_empleado</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="203" y="46">PK</text><text x="11" y="69">nombre</text><text x="11" y="92">id_responsable</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="203" y="92">FK</text><rect fill="none" height="104" stroke="var(--faint)" width="214" x="0" y="150"></rect><rect fill="var(--cs)" height="26" width="214" x="0" y="150"></rect><text fill="var(--c)" font-weight="600" x="11" y="168">clientes_tienda</text><text x="11" y="196">id_cliente</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="203" y="196">PK, 1 a 20</text><text x="11" y="219">nombre</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="203" y="219">se repite</text><text x="11" y="242">ciudad</text><rect fill="none" height="81" stroke="var(--faint)" width="214" x="0" y="300"></rect><rect fill="var(--cs)" height="26" width="214" x="0" y="300"></rect><text fill="var(--c)" font-weight="600" x="11" y="318">preferencias_tienda</text><text x="11" y="346">id_cliente</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="203" y="346">PK y FK</text><text x="11" y="369">notificaciones</text><rect fill="none" height="150" stroke="var(--faint)" width="214" x="292" y="0"></rect><rect fill="var(--cs)" height="26" width="214" x="292" y="0"></rect><text fill="var(--c)" font-weight="600" x="303" y="18">pedidos_tienda</text><text x="303" y="46">id_pedido</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="495" y="46">PK, 101 a 180</text><text x="303" y="69">id_cliente</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="495" y="69">FK</text><text x="303" y="92">id_empleado</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="495" y="92">FK o NULL</text><text x="303" y="115">fecha</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="495" y="115">DATE</text><text x="303" y="138">estado</text><rect fill="none" height="81" stroke="var(--faint)" width="214" x="292" y="246"></rect><rect fill="var(--cs)" height="26" width="214" x="292" y="246"></rect><text fill="var(--c)" font-weight="600" x="303" y="264">categorias_tienda</text><text x="303" y="292">id_categoria</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="495" y="292">PK</text><text x="303" y="315">nombre</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="495" y="315">UNIQUE</text><rect fill="none" height="150" stroke="var(--faint)" width="214" x="584" y="0"></rect><rect fill="var(--cs)" height="26" width="214" x="584" y="0"></rect><text fill="var(--c)" font-weight="600" x="595" y="18">lineas_tienda</text><text x="595" y="46">id_pedido</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="787" y="46">PK y FK</text><text x="595" y="69">num_linea</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="787" y="69">PK</text><text x="595" y="92">id_producto</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="787" y="92">FK</text><text x="595" y="115">cantidad</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="787" y="115">más de 0</text><text x="595" y="138">precio_unitario</text><rect fill="none" height="150" stroke="var(--faint)" width="214" x="584" y="196"></rect><rect fill="var(--cs)" height="26" width="214" x="584" y="196"></rect><text fill="var(--c)" font-weight="600" x="595" y="214">productos_tienda</text><text x="595" y="242">id_producto</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="787" y="242">PK, 1 a 30</text><text x="595" y="265">nombre</text><text x="595" y="288">id_categoria</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="787" y="288">FK</text><text x="595" y="311">precio</text><text fill="var(--muted)" font-size="12" text-anchor="end" x="787" y="311">el de hoy</text><text x="595" y="334">existencias</text></svg></div>
+<p><code>id_responsable</code> apunta a su propia tabla: el responsable de un empleado es otro empleado.</p>
+<h4>Tabla a tabla</h4>
+<details id="t-clientes"><summary><code>clientes_tienda</code>, 20 filas</summary>
+<table class="corta">
+<thead><tr><th>Columna</th><th>Detalle</th></tr></thead>
+<tbody>
+<tr><td><code>id_cliente</code></td><td>PK (1–20)</td></tr>
+<tr><td><code>nombre</code></td><td>puede repetirse</td></tr>
+<tr><td><code>ciudad</code></td><td></td></tr>
+</tbody>
+</table>
+<p>Los clientes 1 y 17 se llaman los dos «Ana García».</p>
+</details>
+<details id="t-preferencias"><summary><code>preferencias_tienda</code>, 12 filas</summary>
+<table class="corta">
+<thead><tr><th>Columna</th><th>Detalle</th></tr></thead>
+<tbody>
+<tr><td><code>id_cliente</code></td><td>PK y FK</td></tr>
+<tr><td><code>notificaciones</code></td><td>EMAIL, SMS, NINGUNA</td></tr>
+</tbody>
+</table>
+<p>Solo 12 de los 20 clientes tienen fila aquí.</p>
+</details>
+<details id="t-pedidos"><summary><code>pedidos_tienda</code>, 80 filas</summary>
+<table class="corta">
+<thead><tr><th>Columna</th><th>Detalle</th></tr></thead>
+<tbody>
+<tr><td><code>id_pedido</code></td><td>PK, AUTO_INCREMENT (101–180)</td></tr>
+<tr><td><code>id_cliente</code></td><td>FK, obligatorio</td></tr>
+<tr><td><code>id_empleado</code></td><td>FK, puede ser NULL</td></tr>
+<tr><td><code>fecha</code></td><td>DATE (2025-03 a 2026-08)</td></tr>
+<tr><td><code>estado</code></td><td>BORRADOR por defecto</td></tr>
+</tbody>
+</table>
+<p>BORRADOR, CONFIRMADO, ENVIADO, ENTREGADO, CANCELADO. Del 176 al 180 no tienen líneas.</p>
+</details>
+<details id="t-lineas"><summary><code>lineas_tienda</code>, 160 filas</summary>
+<table class="corta">
+<thead><tr><th>Columna</th><th>Detalle</th></tr></thead>
+<tbody>
+<tr><td><code>id_pedido</code></td><td>PK y FK</td></tr>
+<tr><td><code>num_linea</code></td><td>PK</td></tr>
+<tr><td><code>id_producto</code></td><td>FK</td></tr>
+<tr><td><code>cantidad</code></td><td>&gt; 0</td></tr>
+<tr><td><code>precio_unitario</code></td><td>precio de esa venta</td></tr>
+</tbody>
+</table>
+<p>Importe de una línea = cantidad * precio_unitario. Clave: (id_pedido, num_linea).</p>
+</details>
+<details id="t-productos"><summary><code>productos_tienda</code>, 30 filas</summary>
+<table class="corta">
+<thead><tr><th>Columna</th><th>Detalle</th></tr></thead>
+<tbody>
+<tr><td><code>id_producto</code></td><td>PK (1–30)</td></tr>
+<tr><td><code>nombre</code></td><td></td></tr>
+<tr><td><code>id_categoria</code></td><td>FK</td></tr>
+<tr><td><code>precio</code></td><td>precio de HOY, ≥ 0</td></tr>
+<tr><td><code>existencias</code></td><td>stock, ≥ 0, defecto 0</td></tr>
+</tbody>
+</table>
+<p>Sin stock: 21 Firewall y 30 Tarjeta gráfica.</p>
+</details>
+<details id="t-categorias"><summary><code>categorias_tienda</code>, 7 filas</summary>
+<table class="corta">
+<thead><tr><th>Columna</th><th>Detalle</th></tr></thead>
+<tbody>
+<tr><td><code>id_categoria</code></td><td>PK</td></tr>
+<tr><td><code>nombre</code></td><td>UNIQUE</td></tr>
+</tbody>
+</table>
+<p>1 Informática, 2 Mobiliario, 3 Periféricos, 4 Redes, 5 Almacenamiento, 6 Componentes, 7 Software (sin productos).</p>
+</details>
+<details id="t-empleados"><summary><code>empleados_tienda</code>, 10 filas</summary>
+<table class="corta">
+<thead><tr><th>Columna</th><th>Detalle</th></tr></thead>
+<tbody>
+<tr><td><code>id_empleado</code></td><td>PK</td></tr>
+<tr><td><code>nombre</code></td><td></td></tr>
+<tr><td><code>id_responsable</code></td><td>FK a la misma tabla, NULL</td></tr>
+</tbody>
+</table>
+<p>Sonia (1) y Eva (9) no tienen responsable.</p>
+</details>
+<h3>Las que se rellenan solas</h3>
+<p>Hay cuatro tablas sin claves foráneas que empiezan vacías. Están para que los triggers, los procedimientos y los eventos escriban en ellas.</p>
+<details id="t-log_productos"><summary><code>log_productos</code>, vacía</summary>
+<table class="corta">
+<thead><tr><th>Columna</th><th>Detalle</th></tr></thead>
+<tbody>
+<tr><td><code>id_log</code></td><td>PK, AUTO</td></tr>
+<tr><td><code>id_producto</code></td><td>sin FK</td></tr>
+<tr><td><code>operacion</code></td><td>INSERT, UPDATE, DELETE</td></tr>
+<tr><td><code>precio_anterior / precio_nuevo</code></td><td>NULL</td></tr>
+<tr><td><code>existencias_anteriores / _nuevas</code></td><td>NULL</td></tr>
+<tr><td><code>usuario_conexion</code></td><td>obligatorio</td></tr>
+<tr><td><code>instante</code></td><td>se rellena solo</td></tr>
+<tr><td><code>detalle</code></td><td>NULL</td></tr>
+</tbody>
+</table>
+<p>Para el trigger de productos.</p>
+</details>
+<details id="t-log_pedidos"><summary><code>log_pedidos</code>, vacía</summary>
+<table class="corta">
+<thead><tr><th>Columna</th><th>Detalle</th></tr></thead>
+<tbody>
+<tr><td><code>id_log</code></td><td>PK, AUTO</td></tr>
+<tr><td><code>id_pedido</code></td><td>sin FK</td></tr>
+<tr><td><code>id_cliente</code></td><td>NULL</td></tr>
+<tr><td><code>operacion</code></td><td>INSERT, UPDATE, DELETE</td></tr>
+<tr><td><code>estado_anterior / estado_nuevo</code></td><td>NULL</td></tr>
+<tr><td><code>usuario_conexion</code></td><td>obligatorio</td></tr>
+<tr><td><code>instante</code></td><td>se rellena solo</td></tr>
+<tr><td><code>detalle</code></td><td>NULL</td></tr>
+</tbody>
+</table>
+<p>Para el trigger de pedidos.</p>
+</details>
+<details id="t-log_ejecuciones"><summary><code>log_ejecuciones</code>, vacía</summary>
+<table class="corta">
+<thead><tr><th>Columna</th><th>Detalle</th></tr></thead>
+<tbody>
+<tr><td><code>id_log</code></td><td>PK, AUTO</td></tr>
+<tr><td><code>nombre_proceso</code></td><td>obligatorio</td></tr>
+<tr><td><code>origen</code></td><td>SCRIPT, PROCEDIMIENTO, EVENTO</td></tr>
+<tr><td><code>estado</code></td><td>INICIADA, OK, ERROR, OMITIDA</td></tr>
+<tr><td><code>inicio</code></td><td>se rellena solo</td></tr>
+<tr><td><code>fin</code></td><td>NULL, ≥ inicio</td></tr>
+<tr><td><code>filas_afectadas</code></td><td>≥ 0, defecto 0</td></tr>
+<tr><td><code>usuario_contexto / detalle</code></td><td>NULL</td></tr>
+</tbody>
+</table>
+<p>Para que procedimientos y eventos dejen constancia.</p>
+</details>
+<details id="t-estadisticas_diarias"><summary><code>estadisticas_diarias</code>, vacía</summary>
+<table class="corta">
+<thead><tr><th>Columna</th><th>Detalle</th></tr></thead>
+<tbody>
+<tr><td><code>fecha_corte</code></td><td>PK (una fila por fecha)</td></tr>
+<tr><td><code>total_pedidos</code></td><td>defecto 0</td></tr>
+<tr><td><code>pedidos_entregados</code></td><td>≤ total_pedidos</td></tr>
+<tr><td><code>importe_entregado</code></td><td>DECIMAL(14,2)</td></tr>
+<tr><td><code>generado_en</code></td><td>actualizarlo al regenerar</td></tr>
+</tbody>
+</table>
+<p>Para un procedimiento o evento de estadísticas.</p>
+</details>
+<h3>Las de repaso</h3>
+<details id="t-inscritos_redes"><summary><code>inscritos_redes / inscritos_sistemas</code>, 15 + 15 filas</summary>
+<table class="corta">
+<thead><tr><th>Columna</th><th>Detalle</th></tr></thead>
+<tbody>
+<tr><td><code>id</code></td><td>PK</td></tr>
+<tr><td><code>nombre</code></td><td>solo el nombre de pila</td></tr>
+</tbody>
+</table>
+<p>Sin relación con nada: para UNION / IN / NOT IN.</p>
+</details>
+<h3>Lo que conviene saber de los datos</h3>
+<ul>
+<li><b>El importe</b> de una venta es <code>cantidad * precio_unitario</code>, de <code>lineas_tienda</code>. El precio del producto es el de hoy y puede ser distinto.</li>
+<li><b>Los pedidos</b> van del 101 al 180. Del 176 al 180 no tienen líneas, así que hace falta <code>LEFT JOIN</code> o <code>COALESCE</code> para que salgan con 0.</li>
+<li><b>Los estados:</b> 60 ENTREGADO, 5 ENVIADO, 5 CONFIRMADO, 8 BORRADOR y 2 CANCELADO. Hay 9 pedidos sin empleado (<code>id_empleado</code> es NULL).</li>
+<li><b>Los clientes 1 y 17</b> se llaman los dos «Ana García». Por eso se agrupa por <code>id_cliente</code> y no por nombre.</li>
+<li><b>La categoría 7</b> (Software) no tiene productos. Los productos 21 (Firewall) y 30 (Tarjeta gráfica) tienen 0 existencias, y hay 5 que no se han vendido nunca.</li>
+<li><b><code>inscritos_redes</code> e <code>inscritos_sistemas</code></b> no se unen con nada: son para practicar <code>UNION</code>. «Ana» aparece dos veces en cada lista.</li>
+</ul>
+<h3>Montarla en tu máquina</h3>
+<p>Descarga el script y cárgalo una sola vez en un MariaDB de pruebas. Si después de practicar quieres empezar de cero, borra la base con <code>DROP DATABASE ut3_sgbd_automatizacion;</code> y vuelve a cargarlo.</p>
+<pre data-lang="bash"><code>mariadb -u root -p &lt; base-tienda.sql</code></pre>
+<details><summary>Ver el script completo</summary>
+<pre data-descarga="" data-fichero="base-tienda.sql" data-lang="sql"><code>-- ut3_sgbd_automatizacion, base de laboratorio para MariaDB (InnoDB)
+-- Ejecútalo una sola vez en un servidor de pruebas. Si quieres empezar de cero:
+--   DROP DATABASE ut3_sgbd_automatizacion;
+-- Las tablas log_* y estadisticas_diarias empiezan vacías: las llenan tus rutinas.
+-- En los logs, id_producto e id_pedido no son claves foráneas, para que el rastro
+-- quede aunque se borre la fila original.
+
+CREATE DATABASE ut3_sgbd_automatizacion
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci;
+
+USE ut3_sgbd_automatizacion;
+
+-- ============================================================================
+-- 1. DDL: modelo comercial (7 tablas relacionadas + 2 independientes)
+--     Todas las PRIMARY KEY, FOREIGN KEY, UNIQUE y CHECK se nombran.
+-- ============================================================================
+
+CREATE TABLE empleados_tienda (
+    id_empleado INT NOT NULL,
+    nombre VARCHAR(60) NOT NULL,
+    id_responsable INT NULL,
+    CONSTRAINT pk_empleados_tienda PRIMARY KEY (id_empleado),
+    CONSTRAINT fk_empleados_responsable FOREIGN KEY (id_responsable)
+        REFERENCES empleados_tienda(id_empleado)
+) ENGINE=InnoDB;
+
+CREATE TABLE clientes_tienda (
+    id_cliente INT NOT NULL,
+    nombre VARCHAR(60) NOT NULL,
+    ciudad VARCHAR(40) NOT NULL,
+    CONSTRAINT pk_clientes_tienda PRIMARY KEY (id_cliente)
+) ENGINE=InnoDB;
+
+CREATE TABLE preferencias_tienda (
+    id_cliente INT NOT NULL,
+    notificaciones VARCHAR(12) NOT NULL,
+    CONSTRAINT pk_preferencias_tienda PRIMARY KEY (id_cliente),
+    CONSTRAINT fk_preferencias_cliente FOREIGN KEY (id_cliente)
+        REFERENCES clientes_tienda(id_cliente)
+) ENGINE=InnoDB;
+
+CREATE TABLE categorias_tienda (
+    id_categoria INT NOT NULL,
+    nombre VARCHAR(50) NOT NULL,
+    CONSTRAINT pk_categorias_tienda PRIMARY KEY (id_categoria),
+    CONSTRAINT uk_categorias_nombre UNIQUE (nombre)
+) ENGINE=InnoDB;
+
+CREATE TABLE productos_tienda (
+    id_producto INT NOT NULL,
+    nombre VARCHAR(70) NOT NULL,
+    id_categoria INT NOT NULL,
+    precio DECIMAL(10,2) NOT NULL,
+    existencias INT NOT NULL DEFAULT 0,
+    CONSTRAINT pk_productos_tienda PRIMARY KEY (id_producto),
+    CONSTRAINT fk_productos_categoria FOREIGN KEY (id_categoria)
+        REFERENCES categorias_tienda(id_categoria),
+    CONSTRAINT chk_productos_precio CHECK (precio &gt;= 0),
+    CONSTRAINT chk_productos_existencias CHECK (existencias &gt;= 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE pedidos_tienda (
+    id_pedido INT NOT NULL AUTO_INCREMENT,
+    id_cliente INT NOT NULL,
+    id_empleado INT NULL,
+    fecha DATE NOT NULL,
+    estado VARCHAR(12) NOT NULL DEFAULT 'BORRADOR',
+    CONSTRAINT pk_pedidos_tienda PRIMARY KEY (id_pedido),
+    CONSTRAINT fk_pedidos_cliente FOREIGN KEY (id_cliente)
+        REFERENCES clientes_tienda(id_cliente),
+    CONSTRAINT fk_pedidos_empleado FOREIGN KEY (id_empleado)
+        REFERENCES empleados_tienda(id_empleado),
+    CONSTRAINT chk_pedidos_estado CHECK
+        (estado IN ('BORRADOR', 'CONFIRMADO', 'ENVIADO',
+                    'ENTREGADO', 'CANCELADO'))
+) ENGINE=InnoDB;
+
+CREATE TABLE lineas_tienda (
+    id_pedido INT NOT NULL,
+    num_linea INT NOT NULL,
+    id_producto INT NOT NULL,
+    cantidad INT NOT NULL,
+    precio_unitario DECIMAL(10,2) NOT NULL,
+    CONSTRAINT pk_lineas_tienda PRIMARY KEY (id_pedido, num_linea),
+    CONSTRAINT fk_lineas_pedido FOREIGN KEY (id_pedido)
+        REFERENCES pedidos_tienda(id_pedido),
+    CONSTRAINT fk_lineas_producto FOREIGN KEY (id_producto)
+        REFERENCES productos_tienda(id_producto),
+    CONSTRAINT chk_lineas_cantidad CHECK (cantidad &gt; 0),
+    CONSTRAINT chk_lineas_precio CHECK (precio_unitario &gt;= 0)
+) ENGINE=InnoDB;
+
+-- Tablas independientes: se conservan como material de repaso de SQL.
+CREATE TABLE inscritos_redes (
+    id INT NOT NULL,
+    nombre VARCHAR(50) NOT NULL,
+    CONSTRAINT pk_inscritos_redes PRIMARY KEY (id)
+) ENGINE=InnoDB;
+
+CREATE TABLE inscritos_sistemas (
+    id INT NOT NULL,
+    nombre VARCHAR(50) NOT NULL,
+    CONSTRAINT pk_inscritos_sistemas PRIMARY KEY (id)
+) ENGINE=InnoDB;
+
+-- ============================================================================
+-- 2. DDL: soporte de administración, logs y estadísticas (4 tablas nuevas)
+-- Los logs se dejan VACÍOS.
+-- ============================================================================
+
+-- Histórico de cambios en precio y stock.
+-- id_producto es una referencia lógica: NO lleva FK para conservar auditoría
+-- si un producto desaparece de la tabla comercial.
+CREATE TABLE log_productos (
+    id_log BIGINT NOT NULL AUTO_INCREMENT,
+    id_producto INT NOT NULL,
+    operacion VARCHAR(10) NOT NULL,
+    precio_anterior DECIMAL(10,2) NULL,
+    precio_nuevo DECIMAL(10,2) NULL,
+    existencias_anteriores INT NULL,
+    existencias_nuevas INT NULL,
+    usuario_conexion VARCHAR(150) NOT NULL,
+    instante DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    detalle VARCHAR(160) NULL,
+    CONSTRAINT pk_log_productos PRIMARY KEY (id_log),
+    CONSTRAINT chk_log_productos_operacion
+        CHECK (operacion IN ('INSERT', 'UPDATE', 'DELETE'))
+) ENGINE=InnoDB;
+
+-- Histórico de estados y operaciones sobre pedidos. Se mantiene tras un DELETE.
+-- id_pedido es referencia lógica SIN FK de forma intencionada.
+CREATE TABLE log_pedidos (
+    id_log BIGINT NOT NULL AUTO_INCREMENT,
+    id_pedido INT NOT NULL,
+    id_cliente INT NULL,
+    operacion VARCHAR(10) NOT NULL,
+    estado_anterior VARCHAR(12) NULL,
+    estado_nuevo VARCHAR(12) NULL,
+    usuario_conexion VARCHAR(150) NOT NULL,
+    instante DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    detalle VARCHAR(160) NULL,
+    CONSTRAINT pk_log_pedidos PRIMARY KEY (id_log),
+    CONSTRAINT chk_log_pedidos_operacion
+        CHECK (operacion IN ('INSERT', 'UPDATE', 'DELETE'))
+) ENGINE=InnoDB;
+
+-- Evidencias de ejecución de procesos administrativos, incluidos eventos.
+-- Las filas ERROR solo se conservan si la transacción que las insertó
+-- llega a confirmarse; un ROLLBACK también deshace el log transaccional.
+CREATE TABLE log_ejecuciones (
+    id_log BIGINT NOT NULL AUTO_INCREMENT,
+    nombre_proceso VARCHAR(80) NOT NULL,
+    origen VARCHAR(15) NOT NULL,
+    estado VARCHAR(12) NOT NULL,
+    inicio DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    fin DATETIME NULL,
+    filas_afectadas INT NOT NULL DEFAULT 0,
+    usuario_contexto VARCHAR(150) NULL,
+    detalle VARCHAR(255) NULL,
+    CONSTRAINT pk_log_ejecuciones PRIMARY KEY (id_log),
+    CONSTRAINT chk_log_ejecuciones_origen
+        CHECK (origen IN ('SCRIPT', 'PROCEDIMIENTO', 'EVENTO')),
+    CONSTRAINT chk_log_ejecuciones_estado
+        CHECK (estado IN ('INICIADA', 'OK', 'ERROR', 'OMITIDA')),
+    CONSTRAINT chk_log_ejecuciones_filas CHECK (filas_afectadas &gt;= 0),
+    CONSTRAINT chk_log_ejecuciones_fechas
+        CHECK (fin IS NULL OR fin &gt;= inicio)
+) ENGINE=InnoDB;
+
+-- Fotografía agregada del estado comercial para un día de cálculo.
+-- La PK por fecha evita duplicar el resumen de un mismo día: cada futura
+-- rutina/evento deberá decidir cómo actualizar una fecha ya existente.
+CREATE TABLE estadisticas_diarias (
+    fecha_corte DATE NOT NULL,
+    total_pedidos INT NOT NULL DEFAULT 0,
+    pedidos_entregados INT NOT NULL DEFAULT 0,
+    importe_entregado DECIMAL(14,2) NOT NULL DEFAULT 0,
+    generado_en DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT pk_estadisticas_diarias PRIMARY KEY (fecha_corte),
+    CONSTRAINT chk_estadisticas_total CHECK (total_pedidos &gt;= 0),
+    CONSTRAINT chk_estadisticas_entregados CHECK
+        (pedidos_entregados &gt;= 0 AND pedidos_entregados &lt;= total_pedidos),
+    CONSTRAINT chk_estadisticas_importe CHECK (importe_entregado &gt;= 0)
+) ENGINE=InnoDB;
+
+-- ============================================================================
+-- 3. DML: carga inicial comercial (349 registros del dataset original)
+-- Se conserva la identidad de las 349 filas y sus relaciones.
+-- Las columnas nuevas se han rellenado con valores adecuados al laboratorio.
+-- ============================================================================
+
+-- empleados_tienda: registros 1 a 10
+INSERT INTO empleados_tienda (id_empleado, nombre, id_responsable) VALUES
+    (1, 'Sonia', NULL),
+    (2, 'Javier', 1),
+    (3, 'Marta', 1),
+    (4, 'Laura', 1),
+    (5, 'Miguel', 2),
+    (6, 'Sara', 2),
+    (7, 'Pablo', 3),
+    (8, 'Elena', 3),
+    (9, 'Eva', NULL),
+    (10, 'Raúl', 9);
+
+-- clientes_tienda: registros 1 a 20
+INSERT INTO clientes_tienda (id_cliente, nombre, ciudad) VALUES
+    (1, 'Ana García', 'Murcia'),
+    (2, 'Luis Pérez', 'Cartagena'),
+    (3, 'María López', 'Lorca'),
+    (4, 'Carlos Sánchez', 'Murcia'),
+    (5, 'Lucía Ruiz', 'Molina de Segura'),
+    (6, 'Pablo Martínez', 'Águilas'),
+    (7, 'Sofía Navarro', 'Cartagena'),
+    (8, 'Diego Moreno', 'Murcia'),
+    (9, 'Elena Romero', 'Murcia'),
+    (10, 'Javier Torres', 'Cieza'),
+    (11, 'Carmen Vidal', 'Águilas'),
+    (12, 'Rafael Gómez', 'Cartagena'),
+    (13, 'Nuria Molina', 'Lorca'),
+    (14, 'Isabel Prieto', 'Murcia'),
+    (15, 'Pedro Gil', 'Cartagena'),
+    (16, 'Andrés Serrano', 'Lorca'),
+    (17, 'Ana García', 'Murcia'),
+    (18, 'Teresa Cano', 'Yecla'),
+    (19, 'David Vega', 'Jumilla'),
+    (20, 'Silvia Roca', 'Totana');
+
+-- preferencias_tienda: registros 1 a 12
+INSERT INTO preferencias_tienda (id_cliente, notificaciones) VALUES
+    (1, 'EMAIL'),
+    (2, 'SMS'),
+    (3, 'NINGUNA'),
+    (5, 'EMAIL'),
+    (7, 'SMS'),
+    (8, 'EMAIL'),
+    (9, 'NINGUNA'),
+    (10, 'SMS'),
+    (12, 'EMAIL'),
+    (14, 'EMAIL'),
+    (16, 'NINGUNA'),
+    (18, 'SMS');
+
+-- categorias_tienda: registros 1 a 7
+INSERT INTO categorias_tienda (id_categoria, nombre) VALUES
+    (1, 'Informática'),
+    (2, 'Mobiliario'),
+    (3, 'Periféricos'),
+    (4, 'Redes'),
+    (5, 'Almacenamiento'),
+    (6, 'Componentes'),
+    (7, 'Software');
+
+-- productos_tienda: registros 1 a 20
+INSERT INTO productos_tienda (id_producto, nombre, id_categoria, precio, existencias) VALUES
+    (1, 'Portátil', 1, 750.00, 12),
+    (2, 'Ratón', 3, 15.00, 115),
+    (3, 'Silla', 2, 120.00, 8),
+    (4, 'Monitor', 3, 180.00, 27),
+    (5, 'Teclado', 3, 35.00, 64),
+    (6, 'PC torre', 1, 930.00, 6),
+    (7, 'Mini PC', 1, 460.00, 19),
+    (8, 'Tablet', 1, 310.00, 13),
+    (9, 'Servidor', 1, 1950.00, 2),
+    (10, 'Portátil ultraligero', 1, 1050.00, 4),
+    (11, 'Escritorio', 2, 230.00, 14),
+    (12, 'Estantería', 2, 140.00, 22),
+    (13, 'Lámpara', 2, 45.00, 35),
+    (14, 'Impresora láser', 3, 209.00, 11),
+    (15, 'Webcam', 3, 48.00, 23),
+    (16, 'Auriculares USB', 3, 39.00, 33),
+    (17, 'Router WiFi 6', 4, 119.00, 8),
+    (18, 'Switch 8 puertos', 4, 54.95, 15),
+    (19, 'Cable de red 5 m', 4, 8.50, 220),
+    (20, 'Punto de acceso', 4, 129.00, 9);
+
+-- productos_tienda: registros 21 a 30
+INSERT INTO productos_tienda (id_producto, nombre, id_categoria, precio, existencias) VALUES
+    (21, 'Firewall', 4, 580.00, 0),
+    (22, 'SSD 1 TB', 5, 89.90, 41),
+    (23, 'Disco externo 2 TB', 5, 105.00, 17),
+    (24, 'NAS 2 bahías', 5, 389.00, 3),
+    (25, 'Memoria USB', 5, 18.00, 72),
+    (26, 'Memoria RAM 32 GB', 6, 114.00, 14),
+    (27, 'Procesador', 6, 329.00, 6),
+    (28, 'Placa base', 6, 149.00, 7),
+    (29, 'Fuente de alimentación', 6, 95.00, 18),
+    (30, 'Tarjeta gráfica', 6, 620.00, 0);
+
+-- pedidos_tienda: registros 1 a 20
+INSERT INTO pedidos_tienda (id_pedido, id_cliente, id_empleado, fecha, estado) VALUES
+    (101, 1, 2, '2025-03-01', 'ENTREGADO'),
+    (102, 1, 3, '2025-03-02', 'ENTREGADO'),
+    (103, 2, NULL, '2025-03-03', 'ENTREGADO'),
+    (104, 3, 2, '2025-03-04', 'ENTREGADO'),
+    (105, 17, 7, '2025-03-06', 'ENTREGADO'),
+    (106, 8, 4, '2025-03-14', 'ENTREGADO'),
+    (107, 15, 1, '2025-03-19', 'ENTREGADO'),
+    (108, 6, 6, '2025-03-27', 'ENTREGADO'),
+    (109, 13, 3, '2025-04-04', 'ENTREGADO'),
+    (110, 3, NULL, '2025-04-09', 'ENTREGADO'),
+    (111, 11, 5, '2025-04-17', 'ENTREGADO'),
+    (112, 1, 2, '2025-04-25', 'ENTREGADO'),
+    (113, 9, 7, '2025-04-30', 'ENTREGADO'),
+    (114, 16, 4, '2025-05-08', 'ENTREGADO'),
+    (115, 7, 1, '2025-05-16', 'ENTREGADO'),
+    (116, 14, 6, '2025-05-21', 'ENTREGADO'),
+    (117, 5, 3, '2025-05-29', 'ENTREGADO'),
+    (118, 12, 8, '2025-06-06', 'ENTREGADO'),
+    (119, 2, NULL, '2025-06-11', 'ENTREGADO'),
+    (120, 10, 2, '2025-06-19', 'ENTREGADO');
+
+-- pedidos_tienda: registros 21 a 40
+INSERT INTO pedidos_tienda (id_pedido, id_cliente, id_empleado, fecha, estado) VALUES
+    (121, 17, 7, '2025-06-27', 'ENTREGADO'),
+    (122, 8, 4, '2025-07-02', 'ENTREGADO'),
+    (123, 15, 1, '2025-07-10', 'ENTREGADO'),
+    (124, 6, 6, '2025-07-18', 'ENTREGADO'),
+    (125, 13, 3, '2025-07-23', 'ENTREGADO'),
+    (126, 3, 8, '2025-07-31', 'ENTREGADO'),
+    (127, 11, 5, '2025-08-08', 'ENTREGADO'),
+    (128, 1, NULL, '2025-08-13', 'ENTREGADO'),
+    (129, 9, 7, '2025-08-21', 'ENTREGADO'),
+    (130, 16, 4, '2025-08-29', 'ENTREGADO'),
+    (131, 7, 1, '2025-09-03', 'ENTREGADO'),
+    (132, 14, 6, '2025-09-11', 'ENTREGADO'),
+    (133, 5, 3, '2025-09-19', 'ENTREGADO'),
+    (134, 12, 8, '2025-09-24', 'ENTREGADO'),
+    (135, 2, 5, '2025-10-02', 'ENTREGADO'),
+    (136, 10, 2, '2025-10-10', 'ENTREGADO'),
+    (137, 17, NULL, '2025-10-15', 'ENTREGADO'),
+    (138, 8, 4, '2025-10-23', 'ENTREGADO'),
+    (139, 15, 1, '2025-10-31', 'ENTREGADO'),
+    (140, 6, 6, '2025-11-05', 'ENTREGADO');
+
+-- pedidos_tienda: registros 41 a 60
+INSERT INTO pedidos_tienda (id_pedido, id_cliente, id_empleado, fecha, estado) VALUES
+    (141, 13, 3, '2025-11-13', 'ENTREGADO'),
+    (142, 3, 8, '2025-11-21', 'ENTREGADO'),
+    (143, 11, 5, '2025-11-26', 'ENTREGADO'),
+    (144, 1, 2, '2025-12-04', 'ENTREGADO'),
+    (145, 9, 7, '2025-12-12', 'ENTREGADO'),
+    (146, 16, NULL, '2025-12-17', 'ENTREGADO'),
+    (147, 7, 1, '2025-12-25', 'ENTREGADO'),
+    (148, 14, 6, '2026-01-02', 'ENTREGADO'),
+    (149, 5, 3, '2026-01-07', 'ENTREGADO'),
+    (150, 12, 8, '2026-01-15', 'ENTREGADO'),
+    (151, 2, 5, '2026-01-23', 'ENTREGADO'),
+    (152, 10, 2, '2026-01-28', 'ENTREGADO'),
+    (153, 17, 7, '2026-02-05', 'ENTREGADO'),
+    (154, 8, 4, '2026-02-13', 'ENTREGADO'),
+    (155, 15, NULL, '2026-02-18', 'ENTREGADO'),
+    (156, 6, 6, '2026-02-26', 'ENTREGADO'),
+    (157, 13, 3, '2026-03-06', 'ENTREGADO'),
+    (158, 3, 8, '2026-03-11', 'ENTREGADO'),
+    (159, 11, 5, '2026-03-19', 'ENTREGADO'),
+    (160, 1, 2, '2026-03-27', 'ENTREGADO');
+
+-- pedidos_tienda: registros 61 a 80
+INSERT INTO pedidos_tienda (id_pedido, id_cliente, id_empleado, fecha, estado) VALUES
+    (161, 9, 7, '2026-04-01', 'ENVIADO'),
+    (162, 16, 4, '2026-04-09', 'ENVIADO'),
+    (163, 7, 1, '2026-04-17', 'ENVIADO'),
+    (164, 14, NULL, '2026-04-22', 'ENVIADO'),
+    (165, 5, 3, '2026-04-30', 'ENVIADO'),
+    (166, 12, 8, '2026-05-08', 'CONFIRMADO'),
+    (167, 2, 5, '2026-05-13', 'CONFIRMADO'),
+    (168, 10, 2, '2026-05-21', 'CONFIRMADO'),
+    (169, 17, 7, '2026-05-29', 'CONFIRMADO'),
+    (170, 8, 4, '2026-06-03', 'CONFIRMADO'),
+    (171, 15, 1, '2026-06-11', 'BORRADOR'),
+    (172, 6, 6, '2026-06-19', 'BORRADOR'),
+    (173, 13, NULL, '2026-06-24', 'BORRADOR'),
+    (174, 3, 8, '2026-07-02', 'BORRADOR'),
+    (175, 11, 5, '2026-07-10', 'BORRADOR'),
+    (176, 1, 2, '2026-07-15', 'BORRADOR'),
+    (177, 9, 7, '2026-07-23', 'BORRADOR'),
+    (178, 16, 4, '2026-07-31', 'BORRADOR'),
+    (179, 7, 1, '2026-08-05', 'CANCELADO'),
+    (180, 14, 6, '2026-08-13', 'CANCELADO');
+
+-- lineas_tienda: registros 1 a 20
+INSERT INTO lineas_tienda (id_pedido, num_linea, id_producto, cantidad, precio_unitario) VALUES
+    (101, 1, 1, 1, 750.00),
+    (101, 2, 2, 3, 14.25),
+    (101, 3, 3, 5, 126.00),
+    (101, 4, 4, 2, 180.00),
+    (102, 1, 4, 2, 171.00),
+    (103, 1, 2, 3, 15.75),
+    (104, 1, 3, 4, 120.00),
+    (104, 2, 29, 1, 90.25),
+    (104, 3, 3, 3, 126.00),
+    (105, 1, 4, 5, 171.00),
+    (105, 2, 8, 2, 325.50),
+    (105, 3, 12, 4, 140.00),
+    (106, 1, 13, 1, 47.25),
+    (106, 2, 16, 3, 39.00),
+    (107, 1, 20, 2, 129.00),
+    (107, 2, 24, 4, 369.55),
+    (108, 1, 29, 3, 90.25),
+    (108, 2, 3, 5, 126.00),
+    (109, 1, 8, 4, 325.50),
+    (109, 2, 12, 1, 140.00);
+
+-- lineas_tienda: registros 21 a 40
+INSERT INTO lineas_tienda (id_pedido, num_linea, id_producto, cantidad, precio_unitario) VALUES
+    (110, 1, 16, 5, 39.00),
+    (110, 2, 19, 2, 8.08),
+    (111, 1, 24, 1, 369.55),
+    (111, 2, 28, 3, 156.45),
+    (112, 1, 3, 2, 126.00),
+    (112, 2, 7, 4, 460.00),
+    (113, 1, 12, 3, 140.00),
+    (113, 2, 15, 5, 45.60),
+    (114, 1, 19, 4, 8.08),
+    (114, 2, 23, 1, 110.25),
+    (115, 1, 28, 5, 156.45),
+    (115, 2, 2, 2, 15.00),
+    (116, 1, 7, 1, 460.00),
+    (116, 2, 11, 3, 218.50),
+    (116, 3, 14, 5, 219.45),
+    (116, 4, 17, 2, 119.00),
+    (117, 1, 15, 2, 45.60),
+    (118, 1, 23, 3, 110.25),
+    (119, 1, 2, 4, 15.00),
+    (119, 2, 6, 1, 883.50);
+
+-- lineas_tienda: registros 41 a 60
+INSERT INTO lineas_tienda (id_pedido, num_linea, id_producto, cantidad, precio_unitario) VALUES
+    (119, 3, 10, 3, 1102.50),
+    (120, 1, 11, 5, 218.50),
+    (120, 2, 14, 2, 219.45),
+    (120, 3, 17, 4, 119.00),
+    (121, 1, 18, 1, 57.70),
+    (121, 2, 22, 3, 89.90),
+    (122, 1, 27, 2, 329.00),
+    (122, 2, 1, 4, 712.50),
+    (123, 1, 6, 3, 883.50),
+    (123, 2, 10, 5, 1102.50),
+    (124, 1, 14, 4, 219.45),
+    (124, 2, 17, 1, 119.00),
+    (125, 1, 22, 5, 89.90),
+    (125, 2, 26, 2, 108.30),
+    (126, 1, 1, 1, 712.50),
+    (126, 2, 4, 3, 189.00),
+    (127, 1, 10, 2, 1102.50),
+    (127, 2, 13, 4, 45.00),
+    (128, 1, 17, 3, 119.00),
+    (128, 2, 20, 5, 122.55);
+
+-- lineas_tienda: registros 61 a 80
+INSERT INTO lineas_tienda (id_pedido, num_linea, id_producto, cantidad, precio_unitario) VALUES
+    (129, 1, 26, 4, 108.30),
+    (129, 2, 29, 1, 99.75),
+    (130, 1, 4, 5, 189.00),
+    (130, 2, 8, 2, 310.00),
+    (131, 1, 13, 1, 45.00),
+    (131, 2, 16, 3, 37.05),
+    (131, 3, 19, 5, 8.92),
+    (131, 4, 23, 2, 105.00),
+    (132, 1, 20, 2, 122.55),
+    (133, 1, 29, 3, 99.75),
+    (134, 1, 8, 4, 310.00),
+    (134, 2, 12, 1, 133.00),
+    (134, 3, 15, 3, 50.40),
+    (135, 1, 16, 5, 37.05),
+    (135, 2, 19, 2, 8.92),
+    (135, 3, 23, 4, 105.00),
+    (136, 1, 24, 1, 408.45),
+    (136, 2, 28, 3, 149.00),
+    (137, 1, 3, 2, 120.00),
+    (137, 2, 7, 4, 437.00);
+
+-- lineas_tienda: registros 81 a 100
+INSERT INTO lineas_tienda (id_pedido, num_linea, id_producto, cantidad, precio_unitario) VALUES
+    (138, 1, 12, 3, 133.00),
+    (138, 2, 15, 5, 50.40),
+    (139, 1, 19, 4, 8.92),
+    (139, 2, 23, 1, 105.00),
+    (140, 1, 28, 5, 149.00),
+    (140, 2, 2, 2, 14.25),
+    (141, 1, 7, 1, 437.00),
+    (141, 2, 11, 3, 241.50),
+    (142, 1, 15, 2, 50.40),
+    (142, 2, 18, 4, 54.95),
+    (143, 1, 23, 3, 105.00),
+    (143, 2, 27, 5, 312.55),
+    (144, 1, 2, 4, 14.25),
+    (144, 2, 6, 1, 976.50),
+    (145, 1, 11, 5, 241.50),
+    (145, 2, 14, 2, 209.00),
+    (146, 1, 18, 1, 54.95),
+    (146, 2, 22, 3, 85.40),
+    (146, 3, 26, 5, 119.70),
+    (146, 4, 29, 2, 95.00);
+
+-- lineas_tienda: registros 101 a 120
+INSERT INTO lineas_tienda (id_pedido, num_linea, id_producto, cantidad, precio_unitario) VALUES
+    (147, 1, 27, 2, 312.55),
+    (148, 1, 6, 3, 976.50),
+    (149, 1, 14, 4, 209.00),
+    (149, 2, 17, 1, 113.05),
+    (149, 3, 20, 3, 135.45),
+    (150, 1, 22, 5, 85.40),
+    (150, 2, 26, 2, 119.70),
+    (150, 3, 29, 4, 95.00),
+    (151, 1, 1, 1, 787.50),
+    (151, 2, 4, 3, 180.00),
+    (152, 1, 10, 2, 1050.00),
+    (152, 2, 13, 4, 42.75),
+    (153, 1, 17, 3, 113.05),
+    (153, 2, 20, 5, 135.45),
+    (154, 1, 26, 4, 119.70),
+    (154, 2, 29, 1, 95.00),
+    (155, 1, 4, 5, 180.00),
+    (155, 2, 8, 2, 294.50),
+    (156, 1, 13, 1, 42.75),
+    (156, 2, 16, 3, 40.95);
+
+-- lineas_tienda: registros 121 a 140
+INSERT INTO lineas_tienda (id_pedido, num_linea, id_producto, cantidad, precio_unitario) VALUES
+    (157, 1, 20, 2, 135.45),
+    (157, 2, 24, 4, 389.00),
+    (158, 1, 29, 3, 95.00),
+    (158, 2, 3, 5, 114.00),
+    (159, 1, 8, 4, 294.50),
+    (159, 2, 12, 1, 147.00),
+    (160, 1, 16, 5, 40.95),
+    (160, 2, 19, 2, 8.50),
+    (161, 1, 24, 1, 389.00),
+    (161, 2, 28, 3, 141.55),
+    (161, 3, 2, 5, 15.75),
+    (161, 4, 6, 2, 930.00),
+    (162, 1, 3, 2, 114.00),
+    (163, 1, 12, 3, 147.00),
+    (164, 1, 19, 4, 8.50),
+    (164, 2, 23, 1, 99.75),
+    (164, 3, 27, 3, 345.45),
+    (165, 1, 28, 5, 141.55),
+    (165, 2, 2, 2, 15.75),
+    (165, 3, 6, 4, 930.00);
+
+-- lineas_tienda: registros 141 a 160
+INSERT INTO lineas_tienda (id_pedido, num_linea, id_producto, cantidad, precio_unitario) VALUES
+    (166, 1, 7, 1, 483.00),
+    (166, 2, 11, 3, 230.00),
+    (167, 1, 15, 2, 48.00),
+    (167, 2, 18, 4, 52.20),
+    (168, 1, 23, 3, 99.75),
+    (168, 2, 27, 5, 345.45),
+    (169, 1, 2, 4, 15.75),
+    (169, 2, 6, 1, 930.00),
+    (170, 1, 11, 5, 230.00),
+    (170, 2, 14, 2, 198.55),
+    (171, 1, 18, 1, 52.20),
+    (171, 2, 22, 3, 94.40),
+    (172, 1, 27, 2, 345.45),
+    (172, 2, 1, 4, 750.00),
+    (173, 1, 6, 3, 930.00),
+    (173, 2, 10, 5, 997.50),
+    (174, 1, 14, 4, 198.55),
+    (174, 2, 17, 1, 124.95),
+    (175, 1, 22, 5, 94.40),
+    (175, 2, 26, 2, 114.00);
+
+-- inscritos_redes: registros 1 a 15
+INSERT INTO inscritos_redes (id, nombre) VALUES
+    (1, 'Ana'),
+    (2, 'Luis'),
+    (3, 'María'),
+    (4, 'Carlos'),
+    (5, 'Sofía'),
+    (6, 'Diego'),
+    (7, 'Marta'),
+    (8, 'Pablo'),
+    (9, 'Carla'),
+    (10, 'Lucía'),
+    (11, 'Ana'),
+    (12, 'Raúl'),
+    (13, 'Jaime'),
+    (14, 'Eva'),
+    (15, 'Óscar');
+
+-- inscritos_sistemas: registros 1 a 15
+INSERT INTO inscritos_sistemas (id, nombre) VALUES
+    (1, 'Ana'),
+    (2, 'Lucía'),
+    (3, 'Pablo'),
+    (4, 'Luis'),
+    (5, 'Elena'),
+    (6, 'Marcos'),
+    (7, 'Diego'),
+    (8, 'Marta'),
+    (9, 'Sara'),
+    (10, 'Carmen'),
+    (11, 'Ana'),
+    (12, 'Óscar'),
+    (13, 'Javier'),
+    (14, 'Nuria'),
+    (15, 'Jaime');
+
+-- ============================================================================
+-- 4. Comprobación: filas iniciales. Esperado: 349 comerciales y 0 auxiliares.
+-- NOTA: no se alteran datos ni se instalan rutinas o automatizaciones.
+-- ============================================================================
+SELECT 'empleados_tienda' AS tabla, COUNT(*) AS filas FROM empleados_tienda
+UNION ALL SELECT 'clientes_tienda', COUNT(*) FROM clientes_tienda
+UNION ALL SELECT 'preferencias_tienda', COUNT(*) FROM preferencias_tienda
+UNION ALL SELECT 'categorias_tienda', COUNT(*) FROM categorias_tienda
+UNION ALL SELECT 'productos_tienda', COUNT(*) FROM productos_tienda
+UNION ALL SELECT 'pedidos_tienda', COUNT(*) FROM pedidos_tienda
+UNION ALL SELECT 'lineas_tienda', COUNT(*) FROM lineas_tienda
+UNION ALL SELECT 'inscritos_redes', COUNT(*) FROM inscritos_redes
+UNION ALL SELECT 'inscritos_sistemas', COUNT(*) FROM inscritos_sistemas
+UNION ALL SELECT 'log_productos', COUNT(*) FROM log_productos
+UNION ALL SELECT 'log_pedidos', COUNT(*) FROM log_pedidos
+UNION ALL SELECT 'log_ejecuciones', COUNT(*) FROM log_ejecuciones
+UNION ALL SELECT 'estadisticas_diarias', COUNT(*) FROM estadisticas_diarias;
+
+SELECT estado, COUNT(*) AS pedidos
+FROM pedidos_tienda
+GROUP BY estado
+ORDER BY estado;
+
+SELECT COUNT(*) AS productos_sin_stock
+FROM productos_tienda
+WHERE existencias = 0;</code></pre>
+</details>
+</section>
+<section class="tema" data-corto="SQL" data-grupo="Teoría y ejercicios" data-grupo-texto="Cada tema con su plantilla y sus ejercicios" data-resumen="El orden de una consulta, seis patrones, las funciones y 15 ejercicios." id="sql">
+<h2>SQL, paso a paso</h2>
+<p class="intro">La consulta es la parte común a todo lo demás.</p>
+<h3>El orden de siempre</h3>
+<p>Toda consulta se escribe en este orden. Los cuatro primeros pasos están casi siempre; los otros tres, solo cuando hacen falta.</p>
+<ol class="pasos">
+<li><b><code>SELECT</code></b> qué columnas quiero ver</li>
+<li><b><code>FROM</code></b> la tabla principal</li>
+<li><b><code>JOIN … ON</code></b> otras tablas, por la clave foránea</li>
+<li><b><code>WHERE</code></b> filtrar filas</li>
+<li><b><code>GROUP BY</code></b> cuando hay COUNT, SUM o AVG «por algo»</li>
+<li><b><code>HAVING</code></b> filtrar grupos, como <code>COUNT(*) &gt; 1</code></li>
+<li><b><code>ORDER BY</code></b> ordenar; con <code>DESC</code>, de mayor a menor</li>
+</ol>
+<h3>Del enunciado a la consulta</h3>
+<p>Lee el enunciado y subraya. Cada expresión pide una pieza:</p>
+<table class="corta">
+<thead><tr><th>Si pone…</th><th>Usa…</th></tr></thead>
+<tbody>
+<tr><td>«de cada» o «por cada X»</td><td><code>GROUP BY X</code></td></tr>
+<tr><td>«cuántos»</td><td><code>COUNT(*)</code></td></tr>
+<tr><td>«total» o «importe»</td><td><code>SUM(cantidad * precio_unitario)</code></td></tr>
+<tr><td>«media»</td><td><code>ROUND(AVG(…), 2)</code></td></tr>
+<tr><td>«aunque no tenga»</td><td><code>LEFT JOIN</code> y <code>COALESCE</code></td></tr>
+</tbody>
+</table>
+<div class="trampa"><b>Fácil de fallar.</b> Si en el SELECT hay una función de grupo y una columna normal, esa columna va al <code>GROUP BY</code>.</div>
+<h3>Los seis patrones que se repiten</h3>
+<div class="columnas anchas">
+<div><h4>Contar por grupos</h4><p>Pide «cuántos X hay en cada Y».</p><pre data-lang="sql"><code>SELECT ciudad, COUNT(*) AS clientes
+FROM clientes_tienda
+GROUP BY ciudad;</code></pre>
+</div>
+<div><h4>Importe por grupos</h4><p>Pide el total de cada pedido o de cada cliente.</p><pre data-lang="sql"><code>SELECT id_pedido,
+       SUM(cantidad * precio_unitario) AS importe
+FROM lineas_tienda
+GROUP BY id_pedido;</code></pre>
+</div>
+<div><h4>Traer el nombre de otra tabla</h4><p>Un JOIN por la clave foránea.</p><pre data-lang="sql"><code>SELECT p.nombre, c.nombre AS categoria
+FROM productos_tienda p
+JOIN categorias_tienda c
+  ON c.id_categoria = p.id_categoria;</code></pre>
+</div>
+<div><h4>Todos, aunque no tengan</h4><p><code>LEFT JOIN</code> y <code>COALESCE</code>.</p><pre data-lang="sql"><code>SELECT c.nombre,
+  COALESCE(p.notificaciones, 'NINGUNA')
+FROM clientes_tienda c
+LEFT JOIN preferencias_tienda p
+  ON p.id_cliente = c.id_cliente;</code></pre>
+</div>
+<div><h4>Filtrar grupos</h4><p><code>WHERE</code> filtra antes de agrupar y <code>HAVING</code> después.</p><pre data-lang="sql"><code>SELECT id_cliente, COUNT(*) AS pedidos
+FROM pedidos_tienda
+WHERE estado = 'ENTREGADO'
+GROUP BY id_cliente
+HAVING COUNT(*) &gt;= 2;</code></pre>
+</div>
+<div><h4>Guardar el resultado</h4><p><code>SELECT … INTO</code> una variable. Solo dentro de una rutina.</p><pre data-lang="sql"><code>SELECT COUNT(*) INTO v_total
+FROM pedidos_tienda
+WHERE id_cliente = p_id_cliente;</code></pre>
+</div>
+</div>
+<h3>Funciones que aparecen en las consultas</h3>
+<table class="buscable">
+<thead><tr><th>Función</th><th>Qué hace</th><th>Ejemplo con la base</th></tr></thead>
+<tbody>
+<tr><td><code>CONCAT(a, b, …)</code></td><td>Une textos. Si una parte es NULL, todo sale NULL.</td><td><code>CONCAT('Pedido ', id_pedido, ' de ', nombre)</code></td></tr>
+<tr><td><code>UPPER</code>, <code>LOWER</code></td><td>Mayúsculas y minúsculas.</td><td><code>UPPER(nombre), LOWER(estado)</code></td></tr>
+<tr><td><code>TRIM</code></td><td>Quita espacios al principio y al final.</td><td><code>TRIM('  Cable  ')</code> devuelve <code>'Cable'</code></td></tr>
+<tr><td><code>REPLACE(t, a, b)</code></td><td>Cambia todas las «a» por «b».</td><td><code>REPLACE(nombre, 'WiFi', 'Wi-Fi')</code></td></tr>
+<tr><td><code>COALESCE(a, b)</code></td><td>Devuelve el primero que no sea NULL. (IFNULL es lo mismo con 2.)</td><td><code>COALESCE(e.nombre, 'Sin asignar')</code></td></tr>
+<tr><td><code>COUNT(*)</code>, <code>COUNT(col)</code></td><td>Cuenta filas. COUNT(col) no cuenta los NULL. COUNT(DISTINCT col) sin repetir.</td><td><code>COUNT(DISTINCT id_pedido)</code></td></tr>
+<tr><td><code>SUM</code>, <code>AVG</code></td><td>Suma y media de una columna o expresión.</td><td><code>SUM(cantidad * precio_unitario)</code></td></tr>
+<tr><td><code>MIN</code>, <code>MAX</code></td><td>El menor y el mayor.</td><td><code>MAX(precio)</code></td></tr>
+<tr><td><code>ROUND(x, 2)</code></td><td>Redondea a 2 decimales (en las medias, siempre).</td><td><code>ROUND(AVG(precio), 2)</code></td></tr>
+<tr><td><code>NOW()</code>, <code>CURDATE()</code></td><td>Fecha y hora, y solo la fecha de hoy.</td><td><code>CURDATE() - INTERVAL 3 DAY</code></td></tr>
+<tr><td><code>DATE_FORMAT</code>, <code>YEAR</code>, <code>MONTH</code></td><td>Dar formato a una fecha, y sacar el año o el mes.</td><td><code>DATE_FORMAT(fecha, '%d/%m/%Y')</code></td></tr>
+<tr><td><code>IF(c, a, b)</code>, <code>CASE … END</code></td><td>Elegir un valor dentro de un SELECT.</td><td><code>IF(existencias = 0, 'AGOTADO', 'HAY')</code></td></tr>
+<tr><td><code>USER()</code>, <code>CURRENT_USER()</code></td><td>Usuario conectado (para los logs).</td><td><code>usuario_conexion = USER()</code></td></tr>
+<tr><td><code>LAST_INSERT_ID()</code>, <code>ROW_COUNT()</code></td><td>El último id AUTO_INCREMENT, y las filas que cambió la sentencia anterior.</td><td><code>SET v_filas = ROW_COUNT();</code></td></tr>
+</tbody>
+</table>
+<h3>Ejercicios</h3>
+<section class="ejercicio" data-nivel="Clave" id="ej-S1">
+<h4><i>S1</i> Contar por algo</h4>
+<p>Muestra cuántos clientes hay en cada ciudad, de más a menos.</p>
+<details><summary>Ver la solución</summary>
+<p>«En cada ciudad» pide <code>GROUP BY ciudad</code>, y «cuántos», <code>COUNT(*)</code>. Murcia sale primero con 6.</p>
+<pre data-lang="sql"><code>SELECT ciudad, COUNT(*) AS clientes
+FROM clientes_tienda
+GROUP BY ciudad
+ORDER BY clientes DESC;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="ej-S2">
+<h4><i>S2</i> Un JOIN sencillo y UPPER</h4>
+<p>Muestra cada producto en mayúsculas con el nombre de su categoría, su precio y sus existencias, ordenado por categoría y precio de mayor a menor.</p>
+<details><summary>Ver la solución</summary>
+<p>El nombre de la categoría está en otra tabla: <code>JOIN</code> por <code>id_categoria</code>.</p>
+<pre data-lang="sql"><code>SELECT UPPER(p.nombre) AS producto, c.nombre AS categoria,
+       p.precio, p.existencias
+FROM productos_tienda p
+JOIN categorias_tienda c ON c.id_categoria = p.id_categoria
+ORDER BY c.nombre, p.precio DESC;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="ej-S3">
+<h4><i>S3</i> Importe de cada pedido</h4>
+<p>Muestra de cada pedido el número de líneas, las unidades y el importe total, de mayor a menor importe.</p>
+<details><summary>Ver la solución</summary>
+<p>El importe siempre es <code>SUM(cantidad * precio_unitario)</code> de <code>lineas_tienda</code>. El primero es el 123 (8.163,00).</p>
+<pre data-lang="sql"><code>SELECT id_pedido,
+       COUNT(*)                        AS lineas,
+       SUM(cantidad)                   AS unidades,
+       SUM(cantidad * precio_unitario) AS importe
+FROM lineas_tienda
+GROUP BY id_pedido
+ORDER BY importe DESC;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="ej-S4">
+<h4><i>S4</i> Varios JOIN, WHERE y GROUP BY</h4>
+<p>Muestra por cada cliente con pedidos ENTREGADO su nombre, ciudad, número de pedidos entregados y total gastado, de más a menos.</p>
+<details><summary>Ver la solución</summary>
+<p>Son tres tablas: de clientes a pedidos y de pedidos a líneas. Al unir con líneas un pedido sale una vez por línea: por eso <code>COUNT(DISTINCT pe.id_pedido)</code>. Se agrupa por <code>id_cliente</code> porque hay dos «Ana García».</p>
+<pre data-lang="sql"><code>SELECT c.nombre, c.ciudad,
+       COUNT(DISTINCT pe.id_pedido)        AS pedidos,
+       SUM(l.cantidad * l.precio_unitario) AS total
+FROM clientes_tienda c
+JOIN pedidos_tienda pe ON pe.id_cliente = c.id_cliente
+JOIN lineas_tienda l   ON l.id_pedido  = pe.id_pedido
+WHERE pe.estado = 'ENTREGADO'
+GROUP BY c.id_cliente, c.nombre, c.ciudad
+ORDER BY total DESC;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="ej-S5">
+<h4><i>S5</i> LEFT JOIN y COALESCE</h4>
+<p>Muestra todos los clientes con su preferencia de notificación; si no tienen, «SIN PREFERENCIA».</p>
+<details><summary>Ver la solución</summary>
+<p>«Todos, aunque no tengan» es un <code>LEFT JOIN</code>. Lo que no existe sale NULL y <code>COALESCE</code> lo cambia. Salen 20 filas, 8 con SIN PREFERENCIA.</p>
+<pre data-lang="sql"><code>SELECT c.nombre,
+       COALESCE(p.notificaciones, 'SIN PREFERENCIA') AS notificaciones
+FROM clientes_tienda c
+LEFT JOIN preferencias_tienda p ON p.id_cliente = c.id_cliente;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="ej-S6">
+<h4><i>S6</i> Pedidos por estado</h4>
+<p>Muestra cuántos pedidos hay en cada estado y, para cada estado, la fecha del primero y del último.</p>
+<details><summary>Ver la solución</summary>
+<p>Es la consulta de comprobación del final del script, ampliada con <code>MIN</code> y <code>MAX</code>.</p>
+<pre data-lang="sql"><code>SELECT estado, COUNT(*) AS pedidos,
+       MIN(fecha) AS primero, MAX(fecha) AS ultimo
+FROM pedidos_tienda
+GROUP BY estado
+ORDER BY pedidos DESC;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-S7">
+<h4><i>S7</i> Media, mínimo, máximo y HAVING</h4>
+<p>Por categoría: número de productos, precio medio redondeado, mínimo, máximo y stock total. Solo categorías con al menos 4 productos.</p>
+<details><summary>Ver la solución</summary>
+<p>La condición sobre el grupo (COUNT) va en <code>HAVING</code>, no en <code>WHERE</code>.</p>
+<pre data-lang="sql"><code>SELECT c.nombre AS categoria, COUNT(*) AS productos,
+       ROUND(AVG(p.precio), 2) AS precio_medio,
+       MIN(p.precio) AS minimo, MAX(p.precio) AS maximo,
+       SUM(p.existencias) AS stock
+FROM productos_tienda p
+JOIN categorias_tienda c ON c.id_categoria = p.id_categoria
+GROUP BY c.nombre
+HAVING COUNT(*) &gt;= 4;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-S8">
+<h4><i>S8</i> Fechas, LOWER, CONCAT y empleado opcional</h4>
+<p>Lista los pedidos de 2026 con fecha dd/mm/aaaa, estado en minúsculas, el empleado (o «Sin asignar») y una descripción «Pedido N de Nombre».</p>
+<details><summary>Ver la solución</summary>
+<p><code>id_empleado</code> puede ser NULL: <code>LEFT JOIN</code> a empleados y <code>COALESCE</code>. <code>YEAR(fecha)</code> saca el año.</p>
+<pre data-lang="sql"><code>SELECT p.id_pedido,
+       DATE_FORMAT(p.fecha, '%d/%m/%Y') AS fecha,
+       LOWER(p.estado) AS estado,
+       COALESCE(e.nombre, 'Sin asignar') AS empleado,
+       CONCAT('Pedido ', p.id_pedido, ' de ', c.nombre) AS descripcion
+FROM pedidos_tienda p
+JOIN clientes_tienda c       ON c.id_cliente  = p.id_cliente
+LEFT JOIN empleados_tienda e ON e.id_empleado = p.id_empleado
+WHERE YEAR(p.fecha) = 2026
+ORDER BY p.fecha;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-S9">
+<h4><i>S9</i> Ventas por mes</h4>
+<p>Muestra, para los pedidos ENTREGADO, cuántos hubo y cuánto se facturó en cada año y mes.</p>
+<details><summary>Ver la solución</summary>
+<p><code>GROUP BY</code> con dos funciones de fecha. Se cuenta con <code>DISTINCT</code> porque hay <code>JOIN</code> con líneas.</p>
+<pre data-lang="sql"><code>SELECT YEAR(pe.fecha) AS anio, MONTH(pe.fecha) AS mes,
+       COUNT(DISTINCT pe.id_pedido)        AS pedidos,
+       SUM(l.cantidad * l.precio_unitario) AS facturado
+FROM pedidos_tienda pe
+JOIN lineas_tienda l ON l.id_pedido = pe.id_pedido
+WHERE pe.estado = 'ENTREGADO'
+GROUP BY YEAR(pe.fecha), MONTH(pe.fecha)
+ORDER BY anio, mes;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-S10">
+<h4><i>S10</i> La tabla unida consigo misma</h4>
+<p>Muestra cada empleado con el nombre de su responsable (o «SIN RESPONSABLE»).</p>
+<details><summary>Ver la solución</summary>
+<p>La misma tabla dos veces con alias distintos: e (empleado) y r (responsable). Sonia y Eva no tienen.</p>
+<pre data-lang="sql"><code>SELECT e.nombre AS empleado,
+       COALESCE(r.nombre, 'SIN RESPONSABLE') AS responsable
+FROM empleados_tienda e
+LEFT JOIN empleados_tienda r ON r.id_empleado = e.id_responsable;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-S11">
+<h4><i>S11</i> UNION con las listas de inscritos</h4>
+<p>a) Todos los inscritos de las dos listas indicando de cuál vienen. b) Nombres sin repetir. c) Los que están en las dos. d) Los de Redes que no están en Sistemas.</p>
+<details><summary>Ver la solución</summary>
+<p><code>UNION</code> quita repetidos, <code>UNION ALL</code> no. «En las dos» es un IN con una subconsulta, y «en una y no en otra», un <code>NOT IN</code>. <code>DISTINCT</code> porque «Ana» está dos veces.</p>
+<pre data-lang="sql"><code>SELECT nombre, 'REDES' AS lista FROM inscritos_redes
+UNION ALL
+SELECT nombre, 'SISTEMAS' FROM inscritos_sistemas
+ORDER BY nombre;
+
+SELECT nombre FROM inscritos_redes
+UNION
+SELECT nombre FROM inscritos_sistemas;
+
+SELECT DISTINCT nombre FROM inscritos_redes
+WHERE nombre IN (SELECT nombre FROM inscritos_sistemas);
+
+SELECT DISTINCT nombre FROM inscritos_redes
+WHERE nombre NOT IN (SELECT nombre FROM inscritos_sistemas);</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-S12">
+<h4><i>S12</i> Lo que no tiene nada</h4>
+<p>a) Productos que no se han vendido nunca. b) Pedidos sin líneas. c) Categorías sin productos.</p>
+<details><summary>Ver la solución</summary>
+<p><code>LEFT JOIN</code> y quedarse con los que no casan: <code>WHERE columna_de_la_otra_tabla IS NULL</code>. Salen 5 productos, los pedidos 176–180 y Software.</p>
+<pre data-lang="sql"><code>SELECT p.id_producto, p.nombre
+FROM productos_tienda p
+LEFT JOIN lineas_tienda l ON l.id_producto = p.id_producto
+WHERE l.id_producto IS NULL;
+
+SELECT pe.id_pedido, pe.estado
+FROM pedidos_tienda pe
+LEFT JOIN lineas_tienda l ON l.id_pedido = pe.id_pedido
+WHERE l.id_pedido IS NULL;
+
+SELECT c.nombre
+FROM categorias_tienda c
+LEFT JOIN productos_tienda p ON p.id_categoria = c.id_categoria
+WHERE p.id_producto IS NULL;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Extra" id="ej-S13">
+<h4><i>S13</i> Precio de hoy frente a precio vendido</h4>
+<p>Muestra las ventas cuyo <code>precio_unitario</code> no coincide con el precio actual del producto y la diferencia.</p>
+<details><summary>Ver la solución</summary>
+<p>El <code>precio_unitario</code> es un «precio histórico»: el que tenía el producto cuando se vendió.</p>
+<pre data-lang="sql"><code>SELECT l.id_pedido, p.nombre, p.precio AS precio_actual,
+       l.precio_unitario AS precio_vendido,
+       p.precio - l.precio_unitario AS diferencia
+FROM lineas_tienda l
+JOIN productos_tienda p ON p.id_producto = l.id_producto
+WHERE p.precio &lt;&gt; l.precio_unitario;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Extra" id="ej-S14">
+<h4><i>S14</i> REPLACE y el mejor cliente</h4>
+<p>a) Muestra los productos de Redes cambiando «puertos» por «ptos» en el nombre. b) Muestra el cliente que más ha gastado (solo uno).</p>
+<details><summary>Ver la solución</summary>
+<p><code>LIMIT 1</code> después de <code>ORDER BY … DESC</code> se queda con el primero.</p>
+<pre data-lang="sql"><code>SELECT REPLACE(nombre, 'puertos', 'ptos') AS nombre, precio
+FROM productos_tienda
+WHERE id_categoria = 4;
+
+SELECT c.id_cliente, c.nombre,
+       SUM(l.cantidad * l.precio_unitario) AS gastado
+FROM clientes_tienda c
+JOIN pedidos_tienda pe ON pe.id_cliente = c.id_cliente
+JOIN lineas_tienda l   ON l.id_pedido  = pe.id_pedido
+GROUP BY c.id_cliente, c.nombre
+ORDER BY gastado DESC
+LIMIT 1;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="ej-I1">
+<h4><i>I1</i> INSERT: cliente, pedido y línea</h4>
+<p>Da de alta al cliente 21 (Raúl Ortiz, Murcia), crea un pedido para él gestionado por el empleado 2 con fecha de hoy y añádele 2 «Ratón» al precio actual.</p>
+<details><summary>Ver la solución</summary>
+<p><code>id_pedido</code> es <code>AUTO_INCREMENT</code>: no se escribe, se recupera con <code>LAST_INSERT_ID()</code> (será el 181). <code>INSERT … SELECT</code> coge el id y el precio del producto.</p>
+<pre data-lang="sql"><code>INSERT INTO clientes_tienda (id_cliente, nombre, ciudad)
+VALUES (21, 'Raúl Ortiz', 'Murcia');
+
+INSERT INTO pedidos_tienda (id_cliente, id_empleado, fecha)
+VALUES (21, 2, CURDATE());            -- estado: BORRADOR por defecto
+
+SET @nuevo = LAST_INSERT_ID();
+
+INSERT INTO lineas_tienda (id_pedido, num_linea, id_producto, cantidad, precio_unitario)
+SELECT @nuevo, 1, id_producto, 2, precio
+FROM productos_tienda
+WHERE nombre = 'Ratón';
+
+SELECT * FROM lineas_tienda WHERE id_pedido = @nuevo;</code></pre>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Procedimientos" data-grupo="Teoría y ejercicios" data-resumen="La plantilla, cómo pasar de mostrar a devolver con OUT y 9 ejercicios." id="proc">
+<h2>Procedimientos</h2>
+<p class="intro">Un conjunto de sentencias guardado en el servidor, que se ejecuta con <code>CALL</code>.</p>
+<h3>La plantilla</h3>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE PROCEDURE sp_nombre(
+    IN  p_entrada INT,
+    OUT p_salida  INT
+)
+BEGIN
+    DECLARE v_aux INT DEFAULT 0;     -- variables, arriba
+
+    SELECT COUNT(*) INTO p_salida    -- INTO guarda el resultado
+    FROM tabla
+    WHERE columna = p_entrada;
+END //
+DELIMITER ;
+
+CALL sp_nombre(1, @x);
+SELECT @x;</code></pre>
+<div class="trampa"><b>Lo que más se olvida.</b> <code>DELIMITER //</code> antes, y <code>END //</code> y <code>DELIMITER ;</code> después. Los <code>DECLARE</code> van arriba del todo, antes de cualquier otra sentencia.</div>
+<h3>Mostrar o devolver con OUT</h3>
+<p>Muchos ejercicios vienen en parejas: el mismo SELECT, una vez <b>mostrando</b> el resultado y otra <b>guardándolo</b> en un parámetro <code>OUT</code>. Si sale uno, para tener el otro hay que cambiar cuatro cosas:</p>
+<ol class="pasos">
+<li>Añadir <code>OUT p_algo TIPO</code> a los parámetros.</li>
+<li>Poner <code>INTO p_algo</code> en el SELECT, antes del FROM. Uno por valor, o varios separados por comas: <code>INTO p_a, p_b</code>.</li>
+<li>Llamarlo con <code>CALL sp(1, @x);</code> y verlo con <code>SELECT @x;</code>.</li>
+<li>Escribir <code>COALESCE(SUM(…), 0)</code> para que salga 0 y no NULL.</li>
+</ol>
+<h3>Ejercicios</h3>
+<section class="ejercicio" data-nivel="Clave" id="ej-P1">
+<h4><i>P1</i> Listado con IN</h4>
+<p><code>sp_pedidos_cliente(IN p_id_cliente)</code>: muestra los pedidos del cliente con fecha, estado e importe. Pruébalo con el cliente 1.</p>
+<details><summary>Ver la solución</summary>
+<p>Es el SELECT de siempre metido en un procedimiento. <code>LEFT JOIN</code> para que un pedido sin líneas (el 176 es del cliente 1) salga con 0.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE PROCEDURE sp_pedidos_cliente(IN p_id_cliente INT)
+BEGIN
+    SELECT pe.id_pedido, pe.fecha, pe.estado,
+           COALESCE(SUM(l.cantidad * l.precio_unitario), 0) AS importe
+    FROM pedidos_tienda pe
+    LEFT JOIN lineas_tienda l ON l.id_pedido = pe.id_pedido
+    WHERE pe.id_cliente = p_id_cliente
+    GROUP BY pe.id_pedido, pe.fecha, pe.estado
+    ORDER BY pe.fecha;
+END //
+DELIMITER ;
+
+CALL sp_pedidos_cliente(1);</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="ej-P2">
+<h4><i>P2</i> El gemelo con OUT</h4>
+<p><code>sp_resumen_cliente(IN p_id_cliente, OUT p_pedidos, OUT p_total)</code>: devuelve cuántos pedidos tiene y el importe total (0 si no tiene). Pruébalo con el 1 y con el 4 (no tiene pedidos).</p>
+<details><summary>Ver la solución</summary>
+<p>Mismo cálculo que P1, pero con <code>INTO</code> en los <code>OUT</code> y <code>COALESCE</code> para el 0.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE PROCEDURE sp_resumen_cliente(
+    IN  p_id_cliente INT,
+    OUT p_pedidos    INT,
+    OUT p_total      DECIMAL(12,2)
+)
+BEGIN
+    SELECT COUNT(*) INTO p_pedidos
+    FROM pedidos_tienda
+    WHERE id_cliente = p_id_cliente;
+
+    SELECT COALESCE(SUM(l.cantidad * l.precio_unitario), 0) INTO p_total
+    FROM pedidos_tienda pe
+    JOIN lineas_tienda l ON l.id_pedido = pe.id_pedido
+    WHERE pe.id_cliente = p_id_cliente;
+END //
+DELIMITER ;
+
+CALL sp_resumen_cliente(1, @n, @t);
+SELECT @n AS pedidos, @t AS total;
+CALL sp_resumen_cliente(4, @n, @t);
+SELECT @n AS pedidos, @t AS total;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="ej-P3">
+<h4><i>P3</i> Contar registros</h4>
+<p><code>num_registros()</code>: calcula y muestra, con la cabecera «Núm de registros», el número de clientes, de productos y de pedidos.</p>
+<details><summary>Ver la solución</summary>
+<p>Una variable por recuento, un <code>SELECT COUNT(*) INTO</code> por tabla y un SELECT final con <code>CONCAT</code>. '\n' mete un salto de línea. Con la base recién cargada sale 20, 30 y 80.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE PROCEDURE num_registros()
+BEGIN
+    DECLARE total_clientes  INT DEFAULT 0;
+    DECLARE total_productos INT DEFAULT 0;
+    DECLARE total_pedidos   INT DEFAULT 0;
+
+    SELECT COUNT(*) INTO total_clientes  FROM clientes_tienda;
+    SELECT COUNT(*) INTO total_productos FROM productos_tienda;
+    SELECT COUNT(*) INTO total_pedidos   FROM pedidos_tienda;
+
+    SELECT CONCAT('Nº de clientes: ',  total_clientes,  '\n',
+                  'Nº de productos: ', total_productos, '\n',
+                  'Nº de pedidos: ',   total_pedidos) AS 'Núm de registros';
+END //
+DELIMITER ;
+
+CALL num_registros();</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="ej-P4">
+<h4><i>P4</i> Escribir en log_ejecuciones</h4>
+<p><code>sp_subir_precios(IN p_id_categoria, IN p_porcentaje)</code>: sube el precio de los productos de esa categoría y deja constancia en <code>log_ejecuciones</code> (origen PROCEDIMIENTO, estado OK, filas afectadas). Pruébalo con Redes (4) y un 10 %.</p>
+<details><summary>Ver la solución</summary>
+<p><code>ROW_COUNT()</code> justo después del UPDATE da cuántas filas cambió (5 en Redes). <code>log_ejecuciones</code> solo acepta origen SCRIPT/PROCEDIMIENTO/EVENTO y estado INICIADA/OK/ERROR/OMITIDA.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE PROCEDURE sp_subir_precios(
+    IN p_id_categoria INT,
+    IN p_porcentaje   DECIMAL(5,2)
+)
+BEGIN
+    DECLARE v_filas INT DEFAULT 0;
+
+    UPDATE productos_tienda
+    SET precio = ROUND(precio * (1 + p_porcentaje / 100), 2)
+    WHERE id_categoria = p_id_categoria;
+
+    SET v_filas = ROW_COUNT();
+
+    INSERT INTO log_ejecuciones
+        (nombre_proceso, origen, estado, fin, filas_afectadas, usuario_contexto, detalle)
+    VALUES
+        ('sp_subir_precios', 'PROCEDIMIENTO', 'OK', NOW(), v_filas, USER(),
+         CONCAT('Categoría ', p_id_categoria, ' +', p_porcentaje, '%'));
+
+    SELECT CONCAT(v_filas, ' productos actualizados') AS resultado;
+END //
+DELIMITER ;
+
+CALL sp_subir_precios(4, 10);
+SELECT * FROM log_ejecuciones;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-P5">
+<h4><i>P5</i> IF / ELSEIF con OUT</h4>
+<p><code>sp_clasificar_pedido(IN p_id_pedido, OUT p_mensaje)</code>: «El pedido no existe», «Pedido sin líneas», «Pedido pequeño» (&lt; 500) o «Pedido grande», con el importe. Prueba 106, 101, 176 y 999.</p>
+<details><summary>Ver la solución</summary>
+<p>Primero calculas en variables; luego la cadena de <code>IF</code> decide el mensaje.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE PROCEDURE sp_clasificar_pedido(
+    IN  p_id_pedido INT,
+    OUT p_mensaje   VARCHAR(100)
+)
+BEGIN
+    DECLARE v_existe  INT DEFAULT 0;
+    DECLARE v_importe DECIMAL(12,2) DEFAULT 0;
+
+    SELECT COUNT(*) INTO v_existe
+    FROM pedidos_tienda WHERE id_pedido = p_id_pedido;
+
+    SELECT COALESCE(SUM(cantidad * precio_unitario), 0) INTO v_importe
+    FROM lineas_tienda WHERE id_pedido = p_id_pedido;
+
+    IF v_existe = 0 THEN
+        SET p_mensaje = 'El pedido no existe';
+    ELSEIF v_importe = 0 THEN
+        SET p_mensaje = 'Pedido sin líneas';
+    ELSEIF v_importe &lt; 500 THEN
+        SET p_mensaje = CONCAT('Pedido pequeño: ', v_importe, ' EUR');
+    ELSE
+        SET p_mensaje = CONCAT('Pedido grande: ', v_importe, ' EUR');
+    END IF;
+END //
+DELIMITER ;
+
+CALL sp_clasificar_pedido(106, @m);  SELECT @m;
+CALL sp_clasificar_pedido(101, @m);  SELECT @m;
+CALL sp_clasificar_pedido(176, @m);  SELECT @m;
+CALL sp_clasificar_pedido(999, @m);  SELECT @m;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-P6">
+<h4><i>P6</i> CASE + UPDATE: avanzar el estado</h4>
+<p><code>sp_avanzar_pedido(IN p_id_pedido)</code>: BORRADOR → CONFIRMADO → ENVIADO → ENTREGADO. Si no se puede avanzar (o no existe), un aviso. Prueba 166 y 101.</p>
+<details><summary>Ver la solución</summary>
+<p><code>CASE</code> dentro de un procedimiento termina en <code>END CASE</code>. Si el trigger T2 está creado, este cambio queda en <code>log_pedidos</code>.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE PROCEDURE sp_avanzar_pedido(IN p_id_pedido INT)
+BEGIN
+    DECLARE v_estado VARCHAR(12) DEFAULT NULL;
+    DECLARE v_nuevo  VARCHAR(12) DEFAULT NULL;
+
+    SELECT estado INTO v_estado
+    FROM pedidos_tienda WHERE id_pedido = p_id_pedido;
+
+    CASE v_estado
+        WHEN 'BORRADOR'   THEN SET v_nuevo = 'CONFIRMADO';
+        WHEN 'CONFIRMADO' THEN SET v_nuevo = 'ENVIADO';
+        WHEN 'ENVIADO'    THEN SET v_nuevo = 'ENTREGADO';
+        ELSE SET v_nuevo = NULL;
+    END CASE;
+
+    IF v_nuevo IS NULL THEN
+        SELECT CONCAT('No se puede avanzar (estado: ',
+                      COALESCE(v_estado, 'NO EXISTE'), ')') AS resultado;
+    ELSE
+        UPDATE pedidos_tienda SET estado = v_nuevo WHERE id_pedido = p_id_pedido;
+        SELECT CONCAT('Pedido ', p_id_pedido, ': ', v_estado, ' -&gt; ', v_nuevo) AS resultado;
+    END IF;
+END //
+DELIMITER ;
+
+CALL sp_avanzar_pedido(166);
+CALL sp_avanzar_pedido(101);</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-P7">
+<h4><i>P7</i> Rellenar estadisticas_diarias</h4>
+<p><code>sp_generar_estadisticas(IN p_fecha)</code>: guarda en <code>estadisticas_diarias</code> el total de pedidos hasta esa fecha, los entregados y su importe. Si ya había fila de esa fecha, se sustituye. Pruébalo con 2025-12-31 dos veces.</p>
+<details><summary>Ver la solución</summary>
+<p><code>fecha_corte</code> es la clave: se borra la fila de esa fecha y se vuelve a insertar (así no da error de duplicado). <code>SUM(estado = 'ENTREGADO')</code> cuenta los que cumplen la condición.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE PROCEDURE sp_generar_estadisticas(IN p_fecha DATE)
+BEGIN
+    DECLARE v_total      INT DEFAULT 0;
+    DECLARE v_entregados INT DEFAULT 0;
+    DECLARE v_importe    DECIMAL(14,2) DEFAULT 0;
+
+    SELECT COUNT(*), COALESCE(SUM(estado = 'ENTREGADO'), 0)
+    INTO v_total, v_entregados
+    FROM pedidos_tienda WHERE fecha &lt;= p_fecha;
+
+    SELECT COALESCE(SUM(l.cantidad * l.precio_unitario), 0) INTO v_importe
+    FROM pedidos_tienda pe
+    JOIN lineas_tienda l ON l.id_pedido = pe.id_pedido
+    WHERE pe.estado = 'ENTREGADO' AND pe.fecha &lt;= p_fecha;
+
+    DELETE FROM estadisticas_diarias WHERE fecha_corte = p_fecha;
+
+    INSERT INTO estadisticas_diarias
+        (fecha_corte, total_pedidos, pedidos_entregados, importe_entregado, generado_en)
+    VALUES (p_fecha, v_total, v_entregados, v_importe, NOW());
+END //
+DELIMITER ;
+
+CALL sp_generar_estadisticas('2025-12-31');
+CALL sp_generar_estadisticas('2025-12-31');
+SELECT * FROM estadisticas_diarias;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Extra" id="ej-P8">
+<h4><i>P8</i> INOUT</h4>
+<p><code>sp_sumar_stock(IN p_id_categoria, INOUT p_acumulado)</code>: suma al acumulado las existencias de esa categoría. Empieza en 0 y llama con las categorías 1 y 3.</p>
+<details><summary>Ver la solución</summary>
+<p><code>INOUT</code> entra con valor y sale cambiado: hay que darle valor antes con <code>SET @var</code>. Sale 56 + 273 = 329.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE PROCEDURE sp_sumar_stock(
+    IN    p_id_categoria INT,
+    INOUT p_acumulado    INT
+)
+BEGIN
+    DECLARE v_stock INT DEFAULT 0;
+
+    SELECT COALESCE(SUM(existencias), 0) INTO v_stock
+    FROM productos_tienda WHERE id_categoria = p_id_categoria;
+
+    SET p_acumulado = p_acumulado + v_stock;
+END //
+DELIMITER ;
+
+SET @acum = 0;
+CALL sp_sumar_stock(1, @acum);
+CALL sp_sumar_stock(3, @acum);
+SELECT @acum;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Extra" id="ej-P9">
+<h4><i>P9</i> Bucle WHILE</h4>
+<p><code>sp_contar_estado(IN p_desde, IN p_hasta, IN p_estado)</code>: recorre los pedidos del <code>p_desde</code> al <code>p_hasta</code> y cuenta los que están en ese estado. Prueba del 101 al 180 con BORRADOR.</p>
+<details><summary>Ver la solución</summary>
+<p>Siempre hay tres cosas: contador que empieza, condición y <code>SET v_id = v_id + 1</code> dentro (si no, bucle infinito). Lo mismo se haría con un <code>COUNT(*)</code>, pero así se practica el bucle.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE PROCEDURE sp_contar_estado(
+    IN p_desde  INT,
+    IN p_hasta  INT,
+    IN p_estado VARCHAR(12)
+)
+BEGIN
+    DECLARE v_id     INT DEFAULT 0;
+    DECLARE v_cuenta INT DEFAULT 0;
+    DECLARE v_estado VARCHAR(12);
+
+    SET v_id = p_desde;
+    WHILE v_id &lt;= p_hasta DO
+        SET v_estado = NULL;
+        SELECT estado INTO v_estado FROM pedidos_tienda WHERE id_pedido = v_id;
+        IF v_estado = p_estado THEN
+            SET v_cuenta = v_cuenta + 1;
+        END IF;
+        SET v_id = v_id + 1;
+    END WHILE;
+
+    SELECT v_cuenta AS pedidos;
+END //
+DELIMITER ;
+
+CALL sp_contar_estado(101, 180, 'BORRADOR');</code></pre>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Funciones" data-grupo="Teoría y ejercicios" data-resumen="La plantilla, qué características poner y 6 ejercicios." id="func">
+<h2>Funciones</h2>
+<p class="intro">Como un procedimiento, pero <b>devuelve un solo valor</b> con <code>RETURN</code> y se usa dentro de un SELECT.</p>
+<h3>La plantilla</h3>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE FUNCTION fn_nombre(p_entrada INT)
+RETURNS DECIMAL(12,2)                -- el TIPO que devuelve
+NOT DETERMINISTIC
+READS SQL DATA
+BEGIN
+    DECLARE v_total DECIMAL(12,2) DEFAULT 0;
+
+    SELECT COALESCE(SUM(columna), 0) INTO v_total
+    FROM tabla
+    WHERE otra_columna = p_entrada;
+
+    RETURN v_total;                  -- el VALOR
+END //
+DELIMITER ;
+
+SELECT fn_nombre(1);</code></pre>
+<h3>Qué características poner</h3>
+<p>Solo hay que decidir dos líneas, y dependen de una pregunta: ¿toca alguna tabla?</p>
+<table class="corta">
+<thead><tr><th>¿Toca alguna tabla?</th><th>Características</th></tr></thead>
+<tbody>
+<tr><td>No, solo usa sus parámetros</td><td><code>DETERMINISTIC</code> y <code>NO SQL</code></td></tr>
+<tr><td>Sí, hace un <code>SELECT … INTO</code></td><td><code>NOT DETERMINISTIC</code> y <code>READS SQL DATA</code></td></tr>
+</tbody>
+</table>
+<div class="trampa"><b>RETURNS y RETURN.</b> <code>RETURNS</code>, con S, es el <b>tipo</b>; <code>RETURN</code>, sin S, es el <b>valor</b>. Se llama con <code>SELECT fn(…);</code>, nunca con <code>CALL</code>, y los parámetros no llevan <code>IN</code>.</div>
+<h3>Ejercicios</h3>
+<section class="ejercicio" data-nivel="Clave" id="ej-F1">
+<h4><i>F1</i> Función de texto</h4>
+<p><code>fn_ficha_producto(p_nombre, p_precio)</code>: devuelve «NOMBRE - precio EUR». Úsala para listar los productos.</p>
+<details><summary>Ver la solución</summary>
+<p>No toca tablas: <code>DETERMINISTIC</code> + <code>NO SQL</code>. Recibe los datos por parámetro.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE FUNCTION fn_ficha_producto(
+    p_nombre VARCHAR(70),
+    p_precio DECIMAL(10,2)
+)
+RETURNS VARCHAR(100)
+DETERMINISTIC
+NO SQL
+BEGIN
+    RETURN CONCAT(UPPER(p_nombre), ' - ', p_precio, ' EUR');
+END //
+DELIMITER ;
+
+SELECT fn_ficha_producto(nombre, precio) AS ficha FROM productos_tienda;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="ej-F2">
+<h4><i>F2</i> Importe de un pedido, leyendo de una tabla</h4>
+<p><code>fn_importe_pedido(p_id_pedido)</code>: devuelve el importe del pedido (0 si no tiene líneas). Úsala para listar todos los pedidos con su importe.</p>
+<details><summary>Ver la solución</summary>
+<p>Lee tablas: <code>NOT DETERMINISTIC</code> + <code>READS SQL DATA</code>. El patrón es <code>DECLARE</code>, <code>SELECT … INTO</code> y <code>RETURN</code>.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE FUNCTION fn_importe_pedido(p_id_pedido INT)
+RETURNS DECIMAL(12,2)
+NOT DETERMINISTIC
+READS SQL DATA
+BEGIN
+    DECLARE v_total DECIMAL(12,2) DEFAULT 0;
+
+    SELECT COALESCE(SUM(cantidad * precio_unitario), 0) INTO v_total
+    FROM lineas_tienda
+    WHERE id_pedido = p_id_pedido;
+
+    RETURN v_total;
+END //
+DELIMITER ;
+
+SELECT id_pedido, estado, fn_importe_pedido(id_pedido) AS importe
+FROM pedidos_tienda;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="ej-F3">
+<h4><i>F3</i> Total de un cliente con JOIN</h4>
+<p><code>f_total_cliente(p_id_cliente)</code>: todo lo que ha comprado ese cliente. Úsala en un listado de clientes ordenado de más a menos.</p>
+<details><summary>Ver la solución</summary>
+<p>Igual que F2 añadiendo <code>JOIN</code> hasta pedidos y un <code>WHERE</code> con el parámetro. Llama al parámetro <code>p_…</code>, no igual que la columna.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE FUNCTION f_total_cliente(p_id_cliente INT)
+RETURNS DECIMAL(12,2)
+NOT DETERMINISTIC
+READS SQL DATA
+BEGIN
+    DECLARE v_total DECIMAL(12,2) DEFAULT 0;
+
+    SELECT COALESCE(SUM(l.cantidad * l.precio_unitario), 0) INTO v_total
+    FROM lineas_tienda l
+    JOIN pedidos_tienda pe ON pe.id_pedido = l.id_pedido
+    WHERE pe.id_cliente = p_id_cliente;
+
+    RETURN v_total;
+END //
+DELIMITER ;
+
+SELECT id_cliente, nombre, ciudad, f_total_cliente(id_cliente) AS total
+FROM clientes_tienda
+ORDER BY total DESC;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-F4">
+<h4><i>F4</i> Sin parámetros</h4>
+<p><code>f_total_vendido()</code>: importe de todas las líneas de pedidos ENTREGADO.</p>
+<details><summary>Ver la solución</summary>
+<p>Una función puede no tener parámetros: se llama con los paréntesis vacíos.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE FUNCTION f_total_vendido()
+RETURNS DECIMAL(14,2)
+NOT DETERMINISTIC
+READS SQL DATA
+BEGIN
+    DECLARE v_total DECIMAL(14,2) DEFAULT 0;
+
+    SELECT COALESCE(SUM(l.cantidad * l.precio_unitario), 0) INTO v_total
+    FROM lineas_tienda l
+    JOIN pedidos_tienda pe ON pe.id_pedido = l.id_pedido
+    WHERE pe.estado = 'ENTREGADO';
+
+    RETURN v_total;
+END //
+DELIMITER ;
+
+SELECT f_total_vendido() AS 'Importe Total';</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-F5">
+<h4><i>F5</i> Traducir un estado con CASE</h4>
+<p><code>fn_texto_estado(p_estado)</code>: BORRADOR → «Sin confirmar», CONFIRMADO → «Preparando», ENVIADO → «En camino», ENTREGADO → «Finalizado», otro → «Anulado o desconocido».</p>
+<details><summary>Ver la solución</summary>
+<p>Varios <code>RETURN</code>: la función acaba en el primero que se ejecuta.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE FUNCTION fn_texto_estado(p_estado VARCHAR(12))
+RETURNS VARCHAR(30)
+DETERMINISTIC
+NO SQL
+BEGIN
+    CASE p_estado
+        WHEN 'BORRADOR'   THEN RETURN 'Sin confirmar';
+        WHEN 'CONFIRMADO' THEN RETURN 'Preparando';
+        WHEN 'ENVIADO'    THEN RETURN 'En camino';
+        WHEN 'ENTREGADO'  THEN RETURN 'Finalizado';
+        ELSE RETURN 'Anulado o desconocido';
+    END CASE;
+END //
+DELIMITER ;
+
+SELECT id_pedido, estado, fn_texto_estado(estado) AS situacion
+FROM pedidos_tienda;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Extra" id="ej-F6">
+<h4><i>F6</i> Contar con un parámetro</h4>
+<p><code>fn_num_pedidos_estado(p_estado)</code>: número de pedidos en ese estado.</p>
+<details><summary>Ver la solución</summary>
+<p>El gemelo «contar» de F2: <code>COUNT(*)</code> en vez de <code>SUM</code>.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE FUNCTION fn_num_pedidos_estado(p_estado VARCHAR(12))
+RETURNS INT
+NOT DETERMINISTIC
+READS SQL DATA
+BEGIN
+    DECLARE v_num INT DEFAULT 0;
+
+    SELECT COUNT(*) INTO v_num
+    FROM pedidos_tienda
+    WHERE estado = p_estado;
+
+    RETURN v_num;
+END //
+DELIMITER ;
+
+SELECT fn_num_pedidos_estado('ENTREGADO') AS entregados,
+       fn_num_pedidos_estado('BORRADOR')  AS borradores;</code></pre>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Triggers" data-grupo="Teoría y ejercicios" data-resumen="OLD y NEW, un generador para ver las seis combinaciones y 7 ejercicios." id="trig">
+<h2>Triggers</h2>
+<p class="intro">Un trigger salta solo cuando alguien hace un INSERT, un UPDATE o un DELETE en una tabla.</p>
+<h3>La regla de oro</h3>
+<table class="corta">
+<thead><tr><th>Operación</th><th>OLD, cómo estaba</th><th>NEW, cómo queda</th></tr></thead>
+<tbody>
+<tr><td><code>INSERT</code></td><td>no existe</td><td>sí</td></tr>
+<tr><td><code>UPDATE</code></td><td>sí</td><td>sí</td></tr>
+<tr><td><code>DELETE</code></td><td>sí</td><td>no existe</td></tr>
+</tbody>
+</table>
+<ul>
+<li><b><code>BEFORE</code></b> sirve para corregir datos (<code>SET NEW.columna = …</code>) o para impedir el cambio.</li>
+<li><b><code>AFTER</code></b> sirve para apuntarlo en una tabla de log.</li>
+</ul>
+<div class="clave"><b>Un trigger no se llama.</b> Se prueba haciendo el INSERT, el UPDATE o el DELETE, y mirando después la tabla: <code>SELECT * FROM log_productos;</code>.</div>
+<h3 id="generador">Un generador para verlo</h3>
+<p>Elige la tabla, el momento y la operación. Lo único difícil es saber si tienes <code>OLD</code>, <code>NEW</code> o los dos.</p>
+<div class="caja" id="gen">
+<div class="campos">
+<label>Tabla <select id="g-tabla"><option value="productos_tienda">productos_tienda</option><option value="pedidos_tienda">pedidos_tienda</option></select></label>
+<label>Momento <select id="g-mom"><option>AFTER</option><option>BEFORE</option></select></label>
+<label>Operación <select id="g-op"><option>UPDATE</option><option>INSERT</option><option>DELETE</option></select></label>
+</div>
+<p id="g-hay"></p>
+<div id="g-cod"></div>
+<p id="g-nota"></p>
+</div>
+<h3>Ejercicios</h3>
+<section class="ejercicio" data-nivel="Clave" id="ej-T1">
+<h4><i>T1</i> AFTER UPDATE en log_productos</h4>
+<p><code>tr_productos_au</code>: cuando cambie el precio o las existencias de un producto, guarda en <code>log_productos</code> los valores anteriores y nuevos, el usuario y un detalle.</p>
+<details><summary>Ver la solución</summary>
+<p>En un UPDATE hay <code>OLD</code> (antes) y <code>NEW</code> (después). El <code>IF</code> evita apuntar cambios que no tocan precio ni existencias.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE TRIGGER tr_productos_au
+AFTER UPDATE ON productos_tienda
+FOR EACH ROW
+BEGIN
+    IF OLD.precio &lt;&gt; NEW.precio OR OLD.existencias &lt;&gt; NEW.existencias THEN
+        INSERT INTO log_productos
+            (id_producto, operacion, precio_anterior, precio_nuevo,
+             existencias_anteriores, existencias_nuevas, usuario_conexion, detalle)
+        VALUES
+            (NEW.id_producto, 'UPDATE', OLD.precio, NEW.precio,
+             OLD.existencias, NEW.existencias, USER(),
+             CONCAT('Cambio en ', NEW.nombre));
+    END IF;
+END //
+DELIMITER ;
+
+-- Probarlo:
+UPDATE productos_tienda SET precio = 799.00 WHERE id_producto = 1;
+UPDATE productos_tienda SET existencias = existencias - 1 WHERE id_producto = 2;
+UPDATE productos_tienda SET nombre = 'Portátil 15' WHERE id_producto = 1;  -- no se apunta
+SELECT * FROM log_productos;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="ej-T2">
+<h4><i>T2</i> El gemelo, en log_pedidos</h4>
+<p><code>tr_pedidos_au</code>: cuando cambie el estado de un pedido, guarda en <code>log_pedidos</code> el estado anterior, el nuevo y el cliente.</p>
+<details><summary>Ver la solución</summary>
+<p>Es T1 cambiando la tabla y las columnas.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE TRIGGER tr_pedidos_au
+AFTER UPDATE ON pedidos_tienda
+FOR EACH ROW
+BEGIN
+    IF OLD.estado &lt;&gt; NEW.estado THEN
+        INSERT INTO log_pedidos
+            (id_pedido, id_cliente, operacion, estado_anterior, estado_nuevo,
+             usuario_conexion, detalle)
+        VALUES
+            (NEW.id_pedido, NEW.id_cliente, 'UPDATE', OLD.estado, NEW.estado,
+             USER(), CONCAT(OLD.estado, ' -&gt; ', NEW.estado));
+    END IF;
+END //
+DELIMITER ;
+
+UPDATE pedidos_tienda SET estado = 'ENTREGADO' WHERE id_pedido = 161;
+SELECT * FROM log_pedidos;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-T3">
+<h4><i>T3</i> AFTER DELETE, solo con OLD</h4>
+<p><code>tr_productos_ad</code>: al borrar un producto, guarda en <code>log_productos</code> su id, precio y existencias.</p>
+<details><summary>Ver la solución</summary>
+<p>En un DELETE no existe <code>NEW</code>: todo sale de <code>OLD</code> y los «nuevos» quedan NULL. Solo se puede borrar un producto que no esté en ninguna línea: por la FK, prueba con uno nuevo.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE TRIGGER tr_productos_ad
+AFTER DELETE ON productos_tienda
+FOR EACH ROW
+BEGIN
+    INSERT INTO log_productos
+        (id_producto, operacion, precio_anterior, existencias_anteriores,
+         usuario_conexion, detalle)
+    VALUES
+        (OLD.id_producto, 'DELETE', OLD.precio, OLD.existencias,
+         USER(), CONCAT('Baja de ', OLD.nombre));
+END //
+DELIMITER ;
+
+INSERT INTO productos_tienda (id_producto, nombre, id_categoria, precio, existencias)
+VALUES (31, 'Producto de prueba', 7, 1.00, 1);
+DELETE FROM productos_tienda WHERE id_producto = 31;
+SELECT * FROM log_productos WHERE operacion = 'DELETE';</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-T4">
+<h4><i>T4</i> AFTER INSERT, solo con NEW</h4>
+<p><code>tr_pedidos_ai</code>: al crear un pedido, apunta en <code>log_pedidos</code> el alta con su estado inicial.</p>
+<details><summary>Ver la solución</summary>
+<p>En un INSERT no existe <code>OLD</code>. Se usa AFTER porque solo entonces <code>NEW.id_pedido</code> tiene ya el número <code>AUTO_INCREMENT</code> definitivo.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE TRIGGER tr_pedidos_ai
+AFTER INSERT ON pedidos_tienda
+FOR EACH ROW
+BEGIN
+    INSERT INTO log_pedidos
+        (id_pedido, id_cliente, operacion, estado_nuevo, usuario_conexion, detalle)
+    VALUES
+        (NEW.id_pedido, NEW.id_cliente, 'INSERT', NEW.estado, USER(), 'Alta de pedido');
+END //
+DELIMITER ;
+
+INSERT INTO pedidos_tienda (id_cliente, fecha) VALUES (3, CURDATE());
+SELECT * FROM log_pedidos;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-T5">
+<h4><i>T5</i> BEFORE INSERT para corregir datos</h4>
+<p><code>tr_productos_bi</code>: al insertar un producto, quita los espacios sobrantes del nombre.</p>
+<details><summary>Ver la solución</summary>
+<p>Solo en BEFORE puedes cambiar <code>NEW</code> con <code>SET</code>. En AFTER ya es tarde.</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE TRIGGER tr_productos_bi
+BEFORE INSERT ON productos_tienda
+FOR EACH ROW
+BEGIN
+    SET NEW.nombre = TRIM(NEW.nombre);
+END //
+DELIMITER ;
+
+INSERT INTO productos_tienda (id_producto, nombre, id_categoria, precio)
+VALUES (32, '   Licencia antivirus   ', 7, 29.95);
+SELECT CONCAT('[', nombre, ']') AS nombre FROM productos_tienda WHERE id_producto = 32;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-T6">
+<h4><i>T6</i> BEFORE UPDATE con SIGNAL</h4>
+<p><code>tr_pedidos_bu</code>: impide cambiar el estado de un pedido que ya está ENTREGADO o CANCELADO.</p>
+<details><summary>Ver la solución</summary>
+<p>Funciona como una «máquina de estados»: <code>OLD</code> dice cómo estaba, <code>NEW</code> lo que se intenta. <code>SIGNAL</code> corta la operación y no se guarda nada (ni salta el AFTER).</p>
+<pre data-lang="sql"><code>DELIMITER //
+CREATE OR REPLACE TRIGGER tr_pedidos_bu
+BEFORE UPDATE ON pedidos_tienda
+FOR EACH ROW
+BEGIN
+    IF OLD.estado IN ('ENTREGADO', 'CANCELADO') AND NEW.estado &lt;&gt; OLD.estado THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'No se puede cambiar un pedido cerrado';
+    END IF;
+END //
+DELIMITER ;
+
+UPDATE pedidos_tienda SET estado = 'BORRADOR' WHERE id_pedido = 101;  -- ERROR esperado
+SELECT id_pedido, estado FROM pedidos_tienda WHERE id_pedido = 101;  -- sigue ENTREGADO</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Extra" id="ej-T7">
+<h4><i>T7</i> Administrar triggers</h4>
+<p>Lista los triggers de la base, mira el código de uno y borra el de prueba <code>tr_productos_bi</code>.</p>
+<details><summary>Ver la solución</summary>
+<p><code>information_schema.TRIGGERS</code> para verlos con filtros.</p>
+<pre data-lang="sql"><code>SHOW TRIGGERS FROM ut3_sgbd_automatizacion;
+SHOW CREATE TRIGGER tr_productos_au;
+
+SELECT TRIGGER_NAME, ACTION_TIMING, EVENT_MANIPULATION, EVENT_OBJECT_TABLE
+FROM information_schema.TRIGGERS
+WHERE TRIGGER_SCHEMA = 'ut3_sgbd_automatizacion';
+
+DROP TRIGGER IF EXISTS tr_productos_bi;</code></pre>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Eventos" data-grupo="Teoría y ejercicios" data-resumen="El planificador, las piezas de un evento y 4 ejercicios." id="even">
+<h2>Eventos</h2>
+<p class="intro">Tareas que lanza el reloj del servidor.</p>
+<div class="trampa"><b>Antes de nada, el planificador.</b> <code>SET GLOBAL event_scheduler = ON;</code>, y comprobarlo con <code>SHOW GLOBAL VARIABLES LIKE 'event_scheduler';</code>. Sin eso el evento existe, pero no se ejecuta nunca.</div>
+<h3>Las piezas de un evento</h3>
+<table class="corta">
+<thead><tr><th>Pieza</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>AT</code></td><td>Se ejecuta una sola vez</td></tr>
+<tr><td><code>EVERY</code></td><td>Se repite, con <code>STARTS</code> y <code>ENDS</code></td></tr>
+<tr><td><code>ON COMPLETION PRESERVE</code></td><td>No se borra al terminar</td></tr>
+<tr><td><code>DO BEGIN … END</code></td><td>Para varias sentencias, con <code>DELIMITER</code></td></tr>
+</tbody>
+</table>
+<h3>Ejercicios</h3>
+<section class="ejercicio" data-nivel="Clave" id="ej-E1">
+<h4><i>E1</i> Evento periódico que llama a un procedimiento</h4>
+<p>Activa el planificador y crea <code>ev_estadisticas_diarias</code>: cada día durante una semana (primera vez dentro de 1 minuto) llama a <code>sp_generar_estadisticas</code> con la fecha de hoy y apunta en <code>log_ejecuciones</code> con origen EVENTO.</p>
+<details><summary>Ver la solución</summary>
+<p>Son dos sentencias: hace falta <code>DO BEGIN … END</code> con <code>DELIMITER</code>. Un evento puede hacer <code>CALL</code>. Necesita P7 creado antes.</p>
+<pre data-lang="sql"><code>SET GLOBAL event_scheduler = ON;
+SHOW GLOBAL VARIABLES LIKE 'event_scheduler';
+
+DELIMITER //
+CREATE OR REPLACE EVENT ev_estadisticas_diarias
+ON SCHEDULE EVERY 1 DAY
+STARTS CURRENT_TIMESTAMP + INTERVAL 1 MINUTE
+ENDS   CURRENT_TIMESTAMP + INTERVAL 7 DAY
+ON COMPLETION PRESERVE
+ENABLE
+DO
+BEGIN
+    CALL sp_generar_estadisticas(CURDATE());
+
+    INSERT INTO log_ejecuciones
+        (nombre_proceso, origen, estado, fin, filas_afectadas, usuario_contexto, detalle)
+    VALUES
+        ('ev_estadisticas_diarias', 'EVENTO', 'OK', NOW(), 1, CURRENT_USER(),
+         'Estadísticas generadas');
+END //
+DELIMITER ;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="ej-E2">
+<h4><i>E2</i> Evento de una sola vez</h4>
+<p><code>ev_contar_borradores</code>: dentro de 2 minutos, apunta en <code>log_ejecuciones</code> cuántos pedidos hay en BORRADOR.</p>
+<details><summary>Ver la solución</summary>
+<p>Una sola sentencia: sin <code>DELIMITER</code>. AT = una vez. Con <code>INSERT … SELECT</code> el COUNT va directo a la tabla.</p>
+<pre data-lang="sql"><code>CREATE OR REPLACE EVENT ev_contar_borradores
+ON SCHEDULE AT CURRENT_TIMESTAMP + INTERVAL 2 MINUTE
+ON COMPLETION PRESERVE
+ENABLE
+DO
+    INSERT INTO log_ejecuciones
+        (nombre_proceso, origen, estado, fin, filas_afectadas, usuario_contexto, detalle)
+    SELECT 'ev_contar_borradores', 'EVENTO', 'OK', NOW(), COUNT(*), CURRENT_USER(),
+           CONCAT('Pedidos en borrador: ', COUNT(*))
+    FROM pedidos_tienda
+    WHERE estado = 'BORRADOR';</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-E3">
+<h4><i>E3</i> Evento que modifica datos</h4>
+<p><code>ev_cancelar_borradores</code>: cada semana, a partir de mañana, pasa a CANCELADO los pedidos en BORRADOR de hace más de 90 días. Créalo deshabilitado.</p>
+<details><summary>Ver la solución</summary>
+<p><code>DISABLE</code>: queda creado pero no se ejecuta hasta hacer <code>ALTER EVENT … ENABLE</code>. Así no tocas datos sin querer.</p>
+<pre data-lang="sql"><code>CREATE OR REPLACE EVENT ev_cancelar_borradores
+ON SCHEDULE EVERY 1 WEEK
+STARTS CURRENT_TIMESTAMP + INTERVAL 1 DAY
+ON COMPLETION PRESERVE
+DISABLE
+DO
+    UPDATE pedidos_tienda
+    SET estado = 'CANCELADO'
+    WHERE estado = 'BORRADOR'
+      AND fecha &lt; CURDATE() - INTERVAL 90 DAY;</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="ej-E4">
+<h4><i>E4</i> Consultar, parar, cambiar y borrar</h4>
+<p>Lista los eventos, mira su información, cambia el calendario de <code>ev_estadisticas_diarias</code> a cada 12 horas, desactívalo y borra <code>ev_cancelar_borradores</code>.</p>
+<details><summary>Ver la solución</summary>
+<p>Al cambiar el calendario con ALTER, si estaba DISABLED hay que poner <code>ENABLE</code> aparte. <code>ALTER EVENT … DISABLE</code> para solo ese evento; <code>SET GLOBAL … OFF</code> los pararía todos.</p>
+<pre data-lang="sql"><code>SHOW EVENTS FROM ut3_sgbd_automatizacion;
+SHOW CREATE EVENT ev_estadisticas_diarias;
+
+SELECT EVENT_NAME, EVENT_TYPE, STATUS, EXECUTE_AT, STARTS, ENDS, LAST_EXECUTED
+FROM information_schema.EVENTS
+WHERE EVENT_SCHEMA = 'ut3_sgbd_automatizacion';
+
+-- (espera a que se ejecuten y mira el resultado)
+SELECT * FROM log_ejecuciones;
+SELECT * FROM estadisticas_diarias;
+
+ALTER EVENT ev_estadisticas_diarias
+    ON SCHEDULE EVERY 12 HOUR
+    STARTS CURRENT_TIMESTAMP + INTERVAL 1 HOUR;
+ALTER EVENT ev_estadisticas_diarias DISABLE;
+DROP EVENT IF EXISTS ev_cancelar_borradores;</code></pre>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Ideas clave" data-grupo="Para repasar" data-grupo-texto="Preguntas y test" data-resumen="Lo esencial de triggers y eventos, y cómo elegir." id="ppt">
+<h2>Ideas clave de triggers y eventos</h2>
+<p class="intro">Lo que hay que recordar de cada uno, en una frase por idea.</p>
+<h3>Triggers</h3>
+<ul>
+<li>Un trigger está asociado a una tabla y se ejecuta solo: no se hace CALL. La comparación con el resto está en <a href="#q-1">las preguntas</a>.</li>
+<li>El orden es: la instrucción, el <code>BEFORE</code>, el cambio de la fila y el <code>AFTER</code>. <code>BEFORE</code> sirve para validar o normalizar, y <code>AFTER</code> para auditar. CREATE, ALTER o DROP no disparan triggers.</li>
+<li>INSERT solo tiene <code>NEW</code>, UPDATE tiene <code>OLD</code> y <code>NEW</code>, y DELETE solo <code>OLD</code>. <code>OLD</code> es de solo lectura; <code>NEW</code> se puede cambiar con <code>SET</code>, pero solo en un <code>BEFORE</code>.</li>
+<li>Una tabla de log no lleva clave foránea, para que el rastro quede aunque se borre la fila. Es el caso de <code>log_productos</code> y <code>log_pedidos</code>.</li>
+<li><code>FOR EACH ROW</code>: si la sentencia afecta a 50 filas, el trigger salta 50 veces (en MariaDB no existe <code>FOR EACH STATEMENT</code>).</li>
+<li>Un <code>BEFORE INSERT</code> limpia el dato con <code>TRIM</code> o <code>UPPER</code> y, si no vale, lo bloquea con <code>SIGNAL</code>. Los <code>CHECK</code> protegen la tabla; el trigger limpia y da un error claro. Son <a href="#ej-T5">T5</a> y <a href="#ej-T6">T6</a>.</li>
+<li>Las altas se auditan con <code>AFTER INSERT</code>: solo ahí <code>NEW.id</code> tiene ya el número <code>AUTO_INCREMENT</code> definitivo. Es <a href="#ej-T4">T4</a>.</li>
+<li>Un <code>BEFORE UPDATE</code> puede hacer de «máquina de estados»: compara <code>OLD.estado</code> con <code>NEW.estado</code> y bloquea los cambios prohibidos. Es <a href="#ej-T6">T6</a>.</li>
+<li>El <code>AFTER UPDATE</code> lleva un filtro (<code>OLD.x &lt;&gt; NEW.x</code>) para no apuntar cambios que no importan, y el <code>AFTER DELETE</code> usa <code>OLD.id</code> para dejar rastro de lo borrado. Son <a href="#ej-T1">T1</a> y <a href="#ej-T3">T3</a>.</li>
+<li>Dentro de un trigger también se pueden usar <code>DECLARE</code> y bucles (<code>WHILE</code>…) para generar varias filas.</li>
+<li>El trigger va en la misma transacción que la operación: si falla o se hace ROLLBACK, el log también se deshace. Dentro no se pone <code>START TRANSACTION</code> ni <code>COMMIT</code>.</li>
+<li>Para administrarlos están <code>SHOW TRIGGERS</code>, <code>SHOW CREATE TRIGGER</code> e <code>information_schema.TRIGGERS</code> (<a href="#ej-T7">T7</a>). Ojo: <code>CREATE OR REPLACE</code> puede cambiar el <code>DEFINER</code>.</li>
+</ul>
+<h4>Cuál elegir</h4>
+<table class="corta">
+<thead><tr><th>Quiero…</th><th>Trigger</th></tr></thead>
+<tbody>
+<tr><td>Normalizar o validar un dato</td><td><code>BEFORE</code></td></tr>
+<tr><td>Auditar altas</td><td><code>AFTER INSERT</code></td></tr>
+<tr><td>Auditar cambios</td><td><code>AFTER UPDATE</code>, con filtro</td></tr>
+<tr><td>Dejar rastro de los borrados</td><td><code>AFTER DELETE</code>, con <code>OLD</code></td></tr>
+</tbody>
+</table>
+<h3>Eventos</h3>
+<ul>
+<li>Los eventos programados no son los «eventos» que disparan triggers (INSERT/UPDATE/DELETE): son otra forma de automatizar, basada en el tiempo.</li>
+<li>Se ejecuta en una conexión propia del servidor: sigue aunque cierres tu cliente, no ve tus variables <code>@…</code> y su resultado hay que guardarlo en una tabla.</li>
+<li>Conviene programar revisiones, registros y mantenimiento acotado. Nada de borrados sin control.</li>
+<li><code>event_scheduler</code> puede estar en <code>ON</code> (funciona), en <code>OFF</code> (se activa con <code>SET GLOBAL event_scheduler = ON;</code>) o en <code>DISABLED</code>, que no se puede activar en caliente. Hay que comprobar el planificador y que el evento esté <code>ENABLED</code>.</li>
+<li>Hay dos calendarios: <code>AT</code> (una vez) y <code>EVERY</code> con <code>STARTS</code> y <code>ENDS</code> (periódico). <code>OR REPLACE</code> sustituye el evento anterior sin avisar.</li>
+<li>Crear el evento solo prueba que el servidor lo aceptó: hay que mirar la tabla cuando llegue la hora.</li>
+<li><code>EVERY</code> sin <code>ENDS</code> se repite para siempre, y sin <code>STARTS</code> empieza ya. <code>NOT PRESERVE</code>, que es lo que hay por defecto, borra el evento al terminar; <code>PRESERVE</code> lo conserva (puede quedar <code>DISABLED</code>).</li>
+<li>Para varias sentencias, <code>DO BEGIN … END</code> con <code>DELIMITER</code>. Un bloque no es una transacción, y una ejecución puede insertar varias filas.</li>
+<li>Para administrarlos están <code>SHOW EVENTS</code>, <code>SHOW CREATE EVENT</code> e <code>information_schema.EVENTS</code> (tipo, estado, <code>LAST_EXECUTED</code>…). <code>ALTER EVENT</code> cambia el <code>DEFINER</code> y, si el evento estaba <code>DISABLED</code>, hay que poner <code>ENABLE</code>. <code>DROP EVENT</code> no borra lo que ya insertó.</li>
+<li>Para crearlo hace falta el privilegio <code>EVENT</code>, y el cuerpo se ejecuta con los permisos del <code>DEFINER</code>.</li>
+</ul>
+<h4>Un evento en seis pasos</h4>
+<ol class="pasos"><li>Decidir qué tarea hace.</li><li>Decidir la frecuencia y entre qué fechas.</li><li>Escribir el <code>CREATE EVENT</code>.</li><li>Encender el planificador.</li><li>Comprobar el resultado en la tabla.</li><li>Desactivarlo o borrarlo cuando toque.</li></ol>
+<h4>Si no hace nada</h4>
+<p>Se comprueba en este orden: el planificador, el evento, los permisos, el calendario y, al final, el efecto en la tabla.</p>
+</section>
+<section class="tema" data-corto="Preguntas" data-grupo="Para repasar" data-resumen="Once preguntas con su respuesta." id="teoria">
+<h2>Preguntas de teoría</h2>
+<p class="intro">Las respuestas, tal como se escribirían.</p>
+<h3 id="q-1">¿Qué diferencia hay entre procedimiento, función, trigger y evento?</h3>
+<table><thead><tr><th></th><th>Quién lo lanza</th><th>Cómo</th></tr></thead><tbody><tr><td><b>Procedimiento</b></td><td>El usuario</td><td><code>CALL sp(…)</code>. Puede mostrar resultados, modificar datos y usar IN/OUT/INOUT.</td></tr><tr><td><b>Función</b></td><td>El usuario, dentro de una consulta</td><td><code>SELECT fn(…)</code>. Devuelve un único valor con RETURN.</td></tr><tr><td><b>Trigger</b></td><td>Un INSERT, UPDATE o DELETE sobre una tabla</td><td>Automático, por cada fila afectada (FOR EACH ROW).</td></tr><tr><td><b>Evento</b></td><td>El reloj del servidor (Event Scheduler)</td><td>Automático, en una fecha (AT) o cada cierto tiempo (EVERY).</td></tr></tbody></table>
+<h3 id="q-2">¿Qué es un procedimiento almacenado?</h3>
+<p>Un conjunto de sentencias SQL guardado <b>en el servidor</b> con un nombre, que se ejecuta con <code>CALL</code> y puede recibir parámetros. Sirve para no repetir a mano una tarea: se escribe una vez y se reutiliza. Puede usar variables (DECLARE), condiciones (IF, CASE) y bucles (WHILE, REPEAT, LOOP).</p>
+<h3 id="q-3">¿En qué se diferencian IN, OUT e INOUT?</h3>
+<ul><li><b>IN</b>: entra un valor (es el modo por defecto).</li><li><b>OUT</b>: el procedimiento devuelve un valor; se recoge en una variable de sesión: <code>CALL sp(@x); SELECT @x;</code></li><li><b>INOUT</b>: entra con un valor y sale modificado.</li></ul><p><code>DECLARE v_x</code> es una variable local que solo existe dentro de la rutina; <code>@x</code> es de la sesión y dura mientras sigas conectado.</p>
+<h3 id="q-4">¿Para qué sirve DELIMITER?</h3>
+<p>Dentro de BEGIN … END cada sentencia acaba en <code>;</code>. Si el cliente cortara ahí, mandaría la rutina a medias. Con <code>DELIMITER //</code> el cliente espera hasta <code>//</code> para enviarla entera, y luego se vuelve a <code>DELIMITER ;</code>. Es una orden <b>del cliente</b>, no SQL.</p>
+<h3 id="q-5">¿Qué características tiene una función?</h3>
+<ul><li><b>DETERMINISTIC</b>: con los mismos parámetros siempre da lo mismo. <b>NOT DETERMINISTIC</b>: puede cambiar porque depende de datos o de la hora.</li><li><b>NO SQL</b>: no lee tablas. <b>READS SQL DATA</b>: lee tablas sin modificarlas.</li><li><code>RETURNS</code> indica el tipo que devuelve; <code>RETURN</code> devuelve el valor.</li><li>No puede hacer COMMIT/ROLLBACK ni devolver una tabla de resultados.</li></ul>
+<h3 id="q-6">¿Cómo funciona un trigger?</h3>
+<ul><li>Se disparan con <b>INSERT, UPDATE o DELETE</b> (no con CREATE TABLE ni con TRUNCATE).</li><li><b>BEFORE</b>: antes del cambio; sirve para validar o corregir con <code>SET NEW.col = …</code>.</li><li><b>AFTER</b>: después; sirve para auditar (apuntar en una tabla de log).</li><li>INSERT tiene <code>NEW</code>, UPDATE tiene <code>OLD</code> y <code>NEW</code>, y DELETE tiene <code>OLD</code>.</li><li>Se ejecuta <b>una vez por fila</b> (FOR EACH ROW). No puede devolver un SELECT, hacer COMMIT ni modificar su propia tabla con otro UPDATE.</li><li>Para auditar un alta se usa AFTER INSERT: solo ahí <code>NEW.id</code> tiene ya el AUTO_INCREMENT definitivo.</li><li>Va dentro de la misma transacción que la operación: si se hace ROLLBACK, lo que apuntó en el log también se deshace.</li><li>Las tablas de log no llevan clave foránea para que el rastro quede aunque se borre la fila original.</li></ul>
+<h3 id="q-7">¿Cómo funciona un evento programado?</h3>
+<ul><li>Los ejecuta el <b>Event Scheduler</b>. Hay que activarlo: <code>SET GLOBAL event_scheduler = ON;</code> (requiere permisos de administrador). Valores: <b>ON</b>, <b>OFF</b> (se puede activar) y <b>DISABLED</b> (desactivado al arrancar; no se puede activar sin reiniciar).</li><li><b>AT</b>: una sola vez. <b>EVERY</b>: periódico, con <b>STARTS</b> y <b>ENDS</b>.</li><li><b>ON COMPLETION PRESERVE</b>: el evento no se borra al terminar (por defecto sí se borra).</li><li><code>ALTER EVENT x DISABLE</code> para solo ese evento; poner el planificador en OFF los para todos.</li><li>Se necesita el privilegio <b>EVENT</b>, y se ejecuta con los permisos de su DEFINER.</li><li>Se ejecuta en una <b>conexión propia</b> del servidor: sigue programado aunque cierres tu cliente y no ve tus variables <code>@…</code>; su resultado se guarda en una tabla.</li><li><code>EVERY</code> sin <code>ENDS</code> se repite para siempre. Que el CREATE EVENT funcione no demuestra que la tarea funcione: hay que mirar la tabla (y <code>LAST_EXECUTED</code>).</li></ul>
+<h3 id="q-8">¿Qué es automatizar, y qué riesgos tiene?</h3>
+<p>Preparar las instrucciones para que una tarea se haga siempre igual, con menos intervención manual y comprobando el resultado.</p><ul><li><b>Ventajas</b>: mismos pasos en el mismo orden, más rapidez, menos olvidos, se pueden comparar ejecuciones.</li><li><b>Riesgos</b>: un error en el guion se repite cada vez; puede borrar o modificar datos; depende de los permisos de la cuenta. Por eso se prueba antes, con los mínimos privilegios, y se guardan evidencias.</li></ul>
+<h3 id="q-9">¿Cómo se ejecuta un guion .sql?</h3>
+<ul><li>Dentro del cliente: <code>SOURCE fichero.sql</code> (orden del cliente, sin <code>;</code>).</li><li>Desde la terminal: <code>mariadb -u usuario -p &lt; fichero.sql</code></li><li>Guardar evidencias: <code>&gt; salida.txt</code> la salida normal, <code>2&gt; errores.txt</code> los errores, <code>&gt;&gt;</code> añade sin borrar. <code>echo $?</code>: 0 = bien.</li><li>Un guion no es una transacción: si falla a mitad, lo anterior ya se ha hecho.</li></ul>
+<h3 id="q-10">¿Cómo se consultan y se borran?</h3>
+<p><code>SHOW PROCEDURE STATUS / SHOW FUNCTION STATUS WHERE Db='base'</code>, <code>SHOW TRIGGERS FROM base</code>, <code>SHOW EVENTS FROM base</code>; la definición con <code>SHOW CREATE PROCEDURE|FUNCTION|TRIGGER|EVENT nombre</code>; y <code>DROP … IF EXISTS nombre</code>. <code>CREATE OR REPLACE</code> sustituye la definición. Borrar una rutina no borra las tablas que usaba.</p>
+<h3 id="q-11">¿Cómo se lanza y se captura un error?</h3>
+<p><code>SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '…'</code> lanza un error propio (en un BEFORE impide la operación). <code>DECLARE EXIT HANDLER FOR SQLEXCEPTION BEGIN … END</code> captura errores; <code>RESIGNAL</code> los vuelve a lanzar.</p>
+</section>
+<section class="tema" data-corto="Test" data-grupo="Para repasar" data-resumen="24 preguntas con la explicación, y un examen de 12 al azar." id="test">
+<h2>Test</h2>
+<p class="intro">Cada respuesta se explica al momento.</p>
+<div class="practica" data-ejercicios="TEST" data-examen="12"></div>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+TEST: [
+  { t: "Quién hace qué", i: "Procedimientos, funciones, triggers y eventos.", x: [
+    ["¿Cómo se ejecuta un procedimiento?", ["Con `SELECT sp(…)`", "Con `CALL sp(…)`", "Solo, cuando cambia una tabla"], 1, "`CALL` lanza un procedimiento. Una función se usa dentro de una consulta."],
+    ["¿Qué devuelve una función?", ["Una tabla de resultados", "Un único valor", "Nada"], 1, "Devuelve un único valor con `RETURN`."],
+    ["¿Qué pone en marcha un trigger?", ["Un INSERT, un UPDATE o un DELETE", "Un `CREATE TABLE`", "El reloj del servidor"], 0, "Ni `CREATE TABLE` ni `TRUNCATE` disparan triggers. El reloj es cosa de los eventos."],
+    ["Quieres generar un resumen cada noche sin que nadie lo lance. ¿Qué usas?", ["Un trigger", "Una función", "Un evento"], 2, "Responde al tiempo: `EVERY 1 DAY`."],
+    ["¿Cómo se recoge un parámetro `OUT`?", ["`CALL sp(@x); SELECT @x;`", "`SELECT sp(x);`", "`DECLARE x = CALL sp();`"], 0, "El valor queda en una variable de sesión."],
+    ["¿Qué parámetro entra con un valor y sale cambiado?", ["`IN`", "`OUT`", "`INOUT`"], 2, "Hay que darle valor antes con `SET @x = …`."]
+  ] },
+  { t: "Escribir la rutina", i: "Lo que más se olvida al crearla.", x: [
+    ["¿Para qué sirve `DELIMITER //`?", ["Para que el cliente envíe la rutina entera", "Para separar los parámetros", "Para poner comentarios"], 0, "Es una orden del cliente: así no corta en el primer `;`."],
+    ["¿Dónde van los `DECLARE`?", ["Al principio del bloque, antes de cualquier otra sentencia", "Justo antes de usar la variable", "Fuera del `BEGIN`"], 0, "Si van después de otra sentencia, da error de sintaxis."],
+    ["Una función hace `SELECT … INTO` de una tabla. ¿Qué características lleva?", ["`DETERMINISTIC` y `NO SQL`", "`NOT DETERMINISTIC` y `READS SQL DATA`", "Ninguna"], 1, "Lee tablas y su resultado depende de los datos."],
+    ["¿Qué diferencia hay entre `RETURNS` y `RETURN`?", ["Son lo mismo", "`RETURNS` es el tipo y `RETURN` el valor", "`RETURNS` es el valor y `RETURN` el tipo"], 1, "Con S, el tipo; sin S, el valor."],
+    ["¿Qué da `ROW_COUNT()` justo después de un `UPDATE`?", ["Las filas de la tabla", "Las filas que ha cambiado", "El último id"], 1, "Sirve para apuntarlo en `log_ejecuciones`."],
+    ["¿Cómo termina un `CASE` dentro de un procedimiento?", ["`END`", "`END CASE`", "`END SWITCH`"], 1, "En un `SELECT` termina en `END`; como instrucción, en `END CASE`."]
+  ] },
+  { t: "Triggers", i: "Antes o después, OLD o NEW.", x: [
+    ["En un `DELETE`, ¿qué existe?", ["Solo `NEW`", "Solo `OLD`", "Los dos"], 1, "No hay fila nueva."],
+    ["Quieres quitar los espacios del nombre al insertar. ¿Qué trigger es?", ["`BEFORE INSERT` con `SET NEW.nombre = TRIM(NEW.nombre)`", "`AFTER INSERT` con `SET NEW.nombre = …`", "`BEFORE INSERT` con `SET OLD.nombre = …`"], 0, "`NEW` solo se puede cambiar en un `BEFORE`, y `OLD` nunca."],
+    ["Un `UPDATE` cambia 50 filas. ¿Cuántas veces salta el trigger?", ["1", "50", "Depende del cliente"], 1, "`FOR EACH ROW`: una vez por fila."],
+    ["¿Por qué se audita un alta con `AFTER INSERT`?", ["Porque es más rápido", "Porque ahí `NEW.id` ya tiene el `AUTO_INCREMENT` definitivo", "Porque en `BEFORE` no existe `NEW`"], 1, "En el `BEFORE` el número todavía no está asignado."],
+    ["Si la operación acaba en `ROLLBACK`, ¿qué pasa con lo que apuntó el trigger?", ["Se queda", "También se deshace", "Depende de si el log tiene clave foránea"], 1, "Va en la misma transacción."],
+    ["¿Por qué `log_productos` no tiene clave foránea a `productos_tienda`?", ["Para que el rastro quede aunque se borre el producto", "Porque ocupa menos", "Porque MariaDB no lo permite"], 0, "Con la clave foránea no se podría borrar el producto, o se perdería su rastro."]
+  ] },
+  { t: "Eventos y consultas", i: "El planificador, el calendario y el SELECT.", x: [
+    ["El evento está creado y no se ejecuta nunca. ¿Qué miras primero?", ["El planificador, con `SHOW GLOBAL VARIABLES`", "La clave primaria de la tabla", "El `DELIMITER`"], 0, "Si `event_scheduler` está en `OFF`, no se ejecuta ninguno."],
+    ["Un evento con `AT` termina. ¿Qué pasa si no pusiste `ON COMPLETION PRESERVE`?", ["Se repite", "Se borra", "Queda deshabilitado"], 1, "Por defecto se borra al terminar."],
+    ["¿Qué hace un `EVERY` sin `ENDS`?", ["Da error", "Se ejecuta una vez", "Se repite para siempre"], 2, "Y sin `STARTS` empieza en ese momento."],
+    ["Quieres todos los clientes, tengan o no preferencias. ¿Qué usas?", ["`JOIN`", "`LEFT JOIN`", "`UNION`"], 1, "Lo que no existe sale `NULL`, y `COALESCE` lo cambia por un texto."],
+    ["La condición es sobre un `COUNT(*)`. ¿Dónde va?", ["En `WHERE`", "En `HAVING`", "En `ORDER BY`"], 1, "`WHERE` filtra filas antes de agrupar; `HAVING` filtra grupos."],
+    ["Al unir pedidos con líneas, cada pedido sale varias veces. ¿Cómo cuentas los pedidos?", ["`COUNT(*)`", "`COUNT(DISTINCT id_pedido)`", "`SUM(id_pedido)`"], 1, "Sin `DISTINCT` contarías las líneas."]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+<script>
+(function(){
+  'use strict';
+  var G = {"productos_tienda": {"c": "productos", "id": "id_producto", "log": "log_productos", "ai": "INSERT INTO log_productos\n        (id_producto, operacion, precio_nuevo, existencias_nuevas,\n         usuario_conexion, detalle)\n    VALUES\n        (NEW.id_producto, 'INSERT', NEW.precio, NEW.existencias,\n         USER(), CONCAT('Alta de ', NEW.nombre));", "au": "IF OLD.precio <> NEW.precio OR OLD.existencias <> NEW.existencias THEN\n        INSERT INTO log_productos\n            (id_producto, operacion, precio_anterior, precio_nuevo,\n             existencias_anteriores, existencias_nuevas, usuario_conexion, detalle)\n        VALUES\n            (NEW.id_producto, 'UPDATE', OLD.precio, NEW.precio,\n             OLD.existencias, NEW.existencias, USER(),\n             CONCAT('Cambio en ', NEW.nombre));\n    END IF;", "ad": "INSERT INTO log_productos\n        (id_producto, operacion, precio_anterior, existencias_anteriores,\n         usuario_conexion, detalle)\n    VALUES\n        (OLD.id_producto, 'DELETE', OLD.precio, OLD.existencias,\n         USER(), CONCAT('Baja de ', OLD.nombre));", "bi": "SET NEW.nombre = TRIM(NEW.nombre);", "bu": "SET NEW.nombre = TRIM(NEW.nombre);\n    -- Aquí también puedes leer OLD, p. ej. OLD.precio, para comparar"}, "pedidos_tienda": {"c": "pedidos", "id": "id_pedido", "log": "log_pedidos", "ai": "INSERT INTO log_pedidos\n        (id_pedido, id_cliente, operacion, estado_nuevo, usuario_conexion, detalle)\n    VALUES\n        (NEW.id_pedido, NEW.id_cliente, 'INSERT', NEW.estado, USER(), 'Alta de pedido');", "au": "IF OLD.estado <> NEW.estado THEN\n        INSERT INTO log_pedidos\n            (id_pedido, id_cliente, operacion, estado_anterior, estado_nuevo,\n             usuario_conexion, detalle)\n        VALUES\n            (NEW.id_pedido, NEW.id_cliente, 'UPDATE', OLD.estado, NEW.estado,\n             USER(), CONCAT(OLD.estado, ' -> ', NEW.estado));\n    END IF;", "ad": "INSERT INTO log_pedidos\n        (id_pedido, id_cliente, operacion, estado_anterior, usuario_conexion, detalle)\n    VALUES\n        (OLD.id_pedido, OLD.id_cliente, 'DELETE', OLD.estado, USER(), 'Baja de pedido');", "bi": "SET NEW.estado = UPPER(TRIM(NEW.estado));", "bu": "SET NEW.estado = UPPER(TRIM(NEW.estado));\n    -- Aquí también puedes leer OLD.estado para comparar"}},
+      N = {"AI": "Después de insertar: apuntas el alta. Solo hay NEW; los valores «anteriores» no se ponen.", "AU": "Después de modificar: apuntas antes (OLD) y después (NEW). El IF evita apuntar cambios que no importan.", "AD": "Después de borrar: solo queda OLD. Los valores «nuevos» no se ponen.", "BI": "Antes de insertar: corriges el dato con SET NEW.columna = … y se guarda ya corregido.", "BU": "Antes de modificar: corriges NEW. Tienes OLD para leer, pero no para cambiar.", "BD": "Antes de borrar: solo OLD. Funciona para apuntar en el log, pero lo normal es hacerlo en AFTER. Para impedir el borrado haría falta SIGNAL."};
+  var A = window.APUNTE; if(!A) return;
+  var g = function(id){ return document.getElementById(id); };
+  function pinta(){
+    var t = g('g-tabla').value, m = g('g-mom').value, o = g('g-op').value, d = G[t], k = m.charAt(0) + o.charAt(0),
+        c = d[k.toLowerCase()] || d['a' + o.charAt(0).toLowerCase()], n = 'tr_' + d.c + '_' + k.toLowerCase(),
+        hay = o === 'INSERT' ? ['NEW'] : o === 'DELETE' ? ['OLD'] : ['OLD', 'NEW'];
+    var p = g('g-hay'); p.textContent = 'Aquí tienes '; hay.forEach(function(x, i){ if(i) p.appendChild(document.createTextNode(' y ')); p.appendChild(A.crea('code', '', x)); }); p.appendChild(document.createTextNode('.'));
+    var caja = g('g-cod'), pr = A.crea('pre'); pr.setAttribute('data-lang', 'sql');
+    pr.appendChild(A.crea('code', '', 'DELIMITER //\nCREATE OR REPLACE TRIGGER ' + n + '\n' + m + ' ' + o + ' ON ' + t + '\nFOR EACH ROW\nBEGIN\n    ' + c + '\nEND //\nDELIMITER ;'));
+    caja.textContent = ''; caja.appendChild(pr); A.codigo(caja);
+    g('g-nota').textContent = N[k];
+  }
+  ['g-tabla', 'g-mom', 'g-op'].forEach(function(i){ g(i).addEventListener('change', pinta); });
+  pinta();
+})();
+</script>
+</body>
+</html>

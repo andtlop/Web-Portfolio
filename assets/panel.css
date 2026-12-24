@@ -1,0 +1,53 @@
+/* El panel secreto. Es una broma: ni hay cuentas, ni contraseñas, ni sale nada del navegador */
+main{min-height:100vh;padding:clamp(40px,9vh,104px) var(--pad) 56px}
+main h1{font-size:clamp(1.75rem,3vw,2.5rem);line-height:1.2}
+main p{max-width:62ch;color:var(--muted)}
+#puerta p{margin-top:10px}
+#planetas{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px;margin-top:clamp(36px,9vh,96px)}
+#planetas button{position:relative;height:clamp(110px,13vw,176px);padding:0;border:0;background:none;overflow:hidden;transition:transform .35s cubic-bezier(.2,.8,.3,1),opacity .25s;-webkit-tap-highlight-color:transparent}
+#planetas button:hover{transform:scale(1.08)}
+#planetas button:active{transform:scale(.96)}
+#planetas button.va{opacity:.32}
+#planetas canvas{margin:0 auto}
+#pulsados{display:flex;gap:8px;max-width:360px;margin-top:clamp(30px,6vh,60px)}
+#pulsados i{flex:1;height:3px;background:var(--line);transition:background .2s}
+#pulsados i.si{background:var(--azul)}
+.mal #pulsados i{background:var(--mal)}
+#puerta #dice{min-height:3.2em;margin-top:18px;color:var(--fg)}
+#dice a{color:var(--fg)}
+
+#dentro h1:focus{outline:0}
+.mesa{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(36px,7vh,72px) clamp(32px,6vw,96px)}
+.mesa p{margin-top:12px}
+/* la cinta de prohibido el paso: las barras llegan hasta los bordes */
+.mesa .cinta{display:flex;overflow:hidden;max-width:none;margin-top:16px;padding:7px 0;border:solid var(--mal);border-width:1px 0;color:var(--mal);white-space:nowrap}
+.cinta strong{padding:0 .9em;color:var(--fg)}
+.cinta::before,.cinta::after{content:'////////////////////////////////////////////////////////////////////////////////';flex:1 1 0;width:0;overflow:hidden;font-family:var(--mono)}
+.cinta::before{direction:rtl}
+.mesa h2{margin-top:clamp(30px,6vh,56px);font-size:1.25rem;font-weight:600}
+#monitor{position:relative;height:clamp(220px,25vw,340px);overflow:hidden}
+#monitor.llamada canvas:not(.secreto){visibility:hidden}
+#monitor canvas{margin:0 auto}
+#monitor+h2{margin-top:18px}
+.estado{width:100%;margin-top:14px;border-collapse:collapse}
+.estado td{padding:10px 18px 10px 0;border-top:1px solid var(--line);vertical-align:baseline}
+.estado td:last-child{padding-right:0;color:var(--muted)}
+.estado code{white-space:nowrap}
+.estado .ok{color:#4fd8bf;white-space:nowrap}.estado .no{color:var(--mal);white-space:nowrap}
+[data-modo=light] .estado .ok{color:#0a6f62}
+.mandos{display:flex;flex-direction:column;align-items:flex-start;margin-top:10px}
+.mandos button{padding:7px 0;border:0;background:none;color:var(--fg);font-size:1.0625rem;text-align:left;text-decoration:underline;text-decoration-color:var(--faint);text-decoration-thickness:1px;text-underline-offset:.28em}
+.mandos button:hover{text-decoration-color:currentColor}
+#log{min-height:11em;margin:0;padding:16px 0 0;border-top:1px solid var(--line);font-size:.875rem;line-height:1.75;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+#log b{font-weight:400;color:var(--fg)}
+#fin{display:flex;flex-wrap:wrap;align-items:center;gap:18px 28px;margin-top:clamp(36px,7vh,72px)}
+#fin p{color:var(--fg)}
+#noche{position:fixed;z-index:50;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;background:#000;color:#fff;opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
+#noche.si{opacity:1;visibility:visible;transition:opacity .25s}
+@media (max-width:820px){
+  #planetas{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 6px}
+  #planetas button{height:23vw}
+  .mesa{grid-template-columns:minmax(0,1fr)}
+  .estado td{padding-right:12px}
+}
+@media (max-width:520px){.estado tr{display:block;padding:10px 0;border-top:1px solid var(--line)}.estado td{display:inline-block;padding:0 12px 0 0;border:0}.estado td:last-child{display:block}}

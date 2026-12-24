@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="sri">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNS, guía rápida, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Guía rápida de DNS: teoría, registros, resolución, comandos, BIND9 en Debian y una chuleta para montar un servidor desde cero.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="bash">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>DNS, guía rápida</h1>
+    <p class="intro">Lo mismo que en <a href="dns-examen.html">DNS con BIND9</a>, pero en corto: para repasar o para tenerlo al lado mientras montas el servidor.</p>
+  </header>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="Qué es el DNS" data-grupo="Teoría" data-n="1" data-resumen="Resolver, nombres, TLD, delegación y zonas" id="teoria">
+<h2>Qué es el DNS</h2>
+<h3>Qué es</h3>
+<p>Los equipos usan <b>IP</b> y las personas <b>nombres</b>. El <b>DNS</b> es una base de datos <b>distribuida y jerárquica</b> que traduce nombres en IP. Antes se usaba un <code>hosts.txt</code> en cada equipo (inviable hoy). Ventajas: nombres fáciles, <b>abstracción</b> (la IP cambia y el nombre no), escalabilidad.</p>
+<p>Modelo cliente-servidor. Puertos: <b>53/UDP</b> consultas, <b>53/TCP</b> transferencias de zona. Es un protocolo de la <b>capa de aplicación</b>, aunque a veces lo verás en la de transporte.</p>
+<h3>Resolver (cliente DNS)</h3>
+<p>Busca en este orden:</p>
+<ol class="pasos">
+<li>La caché del resolver.</li>
+<li>El fichero <b>hosts</b> (<code>/etc/hosts</code>; en Windows <code>%SYSTEMROOT%\system32\drivers\etc\hosts</code>).</li>
+<li>Una consulta <b>recursiva</b> al servidor DNS configurado.</li>
+</ol>
+<p>El navegador guarda la IP en su caché y luego pide la web por HTTP.</p>
+<h3>Nombres de dominio</h3>
+<ul><li>Árbol con raíz <code>.</code> (etiqueta vacía). No distingue mayúsculas. Máx. <b>127 niveles</b>, <b>63 caracteres</b> por etiqueta, <b>255</b> en total.</li>
+<li><b>FQDN</b>: nombre absoluto hasta la raíz, con punto final (<code>www.google.es.</code>). Nombre <b>relativo</b>: necesita conocer el dominio superior.</li>
+<li>Niveles: raíz, TLD (<code>es</code>), segundo (<code>google</code>), tercero (<code>www</code>)…</li></ul>
+<h3>TLD y ICANN</h3>
+<p><b>ICANN</b> coordina el DNS y los TLD. Tipos de TLD:</p>
+<table><thead><tr><th>Tipo</th><th>Qué es</th><th>Ejemplos</th></tr></thead><tbody><tr><td>gTLD patrocinados</td><td>Reglas de una entidad patrocinadora</td><td>.edu .gov .mil .aero .museum .coop .cat</td></tr><tr><td>gTLD no patrocinados</td><td>Reglas de ICANN</td><td>.com .org .net .info .biz .name</td></tr><tr><td>ccTLD</td><td>Países (2 letras); gestión delegada al país</td><td>.es .fr .jp .uk .de</td></tr><tr><td>Infraestructura</td><td>Resolución inversa</td><td>.arpa (<code>in-addr.arpa</code> IPv4, <code>ip6.arpa</code> IPv6)</td></tr><tr><td>Reservados</td><td>Pruebas y ejemplos, no registrables</td><td>.test .example .invalid .localhost</td></tr></tbody></table>
+<h3>Delegación y registro</h3>
+<p><b>Delegación</b>: quien administra un dominio cede uno o varios subdominios a otra organización. Por ejemplo, ICANN delega <code>es</code> en Red.es, Red.es delega <code>upm.es</code> en la UPM, y esta <code>fi.upm.es</code> en la Facultad. Se puede no delegar y administrarlo uno mismo.</p>
+<p><b>Registrar</b> es reservar un nombre de segundo nivel durante un tiempo. Intervienen tres:</p>
+<ul>
+<li><b>Operador de registro</b> (<em>registry</em>): gestiona un TLD. Red.es lleva <code>.es</code>; VeriSign, <code>.com</code>; Netistrar, <code>.biz</code>.</li>
+<li><b>Agente registrador</b> (<em>registrar</em>): el intermediario que lo tramita (Arsys, 1&amp;1…). El precio varía y suele ofrecer hosting y correo.</li>
+<li><b>Usuario</b> (<em>registrant</em>): la persona, organización o empresa.</li>
+</ul>
+<h3>Zonas</h3>
+<p>Un servidor <b>autorizado</b> tiene una <b>zona</b> (fichero o BD con registros). <b>Zona no es dominio</b>: el dominio es un subárbol; <b>la zona es el dominio menos los subdominios delegados</b>. Un servidor puede ser autorizado de varias zonas; una zona puede estar en varios servidores (balanceo, rapidez, tolerancia a fallos).</p>
+<div class="ejemplo"><b>Ejemplo.</b> Sin delegar, <code>asir.es</code> es una sola zona con <code>pc1.www.asir.es</code> dentro. Si delegas <code>www.asir.es</code>, hay dos zonas; en la padre solo queda un NS hacia la hija.</div>
+</section>
+<section class="tema" data-corto="Registros" data-n="2" data-resumen="Para qué sirve cada tipo y qué vigilar" id="rr">
+<h2>Registros de recursos</h2>
+<p>Formato: <code>nombre [TTL] clase tipo RDATA</code>. Clase casi siempre <code>IN</code>. TTL = segundos en caché (opcional; puede ser global con <code>$TTL</code>). Por ejemplo: <code>ns1.asir.es. IN A 193.100.200.100</code>.</p>
+<table><thead><tr><th>Tipo</th><th>Función</th><th>Claves</th></tr></thead><tbody><tr><td><b>SOA</b></td><td>Autoridad de la zona. Primer registro</td><td>MNAME (primario), RNAME (correo con <code>.</code> en vez de <code>@</code>), <b>serial</b> (AAAAMMDDNN; subir en cada cambio), <b>refresh</b> (cada cuánto comprueba el esclavo), <b>retry</b>, <b>expire</b> (el esclavo descarta la zona), <b>minimum</b> (TTL negativo)</td></tr><tr><td><b>NS</b></td><td>Servidores autorizados y delegación</td><td>Mínimo 1, mejor 2+. <b>Glue</b>: si el NS está dentro del dominio (<code>ns1.asir.es</code>) necesita su registro A para evitar el bucle «huevo o gallina»</td></tr><tr><td><b>A / AAAA</b></td><td>De nombre a IPv4 (32 bits) o IPv6 (128 bits)</td><td>Varios por nombre posible (dual stack)</td></tr><tr><td><b>CNAME</b></td><td>Alias a nombre canónico</td><td>No coexiste con otros registros; <b>nunca en la raíz (@)</b>; doble consulta</td></tr><tr><td><b>MX</b></td><td>Servidor de correo</td><td>Prioridad: <b>menor = preferido</b>. Apunta a nombre con A, <b>nunca a IP ni CNAME</b></td></tr><tr><td><b>SRV</b></td><td>Host y puerto de un servicio (SIP, XMPP, LDAP)</td><td><code>_servicio._proto.dominio</code>; prioridad, peso, puerto, destino (A, nunca CNAME)</td></tr><tr><td><b>PTR</b></td><td>De IP a nombre (inversa)</td><td>Zona <code>in-addr.arpa</code>, octetos al revés. Usado contra spam</td></tr><tr><td><b>TXT</b></td><td>Texto libre</td><td>SPF, DKIM, DMARC</td></tr></tbody></table>
+<pre data-lang="zona"><code>asir.es.      IN MX  10 mail1.asir.es.
+_sip._tcp.asir.es. IN SRV 10 60 5060 sipserver.asir.es.
+50.200.100.193.in-addr.arpa. IN PTR mail1.asir.es.</code></pre>
+<h3>Delegación en ficheros (ejemplo asir.es)</h3>
+<pre data-lang="zona"><code>; en la zona asir.es
+redes.asir.es.     IN NS ns1.redes.asir.es.   ; delegado
+ns1.redes.asir.es. IN A  193.100.40.100       ; glue
+www.bbdd.asir.es.  IN A  193.100.110.200      ; NO delegado: registros aquí</code></pre>
+</section>
+<section class="tema" data-corto="Servidores" data-n="3" data-resumen="Maestro, esclavo, caché, reenviador y raíz" id="srv">
+<h2>Tipos de servidores</h2>
+<table><thead><tr><th>Tipo</th><th>Características</th></tr></thead><tbody><tr><td><b>Maestro / primario</b></td><td>Autorizado; fichero de zona de lectura y escritura (lo edita el admin)</td></tr><tr><td><b>Esclavo / secundario</b></td><td>Autorizado; copia por <b>transferencia de zona</b>; solo lectura; reparte carga y da tolerancia a fallos</td></tr><tr><td><b>Caché</b></td><td>Guarda respuestas durante el TTL: respuestas más rápidas, menos carga y tráfico</td></tr><tr><td><b>Reenviador (forwarder)</b></td><td>Si no sabe, pasa la consulta a otro servidor (ej. 8.8.8.8) o resuelve él desde la raíz</td></tr><tr><td><b>Solo autorizado</b></td><td>Solo responde de sus zonas; sin recursividad, sin caché, sin reenvío</td></tr><tr><td><b>Raíz</b></td><td>Autorizados de <code>.</code>. 13 grupos (A–M) con muchas copias que comparten IP; <b>anycast</b> encamina a la más cercana</td></tr></tbody></table>
+<p>Maestro y esclavo se define <b>por zona</b>: un servidor puede ser maestro de <code>asir.es</code> y esclavo de <code>dam.es</code>. Un servidor puede combinar funciones (lo ideal es una sola, por seguridad).</p>
+</section>
+<section class="tema" data-corto="Resolución" data-n="4" data-resumen="Recursiva, iterativa, directa e inversa" id="res">
+<h2>Resolución de nombres</h2>
+<div class="columnas">
+<div><h3>Recursiva</h3><p>El servidor debe dar la respuesta completa.</p></div>
+<div><h3>Iterativa</h3><p>Puede dar una respuesta parcial (<em>referral</em>).</p></div>
+</div>
+<h3>Un ejemplo: www.asir.es</h3>
+<ol class="pasos">
+<li>El cliente pregunta a su servidor local (recursiva).</li>
+<li>El servidor local pregunta a la raíz: «los de .es están en…».</li>
+<li>Pregunta al servidor de .es: «asir.es lo lleva ns1.asir.es».</li>
+<li>Pregunta a ns1.asir.es, que responde la IP.</li>
+<li>La IP vuelve al cliente y se queda en caché.</li>
+</ol>
+<h3>Directa e inversa</h3>
+<p><b>Directa</b>: de nombre a IP (A o AAAA). <b>Inversa</b>: de IP a nombre (PTR, en <code>in-addr.arpa</code> o <code>ip6.arpa</code>); no es obligatoria, pero muchos servidores de correo rechazan IP sin PTR válido.</p>
+</section>
+<section class="tema" data-corto="Seguridad" data-n="5" data-resumen="Cada ataque, con su defensa" id="seg">
+<h2>Seguridad</h2>
+<p class="intro">Cada ataque, con su defensa.</p>
+<table><thead><tr><th>Ataque</th><th>Defensa</th></tr></thead><tbody><tr><td><b>Cache poisoning</b> (datos falsos en la caché)</td><td><b>DNSSEC</b> (firma digital: autenticidad e integridad)</td></tr><tr><td><b>DDoS</b> por amplificación</td><td><b>RRL</b> (limita la tasa de respuestas)</td></tr><tr><td><b>Hijacking</b> (cambiar el DNS del cliente o router)</td><td><b>Filtrado DNS / RPZ</b> (bloqueo de dominios maliciosos)</td></tr><tr><td><b>Tunneling</b> (tráfico dentro de DNS, exfiltración)</td><td><b>DoH / DoT</b> (cifrado del tráfico DNS)</td></tr><tr><td><b>Typosquatting</b> / phishing</td><td><b>SPF, DKIM, DMARC</b> (registros TXT)</td></tr></tbody></table>
+</section>
+<section class="tema" data-corto="BIND9 en Debian" data-grupo="En la máquina" data-n="6" data-resumen="Ficheros, validar, inversa, delegación y esclavo" id="bind">
+<h2>BIND9 en Debian</h2>
+<h3>Instalar</h3>
+<p>Instalar: <code>sudo apt-get install bind9</code>. Es <b>recursivo por defecto</b> y conoce los 13 raíz (<code>/usr/share/dns/root.hints</code>), así que <b>no necesita forwarders</b>. Haz copia de <code>named.conf.options</code> y <code>named.conf.local</code> antes de editar.</p>
+<h3>Los ficheros de /etc/bind</h3>
+<table><thead><tr><th>Fichero (/etc/bind)</th><th>Para qué</th></tr></thead><tbody><tr><td><code>named.conf</code></td><td>Principal; solo incluye los demás (no se toca)</td></tr><tr><td><code>named.conf.options</code></td><td>Opciones globales: forwarders, accesos, caché</td></tr><tr><td><code>named.conf.local</code></td><td><b>Tus zonas</b></td></tr><tr><td><code>named.conf.default-zones</code></td><td>Zonas por defecto (raíz, localhost)</td></tr><tr><td><code>db.local</code>, <code>db.127</code>, <code>db.0</code> y <code>db.255</code></td><td>Zonas de localhost y 0.0.0.0 / difusión; sirven de plantilla</td></tr></tbody></table>
+<h3>Validar y aplicar</h3>
+<pre data-lang="bash"><code>sudo named-checkconf
+sudo named-checkzone NOMBRE_ZONA /etc/bind/FICHERO
+sudo systemctl restart bind9
+sudo systemctl status bind9</code></pre>
+<h3>Reenviador, en named.conf.options</h3>
+<pre data-lang="conf"><code>forwarders { 8.8.8.8; 1.1.1.1; };</code></pre>
+<h3>Zona inversa de 192.168.1.0/24</h3>
+<p>Nombre de zona: los octetos de red al revés y <code>in-addr.arpa</code>. En el fichero solo va el <b>último octeto</b> (nombre relativo).</p>
+<pre data-lang="conf"><code>zone "1.168.192.in-addr.arpa" { type master; file "/etc/bind/db.192.168.1"; };
+
+$TTL 604800
+@  IN SOA ns1.ejemplo.com. admin.ejemplo.com. ( 1 604800 86400 2419200 604800 )
+@  IN NS  ns1.ejemplo.com.
+10 IN PTR ns1.ejemplo.com.
+20 IN PTR www.ejemplo.com.</code></pre>
+<h3>Subdominio dentro de la zona, y delegación</h3>
+<pre data-lang="zona"><code>blog   IN A     192.168.1.30        ; subdominio sin delegar
+tienda IN CNAME www.ejemplo.com.
+
+sub.ejemplo.com.     IN NS ns1.sub.ejemplo.com.   ; delegar
+ns1.sub.ejemplo.com. IN A  192.168.1.50           ; glue</code></pre>
+<p>El servidor delegado necesita su <b>propia zona</b> <code>sub.ejemplo.com</code>.</p>
+<h3>Secundario (esclavo)</h3>
+<pre data-lang="conf"><code># En el esclavo (named.conf.local)
+zone "ejemplo.com" { type slave; file "/var/cache/bind/db.ejemplo.com"; masters { 192.168.1.10; }; };
+# En el maestro
+zone "ejemplo.com" { type master; file "/etc/bind/db.ejemplo.com"; allow-transfer { 192.168.1.11; }; };</code></pre>
+<p>El esclavo se entera de los cambios comparando el <b>serial</b> del SOA: <b>súbelo siempre</b> que edites.</p>
+</section>
+<section class="tema" data-corto="nslookup, dig y host" data-n="7" data-resumen="Los tres comandos lado a lado y cómo leerlos" id="cmd">
+<h2>Comandos: nslookup, dig y host</h2>
+<h3>Las tres herramientas</h3>
+<table><thead><tr><th></th><th>nslookup</th><th>dig</th><th>host</th></tr></thead><tbody><tr><td>Básico</td><td><code>nslookup x.com</code></td><td><code>dig x.com</code></td><td><code>host x.com</code></td></tr><tr><td>Servidor</td><td><code>nslookup x.com 8.8.8.8</code></td><td><code>dig @8.8.8.8 x.com</code></td><td><code>host x.com 8.8.8.8</code></td></tr><tr><td>Tipo</td><td><code>-type=mx</code></td><td><code>dig x.com MX</code></td><td><code>host -t mx x.com</code></td></tr><tr><td>Inversa</td><td><code>nslookup 8.8.8.8</code></td><td><code>dig -x 8.8.8.8</code></td><td><code>host 8.8.8.8</code></td></tr><tr><td>Salida</td><td>Resumida; modo interactivo</td><td>Completa (header, secciones, TTL)</td><td>Una frase</td></tr></tbody></table>
+<p>Interactivo de nslookup: <code>server IP</code> (cambia servidor), <code>set type=MX</code> (tipo), <code>exit</code>. Opciones de dig: <code>+short</code> (solo el dato), <code>+noall +answer</code> (solo la respuesta), <code>+trace</code> (raíz, TLD y autorizado).</p>
+<h3>Cómo leer las salidas</h3>
+<ul><li><b>nslookup</b>: «Non-authoritative answer» significa que viene de una caché o de un recursivo; sin esa línea, la respuesta es autoritativa.</li>
+<li><b>dig</b>: <code>status: NOERROR</code>, flags (<code>aa</code> = autoritativa, <code>ra</code> = recursión disponible), QUESTION / ANSWER / AUTHORITY. En ANSWER: <code>nombre TTL IN tipo dato</code>.</li>
+<li><b>TTL</b>: de una caché <b>baja</b> en cada consulta (117, 107, 97) y con 0 ms; de un <b>autorizado</b> sale siempre el TTL del fichero.</li>
+<li>NS, MX y SOA se piden sobre el <b>dominio/zona</b> (<code>google.es</code>), no sobre <code>www.google.es</code> (da «no answer» + SOA en AUTHORITY).</li>
+<li>Una IP distinta según servidor: Google reparte por cercanía y balanceo, y cada caché tiene TTL propios.</li></ul>
+</section>
+<section class="tema" data-corto="Chuleta: montar un servidor" data-grupo="Para repasar" data-resumen="Seis pasos, errores típicos y ampliaciones" id="chuleta">
+<h2>Chuleta: un servidor DNS desde cero</h2>
+<p class="intro">Los seis pasos para montar la zona <code>cicloasir.es</code> en Debian.</p>
+<ol class="pasos">
+<li><b>Preparar VirtualBox.</b> Adaptador 1 en Red NAT y adaptador 2 en Red interna.</li>
+<li><b>Instalar y poner IP fija.</b>
+<pre data-lang="bash"><code>sudo apt update &amp;&amp; sudo apt install bind9 bind9-utils dnsutils -y
+sudo nano /etc/network/interfaces
+  auto enp0s8
+  iface enp0s8 inet static
+      address 192.168.1.10/24
+sudo systemctl restart networking
+sudo nano /etc/resolv.conf      # nameserver 127.0.0.1</code></pre>
+</li>
+<li><b>Declarar la zona</b> con <code>sudo nano /etc/bind/named.conf.local</code>.
+<pre data-lang="conf"><code>zone "cicloasir.es" {
+    type master;
+    file "/etc/bind/db.cicloasir.es";
+};</code></pre>
+</li>
+<li><b>Escribir el fichero de zona</b> con <code>sudo nano /etc/bind/db.cicloasir.es</code>.
+<pre data-lang="zona"><code>$TTL    3600
+@   IN  SOA  ns1.cicloasir.es. admin.cicloasir.es. (
+            1       ; Serial
+            3600    ; Refresh (1 hora)
+            900     ; Retry (15 min)
+            604800  ; Expire (7 días)
+            3600 )  ; Negative TTL (1 hora)
+@        IN NS    ns1.cicloasir.es.
+@        IN MX 10 mail.cicloasir.es.
+@        IN A     192.168.1.20
+ns1      IN A     192.168.1.10
+www      IN A     192.168.1.20
+ftp      IN A     192.168.1.21
+mail     IN A     192.168.1.22
+moodle   IN A     192.168.1.23
+intranet IN A     192.168.1.24
+pc01     IN A     192.168.1.100
+pc02     IN A     192.168.1.101
+web      IN CNAME www.cicloasir.es.
+campus   IN CNAME moodle.cicloasir.es.
+archivos IN CNAME ftp.cicloasir.es.
+correo   IN CNAME mail.cicloasir.es.
+portal   IN CNAME intranet.cicloasir.es.</code></pre>
+</li>
+<li><b>Verificar y reiniciar.</b>
+<pre data-lang="bash"><code>sudo named-checkconf
+sudo named-checkzone cicloasir.es /etc/bind/db.cicloasir.es
+sudo systemctl restart bind9 &amp;&amp; sudo systemctl status bind9</code></pre>
+</li>
+<li><b>Probar.</b>
+<pre data-lang="bash"><code>nslookup www.cicloasir.es 127.0.0.1      # también ftp, moodle, pc01
+nslookup -type=MX cicloasir.es 127.0.0.1  # y NS, SOA
+host www.cicloasir.es 127.0.0.1           # ftp, intranet
+host -t MX cicloasir.es 127.0.0.1         # y NS, SOA
+dig @127.0.0.1 www.cicloasir.es +noall +answer   # 3 veces</code></pre></li>
+</ol>
+<h3>Conversión de tiempos y datos</h3>
+<table><thead><tr><th>Enunciado</th><th>Valor</th></tr></thead><tbody><tr><td>Correo admin@cicloasir.es</td><td><code>admin.cicloasir.es.</code></td></tr><tr><td>1 hora, 15 minutos y 7 días</td><td>3600, 900 y 604800 segundos</td></tr><tr><td>MX prioridad 10</td><td><code>MX 10 mail.cicloasir.es.</code></td></tr></tbody></table>
+<div class="trampa"><b>Errores típicos.</b> <ul><li>Olvidar el punto final en un FQDN: sale <code>ns1.cicloasir.es.cicloasir.es</code>.</li><li>Poner <code>@</code> en el correo del SOA.</li><li>No subir el serial al editar.</li><li>Apuntar un MX a un CNAME o a una IP.</li><li>Poner un CNAME junto a otro registro.</li><li>Que el DHCP reescriba <code>resolv.conf</code>.</li></ul></div>
+<h3>Ampliaciones rápidas</h3>
+<h4>Zona inversa de 192.168.1.0/24</h4>
+<pre data-fichero="named.conf.local" data-lang="conf"><code>zone "1.168.192.in-addr.arpa" { type master; file "/etc/bind/db.192.168.1"; };</code></pre>
+<pre data-fichero="db.192.168.1" data-lang="zona"><code>10  IN PTR ns1.cicloasir.es.      ; último octeto, con punto final</code></pre>
+<h4>Reenviador</h4>
+<pre data-fichero="named.conf.options" data-lang="conf"><code>forwarders { 8.8.8.8; };</code></pre>
+<h4>Esclavo</h4>
+<pre data-fichero="En el esclavo" data-lang="conf"><code>type slave; masters { 192.168.1.10; };</code></pre>
+<pre data-fichero="En el maestro" data-lang="conf"><code>allow-transfer { IP_esclavo; };</code></pre>
+</section>
+<section class="tema" data-corto="Las tareas, en corto" data-resumen="Qué se ve en las dos primeras" id="tareas">
+<h2>Las tareas, en corto</h2>
+<h3>Tarea I: consultas</h3>
+<p>Con nslookup, dig y host sobre dominios reales. DNS configurado <code>127.0.0.53</code> (resolver local que cachea y reenvía al DNS del DHCP); respuestas «non-authoritative»; IPs distintas según servidor; A/AAAA/NS/MX/SOA; inversa con PTR; TTL decreciente; <code>dig +trace</code> enseña la resolución iterativa real.</p>
+<h3>Tarea II: zona directa</h3>
+<p>Montar BIND9 con la zona <code>cicloasir.es</code>. Está todo en la <a href="#chuleta">chuleta</a>. Un detalle: <code>dig @127.0.0.1 www.cicloasir.es</code> da siempre TTL 3600 (servidor autorizado, no caché).</p>
+<p>Las cinco tareas, con los ficheros completos, están en <a href="dns-examen.html#tareas">DNS con BIND9</a>.</p>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>

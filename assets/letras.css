@@ -1,0 +1,12 @@
+/* Las letras de la web. Va aparte porque también lo usan las páginas con diseño propio, para el menú */
+@font-face{font-family:'SUSE';font-weight:400 700;font-display:swap;src:url(fonts/suse-latin.woff2) format('woff2')}
+/* Solo para el nombre en grande de la portada. Si no convence, borra .intro h1 b{font…} en portada.css y vuelve a salir en SUSE */
+@font-face{font-family:'Anybody';font-weight:600;font-display:swap;src:url(fonts/anybody-nombre.woff2) format('woff2')}
+/* mientras carga: Arial con las medidas de SUSE, para que nada se mueva de sitio */
+@font-face{font-family:'SUSE provisional';font-weight:400 700;src:local('Arial'),local('Liberation Sans');size-adjust:96%;ascent-override:102%;descent-override:29%;line-gap-override:0%}
+/* El código de los apuntes: JetBrains Mono con los iconos de Nerd Font. Va sin ligaduras, para que != o -> se vean tal como se escriben */
+@font-face{font-family:'JetBrains Nerd';font-weight:400;font-display:swap;src:url(fonts/jetbrains-mono-nerd-400.woff2) format('woff2')}
+@font-face{font-family:'JetBrains Nerd';font-weight:700;font-display:swap;src:url(fonts/jetbrains-mono-nerd-700.woff2) format('woff2')}
+/* Los planetas y los dibujos hechos con letras */
+@font-face{font-family:'B612 Mono';font-weight:400;font-display:swap;src:url(fonts/b612-mono-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'B612 Mono';font-weight:700;font-display:swap;src:url(fonts/b612-mono-latin-700-normal.woff2) format('woff2')}

@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="sri">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apache en Debian, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Servicios de red e Internet: HTTP, instalación y configuración de Apache en Debian, control de acceso, servidores virtuales y HTTPS, con las tareas resueltas.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="bash">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>Apache en Debian</h1>
+    <p class="intro">El protocolo HTTP y el servidor web Apache: instalarlo, configurarlo, decidir quién entra, tener varias webs en la misma máquina y ponerlas en HTTPS.</p>
+  </header>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="Conceptos básicos" data-grupo="Teoría" data-n="1" data-resumen="HTTP, mensajes, métodos, cabeceras, códigos de estado y cookies" id="conceptos">
+<h2>Conceptos básicos</h2>
+<p class="intro">Qué es un servidor web, cómo hablan el navegador y el servidor y qué lleva dentro cada mensaje HTTP.</p>
+<table>
+<thead>
+<tr>
+<th>Concepto</th>
+<th>Qué es</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Servidor web</strong></td>
+<td>Software (y hardware donde corre) que recibe peticiones HTTP, las procesa y devuelve recursos (HTML, imágenes, JSON…). Ej: Apache, Nginx. Sirve contenido estático, ejecuta aplicaciones (PHP, Python), gestiona seguridad, logs y acceso.</td>
+</tr>
+<tr>
+<td><strong>Cliente web</strong></td>
+<td>Aplicación que hace las peticiones: navegadores (Chrome, Firefox, Edge) o herramientas (curl, Postman). Envía solicitudes, interpreta HTML/CSS/JS y muestra el resultado. Los navegadores no cumplen del todo los estándares W3C, por eso una página puede verse distinta según navegador.</td>
+</tr>
+<tr>
+<td><strong>HTTP</strong></td>
+<td>Protocolo de capa de aplicación para transferir información en la Web. Modelo <strong>cliente-servidor</strong>, basado en <strong>petición/respuesta</strong>, <strong>sin estado</strong> (cada petición es independiente). Puertos: <strong>80</strong> (HTTP) y <strong>443</strong> (HTTPS).</td>
+</tr>
+<tr>
+<td><strong>URL</strong></td>
+<td>Dirección única de un recurso: <code>https://www.ejemplo.com:443/ruta/pagina.html?key=v1&amp;key2=v2</code>: protocolo, dominio, puerto (opcional), ruta y parámetros.</td>
+</tr>
+</tbody>
+</table>
+<h3>Funcionamiento de una petición</h3>
+<ol class="pasos">
+<li>El usuario escribe la URL (<code>http://dirección[:puerto][path]</code>).</li>
+<li>El navegador la descompone: protocolo, IP/dominio, puerto…</li>
+<li>Abre una conexión (socket) con el servidor y envía el mensaje <strong>request</strong>.</li>
+<li>El servidor responde con la página (o un código de error) y el navegador interpreta el HTML (mensaje <strong>response</strong>).</li>
+<li>Se cierra la conexión.</li>
+</ol>
+<h3>Mensajes HTTP</h3>
+<p>Son texto plano (ASCII) y los dos tienen tres partes.</p>
+<div class="columnas">
+<div><h4>Petición (<em>request</em>)</h4><ul><li><b>Línea inicial:</b> método (GET, POST…), parte relativa de la URL y versión de HTTP. Por ejemplo, <code>GET / HTTP/1.1</code>.</li><li><b>Cabeceras:</b> pares nombre y valor, una por línea; tras la última va una línea en blanco.</li><li><b>Cuerpo</b> (opcional): parámetros o ficheros enviados al servidor.</li></ul></div>
+<div><h4>Respuesta (<em>response</em>)</h4><ul><li><b>Línea de estado:</b> versión de HTTP, código de estado y texto explicativo. Por ejemplo, <code>HTTP/1.1 200 OK</code>.</li><li><b>Cabeceras</b> (Date, Server, Content-Type, Content-Length…) y una línea en blanco.</li><li><b>Cuerpo</b> (opcional): el recurso, por ejemplo el HTML.</li></ul></div>
+</div>
+<h3>Métodos</h3>
+<table>
+<thead>
+<tr>
+<th>Método</th>
+<th>Uso</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>GET</strong></td>
+<td>Obtener información. Se usa al escribir una URL, pinchar un enlace o enviar un formulario GET. Los parámetros van <strong>en la URL</strong>.</td>
+</tr>
+<tr>
+<td><strong>POST</strong></td>
+<td>Enviar datos al servidor en el <strong>cuerpo</strong> del mensaje (no visibles en la URL). Formularios POST, subir ficheros, operaciones que no deben repetirse.</td>
+</tr>
+<tr>
+<td>PUT, DELETE…</td>
+<td>Usados en APIs REST.</td>
+</tr>
+</tbody>
+</table>
+<h3>Cabeceras HTTP</h3>
+<p>HTTP/1.1 define 46. <strong><code>Host</code> es obligatoria</strong> en las peticiones (es la que permite los servidores virtuales por nombre y los proxies). Las propias de una aplicación empiezan por <code>X-</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Tipo</th>
+<th>Función</th>
+<th>Ejemplos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Generales</td>
+<td>Clientes y servidores</td>
+<td>Cache-Control, Date, Transfer-Encoding</td>
+</tr>
+<tr>
+<td>De petición</td>
+<td>Del cliente al servidor</td>
+<td>User-Agent, Host, Cookie, Accept</td>
+</tr>
+<tr>
+<td>De respuesta</td>
+<td>Del servidor al cliente</td>
+<td>Age, Retry-After, Server, WWW-Authenticate</td>
+</tr>
+<tr>
+<td>De entidad</td>
+<td>Sobre el recurso</td>
+<td>Content-Encoding, Content-Language, Content-Length</td>
+</tr>
+</tbody>
+</table>
+<h3>Códigos de estado</h3>
+<table>
+<thead>
+<tr>
+<th>Rango</th>
+<th>Tipo</th>
+<th>Ejemplos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1xx</td>
+<td>Informativo</td>
+<td>Petición recibida, aún procesando</td>
+</tr>
+<tr>
+<td>2xx</td>
+<td>Éxito</td>
+<td><strong>200 OK</strong></td>
+</tr>
+<tr>
+<td>3xx</td>
+<td>Redirección</td>
+<td>Petición redirigida a otra ubicación</td>
+</tr>
+<tr>
+<td>4xx</td>
+<td>Error del cliente</td>
+<td><strong>400</strong> Bad Request (sintaxis).<br/><strong>401</strong> Unauthorized (hace falta autenticarse).<br/><strong>403</strong> Forbidden (el servidor no permite la petición).<br/><strong>404</strong> Not Found (el recurso no existe)</td>
+</tr>
+<tr>
+<td>5xx</td>
+<td>Error del servidor</td>
+<td><strong>500</strong> Internal Server Error.<br/><strong>503</strong> Service Unavailable</td>
+</tr>
+</tbody>
+</table>
+<h3>Cookies</h3>
+<p>Fragmento que el servidor envía en una respuesta; el navegador lo guarda y lo reenvía en peticiones posteriores. Como HTTP no tiene estado, sirven para <strong>distinguir usuarios y sesiones</strong>. Se pueden aceptar, bloquear o borrar. Campos: <strong>Name, Value, Expires</strong> (caducidad), <strong>Path, Domain</strong>.</p>
+<h3>Autenticación HTTP</h3>
+<p>No es una página de login: el navegador muestra un cuadro de diálogo propio. Se basa en el código <strong>401</strong> y las cabeceras <code>WWW-Authenticate</code> (servidor) y <code>Authorization</code> (cliente).</p>
+<div class="columnas">
+<div><h4>Basic</h4><p>Envía usuario y clave en <strong>Base64</strong>: codificados, <strong>no cifrados</strong>. Capturarlos es trivial.</p></div>
+<div><h4>Digest</h4><p>Envía un <strong>hash MD5</strong> calculado con usuario, clave, un <em>nonce</em> (valor aleatorio del servidor), método HTTP y URI. Es vulnerable, pero más seguro que Basic.</p></div>
+</div>
+<h3>Seguridad de HTTP</h3>
+<p>HTTP va en texto plano: vulnerable a <em>sniffing</em>, <em>spoofing</em> y <em>man-in-the-middle</em>; Basic/Digest no son seguros; hay ataques por robo/falsificación de cookies y parámetros. La solución es <strong>HTTPS</strong> (HTTP encapsulado en SSL/TLS, puerto <strong>443</strong>, con cifrado y certificados digitales; se usa <code>https://</code>).</p>
+<h3>Alojamiento virtual</h3>
+<p>El <em>web virtual hosting</em> simula varias máquinas o sitios web sobre <strong>un solo servidor</strong> (ahorra máquinas físicas). Tres tipos, combinables:</p>
+<table>
+<thead>
+<tr>
+<th>Tipo</th>
+<th>Cómo se distingue</th>
+<th>Notas</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Por IP</strong></td>
+<td>Cada sitio tiene su propia IP</td>
+<td>Derrocha direcciones IP</td>
+</tr>
+<tr>
+<td><strong>Por nombre</strong></td>
+<td>Misma IP, distinto dominio; se usa la cabecera <code>Host</code></td>
+<td>Definido desde HTTP/1.1. <strong>El más usado</strong></td>
+</tr>
+<tr>
+<td><strong>Por puertos</strong></td>
+<td>Combina IP/nombre con distintos puertos (ej. <code>:80</code> y <code>:8080</code>)</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Instalación en Debian" data-n="2" data-resumen="Carpetas, comprobaciones, arrancar y parar, directivas" id="instalacion">
+<h2>Instalar Apache en Debian</h2>
+<p class="intro">La instalación, qué hay en cada carpeta y cómo comprobar que está funcionando.</p>
+<p><strong>Apache</strong> (apache.org) es una fundación que desarrolla muchos proyectos; su servidor HTTP <em>open source</em> es el más usado de Internet. Multiplataforma (Linux, Unix, Windows). Se amplía con <strong>módulos</strong>. Documentación: <a href="https://httpd.apache.org/docs/2.4/">https://httpd.apache.org/docs/2.4/</a></p>
+<pre data-lang="bash"><code>sudo apt-get update          # actualizar lista de paquetes (apt update también vale)
+sudo apt-get install apache2 # instalar</code></pre>
+<p>Al instalar se crean los ficheros de configuración y <strong>/var/www/html</strong> (propietario y grupo <code>root</code>; es la raíz del servidor virtual por defecto).</p>
+<h3>Estructura de /etc/apache2</h3>
+<table>
+<thead>
+<tr>
+<th>Ruta</th>
+<th>Para qué sirve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>apache2.conf</code></td>
+<td>Fichero principal: directivas que determinan el comportamiento del servidor. Comentarios con <code>#</code>. Lo no especificado usa su valor por defecto. Con <code>Include</code>/<code>IncludeOptional</code> carga los demás ficheros. (En otros sistemas se llama <code>httpd.conf</code>.)</td>
+</tr>
+<tr>
+<td><code>ports.conf</code></td>
+<td>IPs y puertos en los que escucha (<code>Listen 80</code>). Se incluye desde apache2.conf.</td>
+</tr>
+<tr>
+<td><code>envvars</code></td>
+<td>Variables de entorno que usa <code>apache2ctl</code> (por ejemplo <code>APACHE_LOG_DIR</code>).</td>
+</tr>
+<tr>
+<td><code>sites-available/</code></td>
+<td>Configuración de <strong>todos</strong> los sitios virtuales disponibles. Trae <code>000-default.conf</code> (sitio por defecto) y <code>default-ssl.conf</code> (ejemplo HTTPS).</td>
+</tr>
+<tr>
+<td><code>sites-enabled/</code></td>
+<td><strong>Enlaces simbólicos</strong> a sites-available: solo los que estén aquí están activos.</td>
+</tr>
+<tr>
+<td><code>mods-available/</code></td>
+<td>Módulos disponibles: ficheros <code>.load</code> (cómo cargar el módulo) y <code>.conf</code> (configuración básica).</td>
+</tr>
+<tr>
+<td><code>mods-enabled/</code></td>
+<td>Enlaces simbólicos a los módulos activos; se cargan al arrancar.</td>
+</tr>
+</tbody>
+</table>
+<h3>Comprobar que funciona</h3>
+<pre data-lang="bash"><code>ps -ef | grep apache     # procesos
+netstat -ltn             # puertos (si falta: sudo apt install net-tools)</code></pre>
+<ul>
+<li><code>ps</code>: hay varios procesos de apache2. El <strong>padre</strong> lo ejecuta <code>root</code>; los <strong>hijos</strong> (atienden peticiones) los ejecuta <code>www-data</code>.</li>
+<li><code>netstat -ltn</code> (<strong>l</strong>istening, <strong>t</strong>cp, <strong>n</strong>umérico): debe aparecer el puerto <strong>80</strong> en LISTEN (aparece como <code>:::80</code> porque escucha en IPv6/IPv4).</li>
+<li>Navegador: <code>http://localhost</code> o <code>http://127.0.0.1</code> y tiene que salir la página «Apache2 Debian Default Page, It works!».</li>
+</ul>
+<h3>Acceder desde la máquina anfitriona</h3>
+<p>Cambia la red de la máquina virtual a <strong>Adaptador Puente</strong> (así obtiene IP de la misma red que el anfitrión). Averigua la IP con <code>ip a</code> y desde el navegador del anfitrión escribe <code>http://IP_DE_LA_VM</code>. Con <code>localhost</code> desde el anfitrión <strong>no funciona</strong>, porque localhost siempre es la propia máquina desde la que escribes.</p>
+<h3>Parar, arrancar y reiniciar</h3>
+<pre data-lang="bash"><code>sudo systemctl stop apache2      # o: sudo service apache2 stop / sudo /etc/init.d/apache2 stop
+sudo systemctl start apache2
+sudo systemctl restart apache2   # parar + arrancar
+sudo systemctl reload apache2    # recarga la configuración sin cortar conexiones</code></pre>
+<ul>
+<li>Tras <strong>cambiar un fichero de configuración</strong> hay que reiniciar/recargar. Si solo cambias un HTML/PHP <strong>no</strong> hace falta.</li>
+<li>Si hay error de sintaxis, Apache indica la línea. Comprobar antes: <code>sudo apache2ctl configtest</code>.</li>
+</ul>
+<h3>Servidor principal y servidores virtuales</h3>
+<ul>
+<li><strong>Servidor principal</strong>: atiende las peticiones si no hay servidores virtuales; su configuración es general.</li>
+<li><strong>Servidores virtuales</strong>: por IP, nombre o puerto, definidos con <code>&lt;VirtualHost&gt; … &lt;/VirtualHost&gt;</code>. Si hay virtuales por nombre, el principal deja de tener efecto.</li>
+<li>El <strong>servidor virtual por defecto</strong> es <code>000-default.conf</code> con <code>DocumentRoot /var/www/html</code>, que contiene <code>index.html</code>.</li>
+</ul>
+<h3>Directivas y secciones</h3>
+<p>Una <strong>directiva</strong> es una orden de configuración. Su alcance depende de dónde se escriba: todo el servidor, un <code>&lt;VirtualHost&gt;</code>, un <code>&lt;Directory&gt;</code>, un <code>&lt;Files&gt;</code>… (los contenedores definen ámbitos). Organización de apache2.conf (solo orientativa, no estricta):</p>
+<ol>
+<li><strong>Directivas globales</strong> (máx. clientes concurrentes, timeouts, directorio de configuración…).</li>
+<li><strong>Servidor principal</strong> (y valores por defecto para todos los virtuales).</li>
+<li><strong>Servidores virtuales</strong>.</li>
+</ol>
+</section>
+<section class="tema" data-corto="Configuración básica" data-n="3" data-resumen="Directivas, listados, logs, páginas de error, alias y enlaces" id="configuracion">
+<h2>Configuración básica</h2>
+<p class="intro">El sitio por defecto, las directivas que más se usan, los registros y los directorios virtuales.</p>
+<p>Fichero del sitio por defecto: <code>/etc/apache2/sites-available/000-default.conf</code> (el que ves en <code>http://localhost</code>). Lo general está en <code>apache2.conf</code> y se puede <strong>sobrescribir en cada servidor virtual</strong>.</p>
+<h3>Un 000-default.conf comentado</h3>
+<pre data-fichero="/etc/apache2/sites-available/000-default.conf" data-lang="conf"><code>&lt;VirtualHost *:80&gt;
+    ServerAdmin webmaster@localhost     # email del administrador
+    DocumentRoot /var/www/html          # raíz del sitio
+    ErrorLog  ${APACHE_LOG_DIR}/error.log
+    CustomLog ${APACHE_LOG_DIR}/access.log combined
+
+    &lt;Directory /var/www/html&gt;           # ámbito: este directorio
+        Options Indexes FollowSymLinks
+        AllowOverride None
+        Require all granted
+    &lt;/Directory&gt;
+&lt;/VirtualHost&gt;</code></pre>
+<h3>Directivas importantes</h3>
+<table>
+<thead>
+<tr>
+<th>Directiva</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ServerAdmin</code></td>
+<td>Email del administrador.</td>
+</tr>
+<tr>
+<td><code>DocumentRoot</code></td>
+<td>Directorio raíz del servidor virtual.</td>
+</tr>
+<tr>
+<td><code>&lt;Directory ruta&gt;</code></td>
+<td>Personaliza directivas de un directorio. Lo no personalizado se <strong>hereda del directorio padre</strong>. Se pueden poner tantos como se quiera dentro del VirtualHost.</td>
+</tr>
+<tr>
+<td><code>Require all granted</code></td>
+<td>Permite el acceso a todos, sin restricciones de IP o dominio.</td>
+</tr>
+<tr>
+<td><code>DirectoryIndex</code></td>
+<td>Fichero(s) que se sirven por defecto al pedir un directorio (por defecto <code>index.html</code>, definido en <code>mods-enabled/dir.conf</code>). <code>DirectoryIndex disabled</code> = no servir ninguno.</td>
+</tr>
+<tr>
+<td><code>Options Indexes</code></td>
+<td>Si no hay fichero por defecto, <strong>lista el contenido del directorio</strong>.</td>
+</tr>
+<tr>
+<td><code>Options +Indexes</code> / <code>-Indexes</code></td>
+<td>Añade / quita la opción <strong>sin tocar</strong> el resto de opciones heredadas.</td>
+</tr>
+<tr>
+<td><code>FollowSymLinks</code></td>
+<td>Permite seguir enlaces simbólicos.</td>
+</tr>
+<tr>
+<td><code>ErrorLog</code></td>
+<td>Fichero del log de errores.</td>
+</tr>
+<tr>
+<td><code>CustomLog</code></td>
+<td>Fichero del log de accesos (+ formato, ej. <code>combined</code>).</td>
+</tr>
+<tr>
+<td><code>LogLevel</code></td>
+<td>Nivel mínimo a partir del cual se registra.</td>
+</tr>
+<tr>
+<td><code>LogFormat</code></td>
+<td>Formato en que se guarda cada línea del log.</td>
+</tr>
+<tr>
+<td><code>ErrorDocument</code></td>
+<td>Qué mostrar ante un error HTTP.</td>
+</tr>
+<tr>
+<td><code>Alias</code></td>
+<td>Directorio virtual: relaciona una URL con una ruta física.</td>
+</tr>
+</tbody>
+</table>
+<div class="trampa"><b>Trampa.</b> La directiva se llama <code>Options</code>, con «s». Escribir <code>Option Indexes</code> da error de sintaxis.</div>
+<h3>Cuándo se lista un directorio</h3>
+<table>
+<thead>
+<tr>
+<th>¿Existe el DirectoryIndex?</th>
+<th>¿<code>Indexes</code> activo?</th>
+<th>Resultado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sí</td>
+<td>Da igual</td>
+<td>Muestra ese fichero</td>
+</tr>
+<tr>
+<td>No</td>
+<td>Sí</td>
+<td>Muestra el <strong>listado</strong> de ficheros</td>
+</tr>
+<tr>
+<td>No</td>
+<td>No</td>
+<td><strong>403 Forbidden</strong></td>
+</tr>
+</tbody>
+</table>
+<h3>LogLevel, de más a menos grave</h3>
+<table>
+<thead>
+<tr>
+<th>Nivel</th>
+<th>Significado</th>
+<th>Uso típico</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>emerg</td>
+<td>Emergencia total, Apache no puede continuar</td>
+<td>Fallos catastróficos</td>
+</tr>
+<tr>
+<td>alert</td>
+<td>Requiere acción inmediata</td>
+<td>Problemas graves de seguridad/recursos</td>
+</tr>
+<tr>
+<td>crit</td>
+<td>Crítico pero menos urgente</td>
+<td>Errores graves de configuración/módulos</td>
+</tr>
+<tr>
+<td>error</td>
+<td>Error que impide completar una petición</td>
+<td>Archivo no encontrado (404), fallo CGI</td>
+</tr>
+<tr>
+<td>warn</td>
+<td>Advertencia, no detiene el servicio</td>
+<td>Parámetros obsoletos</td>
+</tr>
+<tr>
+<td>notice</td>
+<td>Evento importante pero normal</td>
+<td>Inicio/reinicio de Apache</td>
+</tr>
+<tr>
+<td>info</td>
+<td>Información general</td>
+<td>Peticiones normales, carga de módulos</td>
+</tr>
+<tr>
+<td>debug</td>
+<td>Detalle para depuración</td>
+<td>Desarrollo</td>
+</tr>
+<tr>
+<td>trace1…trace8</td>
+<td>Trazas, más número = más detalle</td>
+<td>Diagnóstico fino</td>
+</tr>
+</tbody>
+</table>
+<div class="clave"><b>Lo esencial.</b> Al elegir un nivel se registran ese nivel <strong>y los más graves</strong>.</div>
+<h3>ErrorDocument</h3>
+<pre data-lang="conf"><code>ErrorDocument 404 "Página no encontrada en el servidor"   # mensaje de texto
+ErrorDocument 404 /no_encontrada.html                     # página HTML (ruta desde la raíz web)</code></pre>
+<h3>Directorios virtuales</h3>
+<p>Para que una ruta web apunte a una carpeta que <strong>no está</strong> dentro del DocumentRoot.</p>
+<h4>Opción A: con un alias</h4>
+<pre data-lang="conf"><code>Alias /blog1 /home/usuario/Documentos/blog
+&lt;Directory /home/usuario/Documentos/blog&gt;
+    Require all granted
+    DirectoryIndex blog.html
+&lt;/Directory&gt;</code></pre>
+<ul>
+<li><code>http://localhost/blog1</code> busca en <code>/home/usuario/Documentos/blog</code>.</li>
+<li>El <code>&lt;Directory&gt;</code> debe llevar la <strong>ruta física</strong>. <strong>Los alias no heredan directivas</strong> del DocumentRoot: hay que poner <code>Require all granted</code> y lo que haga falta.</li>
+<li>Hay que dar <strong>permisos</strong> de paso: <code>chmod o+x /home/usuario</code> o <code>chmod -R 755 /home/usuario/Documentos/blog</code> (Apache corre como <code>www-data</code> y necesita atravesar las carpetas).</li>
+</ul>
+<h4>Opción B: con un enlace simbólico</h4>
+<pre data-lang="bash"><code>sudo ln -s /home/usuario/Documentos/blog /var/www/html/blog2</code></pre>
+<pre data-lang="conf"><code>&lt;Directory /var/www/html/blog2&gt;
+    Options +Indexes +FollowSymLinks
+    DirectoryIndex disabled
+&lt;/Directory&gt;</code></pre>
+<ul>
+<li>Aquí el <code>&lt;Directory&gt;</code> lleva la ruta <strong>dentro del DocumentRoot</strong> (la del enlace) y es imprescindible <strong><code>FollowSymLinks</code></strong>.</li>
+<li>Diferencia clave: el alias se define en Apache; el enlace simbólico se crea en el sistema de ficheros.</li>
+</ul>
+</section>
+<section class="tema" data-corto="Control de acceso" data-n="4" data-resumen="Require, autenticación Basic y Digest, y cómo combinarlas" id="acceso">
+<h2>Control de acceso</h2>
+<p class="intro">Objetivo: restringir el acceso a ciertos directorios (ej. el panel de administración de una web) por <strong>origen del cliente</strong> y/o por <strong>usuario y contraseña</strong>. Hace falta el módulo <strong><code>authz_host</code></strong> (acceso por IP/host) y <strong><code>auth_basic</code></strong> / <strong><code>auth_digest</code></strong> (autenticación).</p>
+<p>Comprobar módulos habilitados:</p>
+<pre data-lang="bash"><code>apache2ctl -M | grep -E 'authz_host|auth_basic'
+ls /etc/apache2/mods-enabled/
+sudo a2enmod auth_digest   # habilitar
+sudo a2dismod nombre       # deshabilitar</code></pre>
+<h3>Directivas Require</h3>
+<table>
+<thead>
+<tr>
+<th>Directiva</th>
+<th>Efecto</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Require all granted</code></td>
+<td>Todos pueden entrar</td>
+</tr>
+<tr>
+<td><code>Require all denied</code></td>
+<td>Nadie puede entrar</td>
+</tr>
+<tr>
+<td><code>Require local</code></td>
+<td>Solo desde el propio servidor</td>
+</tr>
+<tr>
+<td><code>Require ip 192.168.1.10</code></td>
+<td>Esa IP</td>
+</tr>
+<tr>
+<td><code>Require ip 192.168.1.0/24</code></td>
+<td>Toda esa red</td>
+</tr>
+<tr>
+<td><code>Require host ejemplo.com</code></td>
+<td>Clientes cuyo hostname termine en ejemplo.com</td>
+</tr>
+<tr>
+<td><code>Require not ip 192.168.1.10</code></td>
+<td>Niega (se usa con <code>all granted</code>: todos <strong>excepto</strong> esa IP)</td>
+</tr>
+</tbody>
+</table>
+<h3>Combinar condiciones</h3>
+<p><strong>OR</strong> (por defecto, <code>&lt;RequireAny&gt;</code>): basta cumplir una.</p>
+<pre data-lang="conf"><code>Require ip 192.168.1.10
+Require ip 192.168.1.20      # entra cualquiera de las dos</code></pre>
+<p><strong>AND</strong> (<code>&lt;RequireAll&gt;</code>): hay que cumplir todas.</p>
+<pre data-lang="conf"><code>&lt;RequireAll&gt;
+    Require ip 192.168.1.10
+    Require host ejemplo.com
+&lt;/RequireAll&gt;</code></pre>
+<div class="clave"><b>Lo esencial.</b> Si se deniega el acceso, el navegador muestra <strong>403 Forbidden</strong>. Si faltan las credenciales, <strong>401 Unauthorized</strong>.</div>
+<h3>Autenticación HTTP Basic (<code>mod_auth_basic</code>)</h3>
+<ol class="pasos">
+<li>El cliente pide un recurso protegido.</li>
+<li>El servidor responde <strong>401</strong>.</li>
+<li>El navegador pide usuario y clave.</li>
+<li>Los envía en la cabecera <code>Authorization: Basic &lt;base64&gt;</code>.</li>
+<li>Apache los comprueba contra un fichero de contraseñas.</li>
+</ol>
+<p>La clave solo va <strong>codificada</strong>, por eso se recomienda HTTPS.</p>
+<h4>Crear los usuarios</h4>
+<p>Los del fichero son usuarios de Apache; las tareas piden además crearlos en Debian.</p>
+<pre data-lang="bash"><code>sudo htpasswd -c /etc/apache2/.htpasswd nombreUsuario   # -c = crear fichero (solo la 1ª vez)
+sudo htpasswd /etc/apache2/.htpasswd otroUsuario        # añadir más
+sudo cat /etc/apache2/.htpasswd                         # ver: usuario:hash</code></pre>
+<h4>Configuración</h4>
+<pre data-lang="conf"><code>&lt;Directory /var/www/html/privadoBasic&gt;
+    AuthType Basic
+    AuthName "Zona privada Basic"          # texto del diálogo
+    AuthBasicProvider file
+    AuthUserFile /etc/apache2/.htpasswd
+    Require user redes                     # usuarios concretos (separados por espacio)
+    # Require valid-user                   # cualquier usuario del fichero
+&lt;/Directory&gt;</code></pre>
+<p>El navegador recuerda las credenciales; para que vuelva a pedirlas hay que borrar caché/historial o usar ventana privada.</p>
+<h3>Autenticación HTTP Digest (<code>mod_auth_digest</code>)</h3>
+<p>Igual que Basic pero se envía un <strong>hash MD5</strong> de usuario, clave, nonce, método y URI.</p>
+<pre data-lang="bash"><code>sudo a2enmod auth_digest &amp;&amp; sudo systemctl restart apache2
+sudo htdigest -c /etc/apache2/.htdigest "Zona Digest" redes   # -c solo la primera vez</code></pre>
+<pre data-lang="conf"><code>&lt;Directory /var/www/html/privadoDigest&gt;
+    AuthType Digest
+    AuthName "Zona Digest"                  # DEBE coincidir EXACTAMENTE con el realm de htdigest
+    AuthDigestProvider file
+    AuthUserFile /etc/apache2/.htdigest
+    Require valid-user
+&lt;/Directory&gt;</code></pre>
+<p>En el fichero queda <code>usuario:realm:hash</code>.</p>
+<div class="trampa"><b>Trampa.</b> Si <code>AuthName</code> y el realm no coinciden, la autenticación falla siempre.</div>
+<h3>Combinar IP y autenticación</h3>
+<div class="trampa"><b>Trampa.</b> Por defecto las condiciones se combinan con OR. Si quieres «solo desde local <strong>y además</strong> con contraseña», necesitas <code>RequireAll</code>.</div>
+<pre data-lang="conf"><code>&lt;Directory /var/www/asir/admin&gt;
+    AuthType Digest
+    AuthName "Zona admin"
+    AuthDigestProvider file
+    AuthUserFile /etc/apache2/.htdigest
+    &lt;RequireAll&gt;
+        Require local
+        Require user redes
+    &lt;/RequireAll&gt;
+&lt;/Directory&gt;</code></pre>
+</section>
+<section class="tema" data-corto="Servidores virtuales" data-n="5" data-resumen="Un fichero por sitio, a2ensite y /etc/hosts" id="virtuales">
+<h2>Servidores virtuales por nombre</h2>
+<p class="intro">Varias webs en la misma máquina, cada una con su dominio.</p>
+<p>Un fichero de configuración <strong>por sitio</strong> en <code>/etc/apache2/sites-available/</code>, con la misma estructura que <code>000-default.conf</code>:</p>
+<pre data-fichero="/etc/apache2/sites-available/dominio_asir.conf" data-lang="conf"><code>&lt;VirtualHost *:80&gt;
+    ServerAdmin webmaster@asir.com
+    ServerName  www.asir.com            # dominio principal
+    ServerAlias asir.com                # alias del dominio (opcional)
+    DocumentRoot /var/www/asir          # contenido
+    ErrorLog  ${APACHE_LOG_DIR}/asir_error.log    # log propio (recomendado uno por sitio)
+    CustomLog ${APACHE_LOG_DIR}/asir_access.log combined
+&lt;/VirtualHost&gt;</code></pre>
+<p>Apache decide qué sitio sirve mirando la cabecera <code>Host</code> de la petición. Si ningún <code>ServerName</code> coincide, sirve el <strong>primero</strong> cargado (por eso se llama <code>000-default</code>).</p>
+<h3>Habilitar y deshabilitar un sitio</h3>
+<pre data-lang="bash"><code>sudo a2ensite dominio_asir.conf     # crea el enlace en sites-enabled
+sudo a2dissite 000-default.conf     # quita el enlace
+sudo systemctl reload apache2       # aplicar cambios
+ls -lah /etc/apache2/sites-enabled/ # comprobar (verás enlaces -&gt; ../sites-available/...)</code></pre>
+<div class="trampa"><b>Trampa.</b> Estar en <code>sites-available</code> <strong>no</strong> significa estar activo.</div>
+<h3>Resolver el nombre sin DNS: /etc/hosts</h3>
+<p>Sin servidor DNS, el navegador no sabe qué IP tiene <code>www.asir.com</code>. Se edita <code>/etc/hosts</code> <strong>en la máquina cliente</strong>:</p>
+<pre data-fichero="/etc/hosts" data-lang="conf"><code>127.0.0.1     www.asir.com asir.com     # si el navegador está en la misma máquina que Apache
+192.168.0.10  www.asir.com asir.com     # si es otra máquina: IP del servidor Apache</code></pre>
+<h3>Pasos completos para crear un sitio</h3>
+<pre data-lang="bash"><code>sudo mkdir -p /var/www/asir/admin
+echo "&lt;h1&gt;Web ASIR&lt;/h1&gt;" | sudo tee /var/www/asir/asir.html
+echo "&lt;h1&gt;Admin&lt;/h1&gt;"   | sudo tee /var/www/asir/admin/eladmin.html
+sudo nano /etc/apache2/sites-available/dominio_asir.conf
+sudo htdigest -c /etc/apache2/.htdigest "asir.com" redes
+sudo a2enmod auth_digest
+sudo a2dissite 000-default.conf
+sudo a2ensite dominio_asir.conf
+sudo systemctl restart apache2
+sudo nano /etc/hosts        # 127.0.0.1 www.asir.com asir.com</code></pre>
+</section>
+<section class="tema" data-corto="HTTPS" data-n="6" data-resumen="Certificado autofirmado, puerto 443 y redirección" id="https">
+<h2>Seguridad: HTTPS</h2>
+<p class="intro">Qué aporta el cifrado, qué es un certificado y cómo se pone en Apache.</p>
+<h3>Para qué sirve</h3>
+<p>HTTPS = HTTP + cifrado <strong>SSL/TLS</strong>. Consigue:</p>
+<ul>
+<li><strong>Confidencialidad</strong>: nadie que intercepte puede leer el contenido (ni las contraseñas de Basic/Digest).</li>
+<li><strong>Integridad</strong>: los datos no se modifican por el camino.</li>
+<li><strong>Autenticación</strong>: se confirma la identidad del sitio mediante certificados.</li>
+</ul>
+<h3>Certificado digital</h3>
+<p>Documento electrónico emitido por una <strong>Autoridad de Certificación (CA)</strong> que vincula una <strong>clave pública</strong> con la identidad de su propietario. Usa un par de claves: <strong>pública</strong> (se comparte) y <strong>privada</strong> (secreta). En la negociación TLS, el servidor presenta su certificado para demostrar quién es y establecer el canal cifrado.</p>
+<h4>Ver el certificado de una web</h4>
+<p>En Chrome, en el icono que hay a la izquierda de la URL: «La conexión es segura», «El certificado es válido» y se abre el visor. Datos útiles: enviado a (CN, O, OU), emitido por, período de validez y huellas SHA-256. Un ejemplo es letsencrypt.org, emitido por Let's Encrypt.</p>
+<h4>De una CA o autofirmado</h4>
+<div class="columnas">
+<div><h4>En producción</h4><p>Se genera una <strong>CSR</strong> (solicitud de firma) y se envía a una CA pública (Let's Encrypt, DigiCert), que verifica el dominio y firma. Los navegadores lo reconocen sin avisos.</p></div>
+<div><h4>En clase y en pruebas</h4><p><strong>Autofirmado</strong>: lo firmas tú mismo, gratis y al momento. El navegador muestra una advertencia de seguridad porque ninguna CA lo avala.</p></div>
+</div>
+<h3>HTTPS en Apache, paso a paso</h3>
+<ol class="pasos">
+<li><b>Habilitar SSL.</b>
+<pre data-lang="bash"><code>sudo a2enmod ssl
+ls /etc/apache2/mods-enabled/ | grep ssl     # comprobar (ssl.conf, ssl.load)</code></pre></li>
+<li><b>Crear certificado autofirmado y clave.</b>
+<pre data-lang="bash"><code>sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+  -keyout /etc/ssl/private/apache-selfsigned.key \
+  -out /etc/ssl/certs/apache-selfsigned.crt</code></pre>
+<table>
+<thead>
+<tr>
+<th>Opción</th>
+<th>Significado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>req -x509</code></td>
+<td>Genera directamente un certificado autofirmado</td>
+</tr>
+<tr>
+<td><code>-nodes</code></td>
+<td>Clave privada sin contraseña (para que Apache arranque solo)</td>
+</tr>
+<tr>
+<td><code>-days 365</code></td>
+<td>Validez de 1 año</td>
+</tr>
+<tr>
+<td><code>-newkey rsa:2048</code></td>
+<td>Nueva clave RSA de 2048 bits</td>
+</tr>
+<tr>
+<td><code>-keyout</code> / <code>-out</code></td>
+<td>Dónde guardar la clave privada / el certificado</td>
+</tr>
+</tbody>
+</table>
+<p>Datos que pregunta (los de otros dominios sirven para saber qué poner):</p>
+<table>
+<thead>
+<tr>
+<th>Campo</th>
+<th>Qué poner</th>
+<th>Ejemplo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Country Name</td>
+<td>País, 2 letras</td>
+<td><code>ES</code></td>
+</tr>
+<tr>
+<td>State/Province</td>
+<td>Provincia o región</td>
+<td><code>Madrid</code></td>
+</tr>
+<tr>
+<td>Locality</td>
+<td>Ciudad</td>
+<td><code>Madrid</code></td>
+</tr>
+<tr>
+<td>Organization</td>
+<td>Organización</td>
+<td><code>Mi empresa</code></td>
+</tr>
+<tr>
+<td>Organizational Unit</td>
+<td>Departamento</td>
+<td><code>ASIR</code></td>
+</tr>
+<tr>
+<td><strong>Common Name (CN)</strong></td>
+<td><strong>El dominio</strong> (importante)</td>
+<td><code>www.asir.com</code></td>
+</tr>
+<tr>
+<td>Email</td>
+<td>Correo del administrador</td>
+<td><code>webmaster@asir.com</code></td>
+</tr>
+</tbody>
+</table></li>
+<li><b>Servidor virtual en el puerto 443.</b>
+<pre data-lang="conf"><code>&lt;VirtualHost *:443&gt;
+    ServerName www.asir.com
+    DocumentRoot /var/www/asir
+    SSLEngine on
+    SSLCertificateFile    /etc/ssl/certs/apache-selfsigned.crt
+    SSLCertificateKeyFile /etc/ssl/private/apache-selfsigned.key
+&lt;/VirtualHost&gt;</code></pre>
+<p>Hay un ejemplo en <code>sites-available/default-ssl.conf</code>.</p></li>
+<li><b>Habilitar y reiniciar.</b>
+<pre data-lang="bash"><code>sudo a2ensite default-ssl.conf     # o el nombre de tu fichero
+sudo systemctl restart apache2</code></pre></li>
+<li><b>Probar.</b> <code>https://localhost</code> o <code>https://IP</code>. Saldrá una advertencia, porque es autofirmado: «Avanzado» y «Aceptar el riesgo y continuar».</li>
+<li><b>Redirigir HTTP a HTTPS.</b> Se hace en el VirtualHost del puerto 80:
+<pre data-lang="conf"><code>&lt;VirtualHost *:80&gt;
+    ServerName www.asir.com
+    Redirect "/" "https://www.asir.com/"
+&lt;/VirtualHost&gt;</code></pre></li>
+</ol>
+<div class="trampa"><b>Trampa.</b> El destino de <code>Redirect</code> tiene que ser tu propio dominio. Si copias el ejemplo de <code>www.ejemplo.com</code>, acabas en otra web.</div>
+</section>
+<section class="tema" data-corto="Tareas resueltas" data-grupo="Práctica" data-resumen="Las cinco prácticas, con el enunciado delante y la solución escondida" id="tareas">
+<h2>Tareas resueltas</h2>
+<p class="intro">Las cinco prácticas de Apache. Primero el enunciado; la solución está debajo para cuando la hayas intentado.</p>
+<h3>Instalación</h3>
+<div class="nota"><b>Para las capturas.</b> Que se vea la máquina virtual completa, con tus iniciales en su nombre, y numeradas.</div>
+<section class="ejercicio" id="inst-1">
+<h4><i>1</i> Actualizar el sistema</h4>
+<p>Actualiza la lista de paquetes antes de instalar nada.</p>
+<details><summary>Ver la solución</summary>
+<pre><code>sudo apt update</code></pre>
+</details>
+</section>
+<section class="ejercicio" id="inst-2">
+<h4><i>2</i> Instalar Apache</h4>
+<p>Instala el servidor web desde los repositorios.</p>
+<details><summary>Ver la solución</summary>
+<pre><code>sudo apt install apache2</code></pre>
+</details>
+</section>
+<section class="ejercicio" id="inst-3">
+<h4><i>3</i> Comprobar los procesos</h4>
+<p>Enseña con <code>ps</code> que está en marcha.</p>
+<details><summary>Ver la solución</summary>
+<pre><code>ps -ef | grep apache</code></pre><p>El proceso padre es de <code>root</code> y los hijos, de <code>www-data</code>.</p>
+</details>
+</section>
+<section class="ejercicio" id="inst-4">
+<h4><i>4</i> Comprobar el puerto</h4>
+<p>Enseña con <code>netstat</code> que está escuchando.</p>
+<details><summary>Ver la solución</summary>
+<pre><code>netstat -ltn</code></pre><p>Tiene que salir el puerto <strong>80</strong> en LISTEN.</p>
+</details>
+</section>
+<section class="ejercicio" id="inst-5">
+<h4><i>5</i> Verlo en la propia máquina</h4>
+<p>Entra desde el navegador de la máquina virtual.</p>
+<details><summary>Ver la solución</summary>
+<p><code>http://localhost</code> muestra la página por defecto.</p>
+</details>
+</section>
+<section class="ejercicio" id="inst-6">
+<h4><i>6</i> Verlo desde el anfitrión</h4>
+<p>Entra ahora desde el navegador de tu ordenador.</p>
+<details><summary>Ver la solución</summary>
+<p>La máquina virtual tiene que estar en Adaptador Puente. Mira su dirección con <code>ip a</code> y entra en <code>http://IP_VM</code>.</p>
+</details>
+</section>
+<section class="ejercicio" id="inst-7">
+<h4><i>7</i> Servir un fichero propio</h4>
+<p>Haz que <code>localhost/asir/mifichero.html</code> enseñe un HTML con tu nombre.</p>
+<details><summary>Ver la solución</summary>
+<pre><code>sudo mkdir /var/www/html/asir
+sudo nano /var/www/html/asir/mifichero.html</code></pre><p>Dentro basta con <code>&lt;h1&gt;Tu nombre y apellidos&lt;/h1&gt;</code>.</p>
+</details>
+</section>
+<h3>Configuración básica</h3>
+<section class="ejercicio" id="conf-1">
+<h4><i>1</i> Sin index.html</h4>
+<p>Renombra el <code>index.html</code> por defecto. ¿Qué sale ahora al entrar?</p>
+<details><summary>Ver la solución</summary>
+<pre><code>sudo mv /var/www/html/index.html /var/www/html/index.html.bak</code></pre><p>Ya no existe <code>index.html</code>, así que Apache no encuentra el DirectoryIndex. Como el directorio tiene <code>Options Indexes</code>, <strong>lista el contenido</strong> del directorio.</p>
+</details>
+</section>
+<section class="ejercicio" id="conf-2">
+<h4><i>2</i> Pedir algo que no existe</h4>
+<p>¿Qué código devuelve y dónde se ve?</p>
+<details><summary>Ver la solución</summary>
+<p><strong>404 Not Found</strong>. Se ve en el título de la pestaña o en las herramientas de desarrollador, en la pestaña Red.</p>
+</details>
+</section>
+<section class="ejercicio" id="conf-3">
+<h4><i>3</i> Listar aunque haya index.html</h4>
+<p>Haz que se vea el listado del directorio aunque exista <code>index.html</code>.</p>
+<details><summary>Ver la solución</summary>
+<p>En <code>&lt;Directory /var/www/html&gt;</code> hay que poner <code>DirectoryIndex disabled</code> y <code>Options +Indexes</code>, y reiniciar. Después se restaura el <code>index.html</code>.</p>
+</details>
+</section>
+<section class="ejercicio" id="conf-4">
+<h4><i>4</i> Otro fichero por defecto y sin listado</h4>
+<p>El directorio <code>asir</code> sirve <code>hola.html</code> por defecto y no enseña el listado.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="conf"><code>&lt;Directory /var/www/html/asir&gt;
+    DirectoryIndex hola.html
+    Options -Indexes
+&lt;/Directory&gt;</code></pre><p>Como <code>hola.html</code> no existe (no hay que crearlo) y no hay listado, sale <strong>403 Forbidden</strong>.</p>
+</details>
+</section>
+<section class="ejercicio" id="conf-5">
+<h4><i>5</i> Mensaje propio ante el 403</h4>
+<p>Enseña una página tuya cuando se prohíba el acceso.</p>
+<details><summary>Ver la solución</summary>
+<p>Crea <code>/var/www/html/asir/error403.html</code> con «Se ha producido un error» y añade <code>ErrorDocument 403 /asir/error403.html</code>.</p>
+</details>
+</section>
+<section class="ejercicio" id="conf-6">
+<h4><i>6</i> Alias blog1</h4>
+<p><code>/blog1</code> tiene que servir <code>/home/usuario/Documentos/blog</code>, con <code>blog.html</code> por defecto.</p>
+<details><summary>Ver la solución</summary>
+<p>Es la opción A de <a href="#configuracion">Configuración básica</a>. No te olvides de dar los permisos 755.</p>
+</details>
+</section>
+<section class="ejercicio" id="conf-7">
+<h4><i>7</i> Enlace simbólico blog2</h4>
+<p>Lo mismo, pero con un enlace simbólico y enseñando el listado.</p>
+<details><summary>Ver la solución</summary>
+<p>Con <code>ln -s</code> y un <code>&lt;Directory /var/www/html/blog2&gt;</code> que tenga <code>Options +Indexes +FollowSymLinks</code>. Se muestra el listado de ficheros.</p>
+</details>
+</section>
+<section class="ejercicio" id="conf-8">
+<h4><i>8</i> Error propio en el blog</h4>
+<p>En <code>blog2</code>, un 404 enseña <code>error404blog.html</code> con «Error en el blog».</p>
+<details><summary>Ver la solución</summary>
+<p><code>ErrorDocument 404 /blog2/error404blog.html</code>, dentro del <code>&lt;Directory&gt;</code> de blog2. Se prueba con <code>localhost/blog2/algo</code>.</p>
+</details>
+</section>
+<section class="ejercicio" id="conf-9">
+<h4><i>9</i> Leer los logs</h4>
+<p>¿Dónde están y qué cuenta cada uno?</p>
+<details><summary>Ver la solución</summary>
+<p>Están en <strong><code>/var/log/apache2/</code></strong> (<code>error.log</code> y <code>access.log</code>) y se miran con <code>tail /var/log/apache2/error.log</code>.</p>
+<ul>
+<li><strong>error.log</strong> (formato <code>[fecha] [módulo:nivel] [pid:tid] código: mensaje</code>): inicio del servidor (<code>notice</code>, «Apache/2.4.58 configured: resuming normal operations»), reinicios («caught SIGWINCH, shutting down gracefully»), errores como archivos no encontrados.</li>
+<li><strong>access.log</strong> (formato <em>combined</em>): <code>IP - - [fecha] "MÉTODO /ruta HTTP/1.1" código tamaño "referer" "user-agent"</code>. Por ejemplo, <code>127.0.0.1 - - [20/Sep/2026:17:57:25] "GET /blog2/algooo HTTP/1.1" 404 318 ...</code> es una petición desde local a un recurso inexistente (404, 318 bytes). Un <code>200</code> es éxito, <code>301</code> redirección, <code>403</code> prohibido.</li>
+</ul>
+</details>
+</section>
+<h3>Control de acceso</h3>
+<div class="nota"><b>Antes de empezar.</b> Los usuarios de las pruebas deben existir en la máquina Debian. Para volver a ver el cuadro de usuario y clave, borra la caché del navegador.</div>
+<section class="ejercicio" id="acc-1">
+<h4><i>1</i> Comprobar los módulos</h4>
+<p>Enseña que <code>authz_host</code> y <code>auth_basic</code> están activos.</p>
+<details><summary>Ver la solución</summary>
+<pre><code>apache2ctl -M | grep -E 'authz_host|auth_basic'</code></pre><p>Deben salir <code>authz_host_module</code> y <code>auth_basic_module</code>.</p>
+</details>
+</section>
+<section class="ejercicio" id="acc-2">
+<h4><i>2</i> Abierto a todos y con listado</h4>
+<p><code>localhost</code> es accesible para todos y enseña el listado.</p>
+<details><summary>Ver la solución</summary>
+<p><code>Options Indexes</code>, <code>Require all granted</code> y <code>DirectoryIndex disabled</code> en <code>&lt;Directory /var/www/html&gt;</code>.</p>
+</details>
+</section>
+<section class="ejercicio" id="acc-3">
+<h4><i>3</i> Solo algunas IP</h4>
+<p>A <code>privadoip</code> solo entran la máquina virtual y la anfitriona. Los demás ven una página de error propia.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="conf"><code>&lt;Directory /var/www/html/privadoip&gt;
+    Options Indexes FollowSymLinks
+    Require local
+    Require ip 10.100.15.10        # IP del anfitrión (VM en Adaptador Puente)
+    ErrorDocument 403 /privadoip/error403.html
+&lt;/Directory&gt;</code></pre><p>Dos líneas <code>Require</code> equivalen a <strong>OR</strong>. Es <code>Require local</code>, no «ip local». Desde local y desde el anfitrión sale el listado; desde otra máquina virtual, el error 403 con tu página.</p>
+</details>
+</section>
+<section class="ejercicio" id="acc-4">
+<h4><i>4</i> Con Basic, un solo usuario</h4>
+<p>A <code>privadoBasic</code> solo entra el usuario <code>redes</code>.</p>
+<details><summary>Ver la solución</summary>
+<p>Con <code>htpasswd</code> y las directivas de <a href="#acceso">Control de acceso</a>. El navegador enseña el cuadro de diálogo y, sin credenciales válidas, el <strong>401 Unauthorized</strong>. Para enseñar el fichero: <code>cat /etc/apache2/.htpasswd</code>.</p>
+</details>
+</section>
+<section class="ejercicio" id="acc-5">
+<h4><i>5</i> Con Digest, cualquier usuario del fichero</h4>
+<p>A <code>privadoDigest</code> entra cualquiera que esté guardado en el fichero Digest.</p>
+<details><summary>Ver la solución</summary>
+<p><code>Require valid-user</code>, con las directivas de Digest. El fichero se enseña con <code>cat /etc/apache2/.htdigest</code>.</p>
+</details>
+</section>
+<h3>Servidores virtuales</h3>
+<section class="ejercicio" id="virt-1">
+<h4><i>1</i> Quitar el sitio por defecto</h4>
+<p>Deshabilita <code>000-default</code> y demuestra que ya no está activo.</p>
+<details><summary>Ver la solución</summary>
+<pre><code>sudo a2dissite 000-default.conf
+ls -lah /etc/apache2/sites-enabled/   # ya no aparece</code></pre>
+</details>
+</section>
+<section class="ejercicio" id="virt-2">
+<h4><i>2</i> Sitio www.asir.com</h4>
+<ul>
+<li><code>DocumentRoot /var/www/asir</code>, <code>ServerName www.asir.com</code> y <code>ServerAlias asir.com</code>.</li>
+<li>Sirve <code>asir.html</code> por defecto, con el contenido que quieras.</li>
+<li>A <code>/var/www/asir/admin</code> se entra solo desde la máquina local <strong>y</strong> con autenticación Digest del usuario <code>redes</code>. Enseña el listado, así que crea dos ficheros dentro.</li>
+</ul>
+<details><summary>Ver la solución</summary>
+<pre data-lang="conf"><code>&lt;VirtualHost *:80&gt;
+    ServerAdmin webmaster@asir.com
+    ServerName www.asir.com
+    ServerAlias asir.com
+    DocumentRoot /var/www/asir
+    ErrorLog  ${APACHE_LOG_DIR}/asir_error.log
+    CustomLog ${APACHE_LOG_DIR}/asir_access.log combined
+    DirectoryIndex asir.html
+
+    &lt;Directory /var/www/asir&gt;
+        Require all granted
+    &lt;/Directory&gt;
+
+    &lt;Directory /var/www/asir/admin&gt;
+        Options +Indexes
+        DirectoryIndex disabled
+        AuthType Digest
+        AuthName "asir.com"                  # = realm usado en htdigest
+        AuthDigestProvider file
+        AuthUserFile /etc/apache2/.htdigest
+        &lt;RequireAll&gt;
+            Require local
+            Require user redes
+        &lt;/RequireAll&gt;
+    &lt;/Directory&gt;
+&lt;/VirtualHost&gt;</code></pre><p>Qué tiene que verse: en <code>www.asir.com</code>, la página principal; en <code>www.asir.com/admin</code> desde local, el cuadro de usuario y después el listado; desde otra máquina virtual, el <strong>403</strong> (en su <code>/etc/hosts</code> hay que añadir la IP del servidor).</p>
+</details>
+</section>
+<h3>HTTPS</h3>
+<section class="ejercicio" id="ssl-1">
+<h4><i>1</i> ¿Está SSL habilitado?</h4>
+<p>Compruébalo y, si no lo está, actívalo.</p>
+<details><summary>Ver la solución</summary>
+<pre><code>ls /etc/apache2/mods-enabled/ | grep ssl
+sudo a2enmod ssl        # si no salía nada</code></pre>
+</details>
+</section>
+<section class="ejercicio" id="ssl-2">
+<h4><i>2</i> Certificado autofirmado</h4>
+<p>Créalo para <code>www.asir.com</code> y enseña las preguntas que te hace.</p>
+<details><summary>Ver la solución</summary>
+<p>Es el comando <code>openssl</code> de <a href="#https">HTTPS</a>. En el <strong>CN</strong> va <code>www.asir.com</code>.</p>
+</details>
+</section>
+<section class="ejercicio" id="ssl-3">
+<h4><i>3</i> Servidor virtual https://www.asir.com</h4>
+<p>Sin eliminar el del puerto 80, con la misma configuración de directorios y uno más, <code>/private</code>, que sirve <code>p.html</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="conf"><code>&lt;VirtualHost *:443&gt;
+    ServerName www.asir.com
+    ServerAlias asir.com
+    DocumentRoot /var/www/asir
+    SSLEngine on
+    SSLCertificateFile    /etc/ssl/certs/apache-selfsigned.crt
+    SSLCertificateKeyFile /etc/ssl/private/apache-selfsigned.key
+    DirectoryIndex asir.html
+    # …mismos &lt;Directory&gt; que en el sitio del puerto 80 (admin, etc.)…
+    &lt;Directory /var/www/asir/private&gt;
+        DirectoryIndex p.html
+        Require all granted
+    &lt;/Directory&gt;
+&lt;/VirtualHost&gt;</code></pre><p>Crea <code>/var/www/asir/private/p.html</code>, habilita el sitio con <code>a2ensite</code>, reinicia y prueba <code>https://www.asir.com</code>.</p>
+</details>
+</section>
+<section class="ejercicio" id="ssl-4">
+<h4><i>4</i> Ver el certificado</h4>
+<p>Enséñalo en el navegador.</p>
+<details><summary>Ver la solución</summary>
+<p>En el candado, certificado. Está emitido por y para <code>www.asir.com</code>: al ser autofirmado, el emisor es el mismo.</p>
+</details>
+</section>
+<section class="ejercicio" id="ssl-5">
+<h4><i>5</i> Redirección</h4>
+<p>Quien entre en <code>http://www.asir.com</code> tiene que acabar en <code>https://www.asir.com</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="conf"><code>Redirect "/" "https://www.asir.com/"</code></pre><p>Va en el VirtualHost <code>*:80</code>.</p>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Practicar" data-resumen="Test, códigos de estado y comandos de memoria" id="practica">
+<h2>Practicar</h2>
+<p class="intro">Preguntas que se corrigen al momento y comandos para escribir de memoria.</p>
+<div class="practica" data-ejercicios="apache" data-examen="20"></div>
+</section>
+<section class="tema" data-corto="Chuleta de comandos" data-grupo="Para repasar" data-resumen="Todos los comandos en una tabla" id="chuleta">
+<h2>Chuleta de comandos</h2>
+<table class="buscable" data-tapa="2" data-tapa-t="Tapar los comandos">
+<thead>
+<tr>
+<th>Acción</th>
+<th>Comando</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Actualizar / instalar</td>
+<td><code>sudo apt update</code><br/><code>sudo apt install apache2</code></td>
+</tr>
+<tr>
+<td>Estado / procesos</td>
+<td><code>systemctl status apache2</code><br/><code>ps -ef | grep apache</code></td>
+</tr>
+<tr>
+<td>Puertos</td>
+<td><code>netstat -ltn</code> (o <code>ss -ltn</code>)</td>
+</tr>
+<tr>
+<td>Arrancar, parar, reiniciar o recargar</td>
+<td><code>sudo systemctl start|stop|restart|reload apache2</code></td>
+</tr>
+<tr>
+<td>Comprobar sintaxis</td>
+<td><code>sudo apache2ctl configtest</code></td>
+</tr>
+<tr>
+<td>Listar módulos cargados</td>
+<td><code>apache2ctl -M</code></td>
+</tr>
+<tr>
+<td>Habilitar y deshabilitar un módulo</td>
+<td><code>sudo a2enmod X</code><br/><code>sudo a2dismod X</code></td>
+</tr>
+<tr>
+<td>Habilitar y deshabilitar un sitio</td>
+<td><code>sudo a2ensite X.conf</code><br/><code>sudo a2dissite X.conf</code></td>
+</tr>
+<tr>
+<td>Usuario Basic</td>
+<td><code>sudo htpasswd [-c] /etc/apache2/.htpasswd usuario</code></td>
+</tr>
+<tr>
+<td>Usuario Digest</td>
+<td><code>sudo htdigest [-c] /etc/apache2/.htdigest "realm" usuario</code></td>
+</tr>
+<tr>
+<td>Enlace simbólico</td>
+<td><code>sudo ln -s ORIGEN DESTINO</code></td>
+</tr>
+<tr>
+<td>Permisos</td>
+<td><code>chmod o+x /home/usuario</code><br/><code>chmod -R 755 carpeta</code></td>
+</tr>
+<tr>
+<td>Ver logs</td>
+<td><code>tail /var/log/apache2/error.log</code><br/><code>tail -f /var/log/apache2/access.log</code></td>
+</tr>
+<tr>
+<td>IP de la máquina</td>
+<td><code>ip a</code></td>
+</tr>
+<tr>
+<td>Probar desde terminal</td>
+<td><code>curl -I http://localhost</code> (cabeceras y código)</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Errores típicos" data-resumen="El síntoma y la causa más probable" id="errores">
+<h2>Errores típicos</h2>
+<p class="intro">El síntoma y la causa más probable.</p>
+<table data-tapa="2" data-tapa-t="Tapar las causas">
+<thead>
+<tr>
+<th>Síntoma</th>
+<th>Causa probable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cambio de configuración no se aplica</td>
+<td>Falta <code>restart/reload</code></td>
+</tr>
+<tr>
+<td>Apache no arranca</td>
+<td>Error de sintaxis: compruébalo con <code>apache2ctl configtest</code></td>
+</tr>
+<tr>
+<td>403 en un alias</td>
+<td>Falta <code>Require all granted</code> en su <code>&lt;Directory&gt;</code> o permisos de carpeta (<code>o+x</code>)</td>
+</tr>
+<tr>
+<td>403 en un directorio</td>
+<td>No hay DirectoryIndex y <code>-Indexes</code></td>
+</tr>
+<tr>
+<td>404</td>
+<td>El recurso o la ruta no existe</td>
+</tr>
+<tr>
+<td>401 siempre en Digest</td>
+<td><code>AuthName</code> distinto del realm de <code>htdigest</code>, o falta <code>a2enmod auth_digest</code></td>
+</tr>
+<tr>
+<td>Alguien de fuera entra a una zona «solo local con clave»</td>
+<td>Condiciones sin <code>&lt;RequireAll&gt;</code> (por defecto es OR)</td>
+</tr>
+<tr>
+<td>Salta el sitio por defecto en vez del virtual</td>
+<td>Mal <code>ServerName</code>, o falta <code>/etc/hosts</code> en el cliente</td>
+</tr>
+<tr>
+<td>Enlace simbólico no funciona</td>
+<td>Falta <code>FollowSymLinks</code> o permisos</td>
+</tr>
+<tr>
+<td>Advertencia en HTTPS</td>
+<td>Es normal: certificado autofirmado</td>
+</tr>
+<tr>
+<td>Redirección a otra web</td>
+<td>Dominio equivocado en <code>Redirect</code></td>
+</tr>
+</tbody>
+</table>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+apache: [
+  { t: "Códigos de estado", i: "¿Qué responde el servidor?", g: [["200", "301", "401", "403", "404", "500"]], x: [
+    ["La página existe y se entrega.", 0, "2xx es éxito."],
+    ["Pides `/blog2/algooo` y ese recurso no está.", 4, ""],
+    ["La carpeta no tiene DirectoryIndex y está puesto `Options -Indexes`.", 3, "No hay nada que enseñar ni permiso para listar."],
+    ["Entras en una zona con `AuthType Basic` y cancelas el cuadro de usuario.", 2, "Faltan las credenciales."],
+    ["Entras desde una IP que no está en los `Require`.", 3, "Sabe quién eres y no te deja."],
+    ["Hay un `Redirect permanent` hacia la versión HTTPS.", 1, "3xx es redirección. Sin `permanent`, `Redirect` devuelve un 302."],
+    ["Un script del servidor falla.", 5, "5xx es culpa del servidor."],
+    ["Un alias sin `Require all granted` en su `<Directory>`.", 3, "Los alias no heredan los permisos del DocumentRoot."]
+  ] },
+  { t: "Test", x: [
+    ["¿Qué cabecera es obligatoria en HTTP/1.1 y permite los servidores virtuales por nombre?", ["`Host`", "`Server`", "`Cookie`", "`Accept`"], 0, "Apache mira `Host` para decidir qué sitio sirve."],
+    ["HTTP no tiene estado. ¿Qué se usa para distinguir sesiones?", ["Las cookies", "El puerto", "La cabecera `Date`", "El código 200"], 0, ""],
+    ["¿Quién ejecuta los procesos hijos de Apache, los que atienden las peticiones?", ["`www-data`", "`root`", "`apache`", "El usuario que lo arrancó"], 0, "El padre es de `root`; los hijos, de `www-data`."],
+    ["Has cambiado un fichero HTML. ¿Qué hay que hacer para que se vea?", ["Nada, basta con recargar la página", "Reiniciar Apache", "`sudo a2ensite`", "`apache2ctl configtest`"], 0, "Reiniciar o recargar solo hace falta al cambiar la configuración."],
+    ["¿Qué hay en `sites-enabled`?", ["Enlaces simbólicos a `sites-available`", "Copias de los ficheros de configuración", "Los módulos activos", "El contenido de las webs"], 0, ""],
+    ["Un sitio está en `sites-available`, pero no se ve. ¿Qué falta?", ["`sudo a2ensite` y recargar", "Cambiar los permisos a 777", "Borrar `ports.conf`", "`sudo a2enmod`"], 0, "Estar disponible no es estar activo."],
+    ["No hay fichero por defecto y `Indexes` está activo. ¿Qué se ve?", ["El listado de la carpeta", "403 Forbidden", "404 Not Found", "La página de Debian"], 0, ""],
+    ["¿Qué opción hace falta para servir un enlace simbólico?", ["`FollowSymLinks`", "`Indexes`", "`ExecCGI`", "`MultiViews`"], 0, ""],
+    ["Dos líneas `Require ip` seguidas, sin nada más, significan…", ["que entra cualquiera de las dos (OR)", "que hay que cumplir las dos (AND)", "que solo vale la última", "un error de sintaxis"], 0, "Para exigir las dos hace falta `<RequireAll>`."],
+    ["En Digest, ¿qué tiene que coincidir exactamente con el realm de `htdigest`?", ["`AuthName`", "`AuthType`", "`ServerName`", "`AuthUserFile`"], 0, "Si no coincide, falla siempre."],
+    ["En Basic, la contraseña viaja…", ["codificada en Base64", "cifrada con TLS", "como hash MD5", "como hash SHA-256"], 0, "Codificar no es cifrar: se recupera al instante."],
+    ["¿Qué hace `-c` en `htpasswd -c`?", ["Crea el fichero (y machaca el que hubiera)", "Comprueba la clave", "Cifra la conexión", "Copia el usuario"], 0, "Por eso solo se pone la primera vez."],
+    ["Ningún `ServerName` coincide con el dominio pedido. ¿Qué sitio se sirve?", ["El primero que se cargó", "Ninguno, sale un 404", "El último", "El que tenga más ficheros"], 0, "Por eso el de por defecto se llama `000-default`."],
+    ["¿Dónde se edita `/etc/hosts` para probar un dominio sin DNS?", ["En la máquina que navega", "Siempre en el servidor", "En el router", "En `sites-available`"], 0, "Lo usa el cliente para saber a qué IP ir."],
+    ["¿Qué campo del certificado tiene que llevar el dominio?", ["CN (Common Name)", "OU", "O", "L"], 0, ""],
+    ["¿Por qué avisa el navegador con un certificado autofirmado?", ["Porque ninguna CA lo avala", "Porque no cifra", "Porque caduca en un día", "Porque usa el puerto 80"], 0, "La conexión sí va cifrada."],
+    ["¿Qué nivel de `LogLevel` registra también los más graves que él?", ["Todos", "Solo `debug`", "Solo `emerg`", "Ninguno"], 0, "Al elegir uno entran ese y los que están por encima."]
+  ] },
+  { t: "Escribe el comando", i: "Con `sudo` cuando haga falta. Da igual si lo pones o no.", cmd: [
+    ["Instalar Apache", ["sudo apt install apache2", "sudo apt-get install apache2"], ""],
+    ["Comprobar la sintaxis antes de reiniciar", ["sudo apache2ctl configtest", "sudo apachectl configtest", "sudo apache2ctl -t"], ""],
+    ["Aplicar la configuración sin cortar conexiones", ["sudo systemctl reload apache2", "sudo service apache2 reload"], ""],
+    ["Activar el sitio `dominio_asir.conf`", ["sudo a2ensite dominio_asir.conf", "sudo a2ensite dominio_asir"], ""],
+    ["Desactivar el sitio por defecto", ["sudo a2dissite 000-default.conf", "sudo a2dissite 000-default"], ""],
+    ["Activar el módulo de autenticación Digest", ["sudo a2enmod auth_digest"], ""],
+    ["Activar el módulo de HTTPS", ["sudo a2enmod ssl"], ""],
+    ["Listar los módulos cargados", ["apache2ctl -M", "sudo apache2ctl -M", "apachectl -M"], ""],
+    ["Crear `/etc/apache2/.htpasswd` con el usuario `redes`", ["sudo htpasswd -c /etc/apache2/.htpasswd redes"], "El `-c` solo la primera vez."],
+    ["Añadir a ese fichero el usuario `ana`", ["sudo htpasswd /etc/apache2/.htpasswd ana"], "Sin `-c`, o borrarías a los demás."],
+    ["Ver los puertos TCP en escucha, en números", ["netstat -ltn", "ss -ltn", "netstat -tln", "ss -tln"], ""],
+    ["Pedir solo las cabeceras de `http://localhost`", ["curl -I http://localhost", "curl -I localhost", "curl --head http://localhost"], ""]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>

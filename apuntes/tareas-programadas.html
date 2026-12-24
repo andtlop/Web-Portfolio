@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="aso">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tareas programadas, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Administración de sistemas operativos: cron, anacron, el correo desde la consola y las tareas programadas de PowerShell, con la práctica del tema y las preguntas de examen resueltas.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="bash">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>Tareas programadas</h1>
+    <p class="intro">Que el sistema haga cosas solo, a la hora que le digas: <code>cron</code> y <code>anacron</code> en Linux, y los Scheduled Jobs de PowerShell en Windows. Con la práctica del tema y las cuatro preguntas del examen.</p>
+  </header>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="cron" data-grupo="En Linux" data-grupo-texto="Dos planificadores distintos, y el correo que envían con el resultado." data-resumen="Los cinco campos, los operadores, dónde se guarda cada tarea y quién puede usarlo" id="cron">
+<h2>cron</h2>
+<p class="intro">Es un servicio que se despierta cada minuto, mira la hora y ejecuta lo que toque. Si el equipo está apagado en ese momento, la tarea <b>se pierde</b>: no se recupera después.</p>
+<h3>Los cinco campos</h3>
+<pre class="nocopy"><code>.------------- minuto (0-59)
+|  .---------- hora (0-23)
+|  |  .------- día del mes (1-31)
+|  |  |  .---- mes (1-12)
+|  |  |  |  .- día de la semana (0-7)
+*  *  *  *  *  comando</code></pre>
+<p>El 0 y el 7 son domingo. Los meses y los días de la semana se pueden escribir también con sus tres letras en inglés: <code>jan</code>, <code>feb</code>… y <code>sun</code>, <code>mon</code>…</p>
+<p>Se ejecuta cuando la hora actual encaja con <b>todos</b> los campos.</p>
+<table data-tapa="2" data-tapa-t="Tapar qué significa">
+<thead><tr><th>Se escribe</th><th>Qué significa</th></tr></thead>
+<tbody>
+<tr><td><code>*</code></td><td>Cualquier valor</td></tr>
+<tr><td><code>1,15</code></td><td>Una lista: el 1 y el 15</td></tr>
+<tr><td><code>1-5</code></td><td>Un rango: del 1 al 5</td></tr>
+<tr><td><code>*/10</code></td><td>Cada 10: el 0, el 10, el 20…</td></tr>
+<tr><td><code>1-10/2</code></td><td>Un rango de dos en dos: 1, 3, 5, 7 y 9</td></tr>
+<tr><td><code>@reboot</code></td><td>En lugar de los cinco campos: cada vez que arranca el sistema</td></tr>
+</tbody>
+</table>
+<table data-tapa="2" data-tapa-t="Tapar cuándo">
+<thead><tr><th>Línea</th><th>Cuándo se ejecuta</th></tr></thead>
+<tbody>
+<tr><td><code>1 * * * *</code></td><td>En el minuto 1 de cada hora</td></tr>
+<tr><td><code>15 8 * * *</code></td><td>Todos los días a las 8:15</td></tr>
+<tr><td><code>* 5 * * *</code></td><td>Cada minuto, de las 5:00 a las 5:59</td></tr>
+<tr><td><code>59 11 * 1-3 1-5</code></td><td>A las 11:59, de lunes a viernes, de enero a marzo</td></tr>
+<tr><td><code>*/15 10-14 * * *</code></td><td>Cada 15 minutos, de las 10:00 a las 14:45</td></tr>
+<tr><td><code>1 * 20 7 *</code></td><td>En el minuto 1 de cada hora del 20 de julio</td></tr>
+</tbody>
+</table>
+<div class="trampa"><b>El asterisco del minuto.</b> <code>* 3 * * *</code> no es «a las 3»: son sesenta veces, una por minuto. Para una sola vez, el minuto lleva un número: <code>0 3 * * *</code>.</div>
+<p>La página <a href="https://crontab.guru/" rel="noopener">crontab.guru</a> te dice con palabras qué significa una línea.</p>
+<h3>Dónde se escriben</h3>
+<table>
+<thead><tr><th>Dónde</th><th>De quién es</th><th>Cómo se cambia</th></tr></thead>
+<tbody>
+<tr><td><code>/var/spool/cron/crontabs/usuario</code></td><td>De cada usuario, también de root</td><td>Con <code>crontab -e</code>, nunca a mano</td></tr>
+<tr><td><code>/etc/crontab</code></td><td>Del sistema</td><td>Mejor no tocarlo</td></tr>
+<tr><td><code>/etc/cron.d/</code></td><td>Del sistema y de los servicios</td><td>Un fichero para cada cosa</td></tr>
+</tbody>
+</table>
+<table data-tapa="2" data-tapa-t="Tapar qué hace">
+<thead><tr><th>Orden</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>crontab -e</code></td><td>Edita tus tareas</td></tr>
+<tr><td><code>crontab -l</code></td><td>Las enseña</td></tr>
+<tr><td><code>crontab -r</code></td><td>Las borra <b>todas</b>, sin preguntar</td></tr>
+<tr><td><code>sudo crontab -u ana -l</code></td><td>Las de otra cuenta. Solo puede root</td></tr>
+</tbody>
+</table>
+<div class="trampa"><b>En los del sistema hay un campo más.</b> En <code>/etc/crontab</code> y en <code>/etc/cron.d/</code>, entre la fecha y el comando va el <b>usuario</b> que lo ejecuta: <code>17 * * * * root cd / &amp;&amp; …</code>. En el <code>crontab -e</code> de un usuario no se pone.</div>
+<h3>Escribir el comando</h3>
+<ul>
+<li><b>Rutas completas.</b> cron no carga tu <code>PATH</code>: escribe <code>/usr/bin/apt-get</code>, no <code>apt-get</code>. O define <code>PATH=</code> al principio del fichero.</li>
+<li><b>Varios comandos</b> se encadenan con <code>&amp;&amp;</code>, <code>||</code> o <code>;</code>.</li>
+<li><b>El <code>%</code></b> significa salto de línea. Para escribirlo de verdad hay que poner <code>\%</code>.</li>
+<li><b>Lo ejecuta <code>sh</code></b>, no Bash, si no dices otra cosa.</li>
+</ul>
+<p>Al principio del fichero se pueden definir cuatro variables:</p>
+<table>
+<thead><tr><th>Variable</th><th>Para qué</th></tr></thead>
+<tbody>
+<tr><td><code>SHELL</code></td><td>Con qué intérprete se ejecutan los comandos</td></tr>
+<tr><td><code>PATH</code></td><td>Dónde se buscan</td></tr>
+<tr><td><code>MAILTO</code></td><td>A quién se le envía el resultado</td></tr>
+<tr><td><code>HOME</code></td><td>Desde qué carpeta se ejecutan</td></tr>
+</tbody>
+</table>
+<h3>Las carpetas de cron</h3>
+<p>Si dejas un script en una de estas carpetas, se ejecuta solo con esa frecuencia, como root:</p>
+<pre class="nocopy"><code>/etc/cron.hourly/     /etc/cron.daily/     /etc/cron.weekly/     /etc/cron.monthly/</code></pre>
+<p>La hora exacta está en <code>/etc/crontab</code>. En Debian, por ejemplo, la semanal es a las 6:47 de los domingos:</p>
+<pre data-fichero="/etc/crontab" data-lang="conf"><code>17 *  * * *  root  cd / &amp;&amp; run-parts --report /etc/cron.hourly
+25 6  * * *  root  test -x /usr/sbin/anacron || { cd / &amp;&amp; run-parts --report /etc/cron.daily; }
+47 6  * * 7  root  test -x /usr/sbin/anacron || { cd / &amp;&amp; run-parts --report /etc/cron.weekly; }
+52 6  1 * *  root  test -x /usr/sbin/anacron || { cd / &amp;&amp; run-parts --report /etc/cron.monthly; }</code></pre>
+<p><code>test -x /usr/sbin/anacron ||</code> quiere decir: si <code>anacron</code> está instalado, no hagas nada, que ya se encarga él. Solo la de cada hora es siempre de cron.</p>
+<h3>Qué ha pasado</h3>
+<p>cron no enseña nada en pantalla. Lo que escriba el comando se envía <b>por correo</b> al usuario de la tarea, si <code>mailutils</code> está instalado, y se lee con <code>mail</code>. Que se ha ejecutado queda apuntado en <code>/var/log/syslog</code>.</p>
+<p>Si no quieres el correo, tira la salida:</p>
+<pre data-lang="bash"><code>0 4 * * * /usr/bin/apt-get update &gt; /dev/null 2&gt;&amp;1</code></pre>
+<div class="trampa"><b>Aquí no valen los atajos de Bash.</b> <code>&amp;&gt; /dev/null</code> es de Bash, y cron ejecuta los comandos con <code>/bin/sh</code>. En Debian no da un error, pero tampoco tira la salida: lanza el comando en segundo plano y el correo llega igual.</div>
+<h3>Quién puede usarlo</h3>
+<table>
+<thead><tr><th>Fichero</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>/etc/cron.allow</code></td><td>Si existe, solo pueden usar <code>crontab</code> los que están dentro</td></tr>
+<tr><td><code>/etc/cron.deny</code></td><td>Si no existe el otro, pueden todos menos los que están dentro</td></tr>
+</tbody>
+</table>
+<p>Se escribe un usuario por línea.</p>
+</section>
+<section class="tema" data-corto="anacron" data-resumen="Tareas por días, para equipos que se apagan, y en qué se diferencia de cron" id="anacron">
+<h2>anacron</h2>
+<p class="intro">Trabaja por días, no por horas. Si el equipo estaba apagado cuando tocaba, la tarea se ejecuta al encenderlo.</p>
+<p>Las tareas están en <code>/etc/anacrontab</code>, y cada línea tiene cuatro campos:</p>
+<pre data-fichero="/etc/anacrontab" data-lang="conf"><code># días  retraso  nombre        comando
+1       5        copia-diaria  /usr/local/bin/copia.sh
+7       10       limpieza      /usr/local/bin/limpia.sh
+@monthly 15      informe       /usr/local/bin/informe.sh</code></pre>
+<table>
+<thead><tr><th>Campo</th><th>Qué es</th></tr></thead>
+<tbody>
+<tr><td>Período</td><td>Cada cuántos días: <code>1</code>, <code>7</code> o <code>@monthly</code></td></tr>
+<tr><td>Retraso</td><td>Cuántos minutos espera desde que arranca el equipo, para que no salga todo a la vez</td></tr>
+<tr><td>Nombre</td><td>Uno distinto para cada tarea</td></tr>
+<tr><td>Comando</td><td>Lo que se ejecuta</td></tr>
+</tbody>
+</table>
+<p>La fecha de la última vez se guarda en <code>/var/spool/anacron/</code>, en un fichero con el nombre de la tarea. Al arrancar compara esa fecha con el período y decide si toca.</p>
+<h3>cron o anacron</h3>
+<table data-tapa="3" data-tapa-t="Tapar anacron">
+<thead><tr><th></th><th>cron</th><th>anacron</th></tr></thead>
+<tbody>
+<tr><td>Lo mínimo</td><td>Un minuto</td><td>Un día</td></tr>
+<tr><td>Si el equipo está apagado</td><td>La tarea se pierde</td><td>Se hace al encenderlo</td></tr>
+<tr><td>Quién lo ejecuta</td><td>El usuario que tú digas</td><td>Siempre root</td></tr>
+<tr><td>Dónde se configura</td><td>Un <code>crontab</code> por usuario, y los del sistema</td><td>Solo <code>/etc/anacrontab</code></td></tr>
+<tr><td>Para qué equipos</td><td>Servidores, que no se apagan</td><td>Portátiles y equipos personales</td></tr>
+<tr><td>Para qué tareas</td><td>Las que tienen hora fija</td><td>Las que hay que hacer de vez en cuando, como copias o limpiezas</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Correo desde la consola" data-resumen="mail, los adjuntos con mutt y Postfix enviando por una cuenta de Gmail" id="correo">
+<h2>Correo desde la consola</h2>
+<p class="intro">Para que una tarea avise de lo que ha pasado sin que haya nadie delante.</p>
+<h3>Enviar</h3>
+<p>El asunto va en <code>-s</code>, el cuerpo entra por la entrada estándar y al final va la dirección:</p>
+<pre data-lang="bash"><code>echo "El cuerpo" | mail -s "Asunto" ana@ejemplo.com
+mail -s "Asunto" ana@ejemplo.com &lt; mensaje.txt
+df -h | mail -s "Discos" ana@ejemplo.com                 # la salida de un comando
+(df -h; ps aux) | mail -s "Informe" ana@ejemplo.com      # la de varios
+mail -s "Asunto" ana@ejemplo.com,leo@ejemplo.com &lt; mensaje.txt
+echo "Hola" | mail -s "Asunto" alumno                    # a un usuario del equipo</code></pre>
+<p><code>-c</code> añade una copia y <code>-b</code>, una copia oculta. Para leer lo que te ha llegado se escribe <code>mail</code>, sin nada más.</p>
+<p><code>mail</code> no envía adjuntos. Para eso está <code>mutt</code>:</p>
+<pre data-lang="bash"><code>mutt -s "Asunto" -a informe.pdf -- ana@ejemplo.com &lt; mensaje.txt</code></pre>
+<h3>Postfix con una cuenta de Gmail</h3>
+<p>Un equipo normal no puede enviar correo directamente, así que se le entrega a un servidor que sí. En Gmail hace falta tener la verificación en dos pasos y crear una <b>contraseña de aplicación</b>.</p>
+<ol class="pasos">
+<li>Instala lo necesario. Cuando pregunte, elige <b>Sitio de Internet</b>.
+<pre data-lang="bash"><code>sudo apt-get install postfix mailutils libsasl2-2 libsasl2-modules ca-certificates</code></pre></li>
+<li>Añade al final de <code>main.cf</code> a qué servidor se le entrega y con qué cuenta:
+<pre data-fichero="/etc/postfix/main.cf" data-lang="conf"><code>relayhost = [smtp.gmail.com]:587
+smtp_sasl_auth_enable = yes
+smtp_sasl_password_maps = hash:/etc/postfix/sasl/passwd
+smtp_sasl_security_options = noanonymous
+smtp_tls_security_level = encrypt
+smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt</code></pre></li>
+<li>Crea el fichero con la cuenta y la contraseña de aplicación, sin espacios:
+<pre data-fichero="/etc/postfix/sasl/passwd" data-lang="conf"><code>[smtp.gmail.com]:587  tucuenta@gmail.com:contraseña_de_aplicación</code></pre></li>
+<li>Que solo lo pueda leer root, conviértelo al formato de Postfix y reinicia:
+<pre data-lang="bash"><code>sudo chmod 600 /etc/postfix/sasl/passwd
+sudo postmap /etc/postfix/sasl/passwd
+sudo service postfix restart</code></pre></li>
+<li>Envía una prueba. Si no llega, mira en spam y en <code>/var/log/mail.log</code>.</li>
+</ol>
+<p>Con esto, el servidor de Gmail hace de <em>smart host</em>, como se cuenta en <a href="correo.html">Correo electrónico</a>.</p>
+</section>
+<section class="tema" data-corto="Con PowerShell" data-grupo="En Windows" data-grupo-texto="Las tareas programadas, desde la consola." data-resumen="Cuándo, qué y con qué opciones: crear, consultar y borrar tareas" id="windows">
+<h2>Scheduled Jobs en PowerShell</h2>
+<p class="intro">Son las tareas del Programador de Windows, pero creadas desde la consola. Se le puede dar un script o el código directamente, y el resultado de cada ejecución queda guardado como objeto.</p>
+<p>Se crean desde una consola de administrador, y cada usuario tiene las suyas. Hacen falta tres piezas: <b>cuándo</b>, <b>con qué opciones</b> y <b>qué</b>.</p>
+<pre data-lang="powershell"><code>$cuando = New-JobTrigger -Daily -At "4:15 AM"
+$opciones = New-ScheduledJobOption -RunElevated
+
+Register-ScheduledJob -Name "Copia" -FilePath "C:\scripts\copia.ps1" -Trigger $cuando -ScheduledJobOption $opciones</code></pre>
+<p>En lugar de un fichero se le puede dar el código:</p>
+<pre data-lang="powershell"><code>Register-ScheduledJob -Name "Fecha" -ScriptBlock { Get-Date } -Trigger $cuando</code></pre>
+<h3>Cuándo</h3>
+<table data-tapa="2" data-tapa-t="Tapar cuándo">
+<thead><tr><th><code>New-JobTrigger</code> con…</th><th>Cuándo</th></tr></thead>
+<tbody>
+<tr><td><code>-Once -At "1/20/2027 3:00 AM"</code></td><td>Una sola vez</td></tr>
+<tr><td><code>-Daily -At "4:15 AM"</code></td><td>Todos los días</td></tr>
+<tr><td><code>-Daily -DaysInterval 3 -At "4:15 AM"</code></td><td>Cada tres días</td></tr>
+<tr><td><code>-Weekly -DaysOfWeek Monday, Friday -At "23:00"</code></td><td>Los lunes y los viernes</td></tr>
+<tr><td><code>-AtLogOn -User alumno</code></td><td>Cuando inicia sesión ese usuario</td></tr>
+<tr><td><code>-AtStartup</code></td><td>Al arrancar el equipo</td></tr>
+</tbody>
+</table>
+<p>Para repetirla cada 5 minutos se combina <code>-Once</code> con un intervalo:</p>
+<pre data-lang="powershell"><code>$cuando = New-JobTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 5) -RepeatIndefinitely</code></pre>
+<h3>Opciones</h3>
+<table>
+<thead><tr><th><code>New-ScheduledJobOption</code> con…</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>-RunElevated</code></td><td>La ejecuta como administrador</td></tr>
+<tr><td><code>-RequireNetwork</code></td><td>Solo si hay red</td></tr>
+<tr><td><code>-HideInTaskScheduler</code></td><td>No sale en el Programador de tareas</td></tr>
+</tbody>
+</table>
+<h3>Consultar y borrar</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué hace">
+<thead><tr><th>Orden</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>Get-ScheduledJob</code></td><td>Las tareas que hay</td></tr>
+<tr><td><code>Get-Job</code></td><td>Las veces que se han ejecutado</td></tr>
+<tr><td><code>(Get-Job)[3].Output</code></td><td>Lo que salió en la cuarta ejecución</td></tr>
+<tr><td><code>Disable-ScheduledJob -Name "Copia"</code></td><td>La desactiva, sin borrarla</td></tr>
+<tr><td><code>Unregister-ScheduledJob -Name "Copia"</code></td><td>La borra</td></tr>
+</tbody>
+</table>
+<p>También se ven con ventanas, en el <b>Programador de tareas</b>: Microsoft, Windows, PowerShell, ScheduledJobs.</p>
+<div class="nota"><b>Abrir otra consola desde la que tienes.</b> Con otro usuario: <code>runas /user:nombre powershell</code>. Como administrador: <code>Start-Process powershell -Verb RunAs</code>.</div>
+</section>
+<section class="tema" data-corto="Prácticas y examen" data-grupo="Practicar" data-grupo-texto="Con mis respuestas y un test." data-resumen="Nueve ejercicios de cron, con lo que pasa de verdad, y las cuatro preguntas del examen" id="ejercicios">
+<h2>Prácticas y examen</h2>
+<p class="intro">Las tareas de root se escriben con <code>sudo crontab -e</code> y las tuyas, con <code>crontab -e</code>.</p>
+<h3>Práctica</h3>
+<section class="ejercicio" data-nivel="Básico" id="t-1">
+<h4><i>1</i> Reiniciar cada noche</h4>
+<p>Como root, reinicia el sistema todos los días a las 3:00.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>0 3 * * * /sbin/shutdown -r now</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="t-2">
+<h4><i>2</i> Vaciar <code>/tmp</code> los domingos</h4>
+<p>Los domingos a las 14:00, borra lo que hay dentro de <code>/tmp</code> sin borrar la carpeta. ¿Qué pasa si el equipo está apagado a esa hora?</p>
+<details><summary>Una pista</summary>
+<p><code>find</code> puede borrar lo que encuentra con <code>-delete</code>. Falta que no cuente la propia carpeta.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>0 14 * * 0 find /tmp -mindepth 1 -delete</code></pre>
+<p><code>-mindepth 1</code> se salta <code>/tmp</code>, que es el nivel 0. Si el equipo está apagado, no se borra nada hasta el domingo siguiente.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="t-3">
+<h4><i>3</i> Actualizar dos veces al mes</h4>
+<p>Los días 1 y 15, ejecuta <code>apt-get update</code> y después <code>apt-get dist-upgrade -y</code>. ¿Para qué es el <code>-y</code>? ¿Dónde se ve el resultado? ¿Cómo se evita que se guarde?</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>0 4 1,15 * * apt-get update &amp;&amp; apt-get dist-upgrade -y</code></pre>
+<ul>
+<li>El <code>-y</code> contesta que sí a todo. Sin él se quedaría esperando a que alguien confirmara.</li>
+<li>El resultado llega por correo a root. Se lee con <code>sudo mail</code>.</li>
+<li>Para no guardarlo, <code>&gt; /dev/null 2&gt;&amp;1</code> detrás de cada comando.</li>
+</ul>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="t-4">
+<h4><i>4</i> Apuntar la hora cada 5 minutos</h4>
+<p>Desde tu usuario, añade la fecha y la hora a <code>horacron.txt</code>, en tu carpeta personal.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>*/5 * * * * /bin/date &gt;&gt; /home/alumno/horacron.txt</code></pre>
+<pre class="terminal"><code>alumno@debian:~$ cat horacron.txt
+Wed Nov  4 12:45:05 CET 2026
+Wed Nov  4 12:50:01 CET 2026</code></pre>
+<p>Con <code>&gt;</code> en lugar de <code>&gt;&gt;</code>, solo quedaría la última.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="t-5">
+<h4><i>5</i> Prohibirle cron a un usuario</h4>
+<p>Haz que tu usuario no pueda editar su <code>crontab</code>. ¿Siguen ejecutándose las tareas que ya tenía? Después, bórraselas desde root.</p>
+<details><summary>Ver la solución</summary>
+<p>Se añade su nombre a <code>/etc/cron.deny</code>:</p>
+<pre class="terminal"><code>alumno@debian:~$ crontab -e
+You (alumno) are not allowed to use this program (crontab)</code></pre>
+<p><b>Sí siguen ejecutándose.</b> Lo que se le quita es el permiso para cambiarlas.</p>
+<p>Para borrarlas está <code>sudo crontab -u alumno -r</code>, pero hay que hacerlo <b>antes</b> de prohibírselo. Después, ni siquiera root puede usar <code>-u</code> con él:</p>
+<pre class="terminal"><code>alumno@debian:~$ sudo crontab -u alumno -l
+The user alumno cannot use this program (crontab)</code></pre>
+<p>Si ya es tarde, se borra su fichero de <code>/var/spool/cron/crontabs/</code>. Se comprueba con <code>sudo ls</code> sobre esa carpeta: solo tiene que quedar <code>root</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="t-6">
+<h4><i>6</i> Actualizar cada semana, con la carpeta de cron</h4>
+<p>Haz que <code>apt-get update</code> se ejecute cada semana usando la carpeta semanal. ¿Cuándo se va a ejecutar? ¿Lo hace cron?</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="/etc/cron.weekly/apt-update" data-lang="bash"><code>#!/bin/sh
+apt-get update</code></pre>
+<p>Con permiso de ejecución. Se comprueba sin ejecutarlo:</p>
+<pre class="terminal"><code>alumno@debian:~$ sudo chmod +x /etc/cron.weekly/apt-update
+alumno@debian:~$ sudo run-parts --test /etc/cron.weekly
+/etc/cron.weekly/apt-update
+/etc/cron.weekly/man-db</code></pre>
+<p>Según <code>/etc/crontab</code>, los domingos a las 6:47. En mi equipo no existe <code>/etc/anacrontab</code>, porque <code>anacron</code> no está instalado, así que lo hace cron y solo si el equipo está encendido a esa hora. Si estuviera instalado, lo haría él.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="t-7">
+<h4><i>7</i> Un correo con los ficheros modificados</h4>
+<p>Cada día a las 8:00, envía un correo con los ficheros de una carpeta que se han modificado en las últimas 24 horas. El asunto es <code>FICHEROS MODIFICADOS</code> y la fecha, como <code>2026-11-05</code>. Si no hay ninguno, no se envía nada.</p>
+<details><summary>Una pista</summary>
+<p><code>find -mtime -1</code> encuentra lo modificado hace menos de un día. Guárdalo en una variable y mira si está vacía.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="modificados.sh" data-lang="bash"><code>#!/bin/bash
+
+dir="/home"
+destino="ana@ejemplo.com"
+
+ficheros=$(find "$dir" -type f -mtime -1 2&gt;/dev/null)
+
+if [ -n "$ficheros" ]; then
+    echo "$ficheros" | /usr/bin/mail -s "FICHEROS MODIFICADOS $(date +%F)" "$destino"
+fi</code></pre>
+<p>El script está en <code>/usr/local/bin/</code>, y en el <code>crontab</code> de root:</p>
+<pre data-lang="bash"><code>0 8 * * * /usr/local/bin/modificados.sh</code></pre>
+<p>Meterlo en un script también evita el problema del <code>%</code>: dentro del <code>crontab</code>, <code>date +%F</code> habría que escribirlo <code>date +\%F</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="t-8">
+<h4><i>8</i> cron o anacron</h4>
+<p>¿En qué se diferencian? ¿Cuándo usarías cada uno?</p>
+<details><summary>Ver la respuesta</summary>
+<p>cron llega hasta el minuto y se elige el usuario, pero si el equipo está apagado la tarea se pierde. anacron trabaja por días y siempre como root, pero recupera lo que no se hizo al encender.</p>
+<p>cron, para servidores y tareas con hora fija. anacron, para portátiles y para lo que hay que hacer de vez en cuando sin que importe la hora, como copias o limpiezas.</p>
+</details>
+</section>
+<h3>Examen</h3>
+<section class="ejercicio" data-nivel="Importante" id="t-9">
+<h4><i>9</i> Apagar entre semana</h4>
+<p>Apaga el equipo a las 23:00 de lunes a viernes. ¿Qué fichero se modifica?</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>0 23 * * 1-5 /usr/sbin/poweroff</code></pre>
+<p>Con <code>sudo crontab -e</code> cambia <code>/var/spool/cron/crontabs/root</code>. Si lo haces sin <code>sudo</code>, cambia el de tu usuario.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="t-10">
+<h4><i>10</i> Si no hay red, reiníciala</h4>
+<p>Cada 15 minutos comprueba si hay conexión. Si no la hay, reinicia el servicio de red.</p>
+<details><summary>Una pista</summary>
+<p><code>||</code> ejecuta lo segundo solo si falla lo primero.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<p>En el <code>crontab</code> de root:</p>
+<pre data-lang="bash"><code>*/15 * * * * /usr/bin/ping -c 1 8.8.8.8 || /usr/bin/systemctl restart networking</code></pre>
+<p>Como es una tarea del sistema, también puede ir en un fichero de <code>/etc/cron.d/</code>. Ahí se añade el usuario:</p>
+<pre data-lang="bash"><code>*/15 * * * * root /usr/bin/ping -c 1 8.8.8.8 || /usr/bin/systemctl restart networking</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="t-11">
+<h4><i>11</i> Actualizar la lista de paquetes cada semana</h4>
+<p>Que se haga una vez a la semana, aunque el equipo se apague a menudo.</p>
+<details><summary>Ver la solución</summary>
+<p>Un script en <code>/etc/cron.weekly/</code>, con su primera línea y permiso de ejecución:</p>
+<pre data-fichero="/etc/cron.weekly/actualiza" data-lang="bash"><code>#!/bin/sh
+/usr/bin/apt-get -y update</code></pre>
+<p>Con <code>anacron</code> instalado, él se encarga de esa carpeta y no hay que tocar <code>/etc/anacrontab</code> ni calcular retrasos.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="t-12">
+<h4><i>12</i> Instalar algo al arrancar</h4>
+<p>Que al arrancar el equipo se instale el paquete <code>google-chrome-stable</code>.</p>
+<details><summary>Ver la solución</summary>
+<p>En el <code>crontab</code> de root, o con el usuario delante en <code>/etc/cron.d/</code>:</p>
+<pre data-lang="bash"><code>@reboot /usr/bin/apt-get -y install google-chrome-stable
+@reboot root /usr/bin/apt-get -y install google-chrome-stable</code></pre>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Test" data-resumen="Leer líneas de cron, escribirlas y la teoría" id="practica">
+<h2>Test</h2>
+<p class="intro">En las líneas que hay que escribir vale cualquier forma que signifique lo mismo.</p>
+<div class="practica" data-ejercicios="TEST" data-examen="15"></div>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+TEST: [
+  { t: "¿Cuándo se ejecuta?", i: "Lee la línea campo a campo.", x: [
+    ["`30 7 * * *`", ["Todos los días a las 7:30", "Cada 30 minutos desde las 7", "El día 30 a las 7", "Todos los días a las 19:30"], 0, ""],
+    ["`* 3 * * *`", ["Cada minuto, de las 3:00 a las 3:59", "Todos los días a las 3:00", "Cada 3 minutos", "Cada 3 horas"], 0, ""],
+    ["`0 14 * * 0`", ["Los domingos a las 14:00", "Todos los días a las 14:00", "El primer día del mes a las 14:00", "Los lunes a las 14:00"], 0, ""],
+    ["`0 4 1,15 * *`", ["Los días 1 y 15 de cada mes a las 4:00", "Del 1 al 15 a las 4:00", "En enero, el día 15 a las 4:00", "A la 1:04 y a las 15:04"], 0, ""],
+    ["`*/15 10-14 * * *`", ["Cada 15 minutos, de las 10:00 a las 14:45", "A las 10:15 y a las 14:15", "Cada 15 minutos, de las 10:00 a las 14:00", "Los días del 10 al 14, cada 15 minutos"], 0, "La hora 14 entra entera, hasta el minuto 45."],
+    ["`0 0 1 1 *`", ["El 1 de enero a medianoche", "Cada lunes a medianoche", "Cada primer día del mes", "Todos los días a la 1:01"], 0, ""],
+    ["`59 11 * 1-3 1-5`", ["A las 11:59, de lunes a viernes, de enero a marzo", "A las 11:59, del 1 al 5 de enero a marzo", "A las 11:59, de lunes a miércoles", "Cada 59 minutos, de enero a marzo"], 0, ""],
+    ["`@reboot`", ["Cada vez que arranca el sistema", "Una vez al día", "Cuando se apaga", "Cuando inicia sesión root"], 0, ""]
+  ] },
+  { t: "Teoría", i: "cron, anacron y el correo.", x: [
+    ["El equipo estaba apagado a la hora de una tarea de cron. ¿Qué pasa?", ["Esa vez no se ejecuta", "Se ejecuta al encenderlo", "Se ejecuta una hora después", "Se borra la tarea"], 0, ""],
+    ["¿Qué campo tienen las líneas de `/etc/crontab` que no tienen las de `crontab -e`?", ["El usuario", "El año", "El retraso", "El nombre de la tarea"], 0, ""],
+    ["¿Con qué orden cambias las tareas de tu usuario?", ["`crontab -e`", "`nano /etc/crontab`", "`cron -e`", "`crontab -r`"], 0, ""],
+    ["¿Qué hace `crontab -r`?", ["Borra todas las tareas", "Las vuelve a cargar", "Las ejecuta ahora", "Las enseña"], 0, ""],
+    ["¿Por qué se escriben rutas completas en cron?", ["Porque no carga el `PATH` del usuario", "Porque va más rápido", "Porque lo ejecuta root", "Porque los comandos cortos están prohibidos"], 0, ""],
+    ["¿Adónde va lo que escribe en pantalla una tarea de cron?", ["Al correo del usuario de la tarea", "A la terminal que esté abierta", "A `/tmp`", "Se pierde siempre"], 0, "Si no hay correo instalado o rediriges la salida, no llega a ningún sitio."],
+    ["Tu usuario está en `/etc/cron.deny`. ¿Qué pasa con las tareas que ya tenía?", ["Se siguen ejecutando, pero no puede cambiarlas", "Se borran", "Se paran hasta que salga del fichero", "Las pasa a ejecutar root"], 0, ""],
+    ["¿Qué es lo mínimo que se puede poner en anacron?", ["Un día", "Un minuto", "Una hora", "Una semana"], 0, ""],
+    ["¿Para qué sirve el retraso en `/etc/anacrontab`?", ["Para que no se ejecute todo a la vez al arrancar", "Para esperar a que alguien inicie sesión", "Para repetir la tarea si falla", "Para elegir la hora del día"], 0, ""],
+    ["¿Quién ejecuta las tareas de anacron?", ["root", "El usuario que las crea", "El que se escriba en la línea", "El primero que inicie sesión"], 0, ""],
+    ["`mail` no puede hacer una cosa y `mutt` sí. ¿Cuál?", ["Enviar ficheros adjuntos", "Poner un asunto", "Enviar a varias direcciones", "Leer el cuerpo de un fichero"], 0, ""],
+    ["En PowerShell, ¿qué indica `New-JobTrigger`?", ["Cuándo se ejecuta la tarea", "Qué se ejecuta", "Quién la ejecuta", "Dónde se guarda el resultado"], 0, ""],
+    ["¿Y qué devuelve `Get-Job`?", ["Las veces que se han ejecutado las tareas", "Las tareas programadas", "Los procesos del sistema", "Las tareas desactivadas"], 0, "Las tareas que hay se ven con `Get-ScheduledJob`."]
+  ] },
+  { t: "Escríbela tú", i: "Solo los cinco campos, sin el comando.", cmd: [
+    ["Todos los días a las 3:00", ["0 3 * * *"], ""],
+    ["Cada 10 minutos", ["*/10 * * * *"], ""],
+    ["De lunes a viernes a las 23:00", ["0 23 * * 1-5"], ""],
+    ["Los domingos a las 14:00", ["0 14 * * 0"], ""],
+    ["El día 1 de cada mes a las 6:30", ["30 6 1 * *"], ""],
+    ["Cada hora, en punto", ["0 * * * *"], ""],
+    ["Los lunes, miércoles y viernes a las 8:15", ["15 8 * * 1,3,5"], ""],
+    ["Cada 5 minutos, solo entre las 9:00 y las 13:59", ["*/5 9-13 * * *"], ""],
+    ["El 25 de diciembre a las 0:00", ["0 0 25 12 *"], ""],
+    ["A las 12:00 y a las 20:00, todos los días", ["0 12,20 * * *"], ""]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+<script>
+/* Dos líneas de cron valen lo mismo si encajan con los mismos minutos, horas, días y meses */
+PRACTICA.canon = c => {
+  const N = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 }, M = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+  const L = [[0, 59], [0, 23], [1, 31], [1, 12], [0, 7]], f = c.trim().toLowerCase().split(/\s+/);
+  if (f.length < 5) return c;
+  return f.slice(0, 5).map((x, i) => {
+    const s = {}, num = v => (i === 4 && v in N ? N[v] : i === 3 && M.indexOf(v) >= 0 ? M.indexOf(v) + 1 : +v);
+    x.split(',').forEach(p => {
+      const [r, paso] = p.split('/'), [a, b] = r === '*' ? L[i] : r.split('-').map(num), fin = b === undefined ? (paso ? L[i][1] : a) : b;
+      if (!(a >= L[i][0] && fin <= L[i][1])) { s.mal = 1; return; }
+      for (let k = a; k <= fin; k += +paso || 1) s[i === 4 ? k % 7 : k] = 1;
+    });
+    return Object.keys(s).sort((a, b) => a - b).join();
+  }).join(' ');
+};
+</script>
+</body>
+</html>

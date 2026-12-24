@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="aso">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PowerShell, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Administración de sistemas operativos: cmdlets, ayuda, variables, arrays, objetos, tuberías, parámetros, condiciones, bucles y funciones en PowerShell, con las seis prácticas resueltas y test.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="powershell">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>PowerShell</h1>
+    <p class="intro">De la primera orden a los scripts con funciones: la teoría con ejemplos cortos y las seis prácticas del tema, resueltas. El script del examen tiene su propia página, <a href="powershell-integrity.html">Integrity en PowerShell</a>.</p>
+  </header>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="La consola y la ayuda" data-grupo="Teoría" data-grupo-texto="De la consola a los scripts con funciones." data-resumen="Cmdlets, alias, las dos versiones y cómo leer la ayuda" id="consola">
+<h2>La consola y la ayuda</h2>
+<p class="intro">Es la consola de Windows pensada para administrar y automatizar. Siguen valiendo los comandos de siempre, como <code>ipconfig</code> o <code>ping</code>, y además tiene los suyos.</p>
+<p>Los comandos propios se llaman <em>cmdlets</em> y todos tienen la misma forma: un verbo, un guion y un nombre. <code>Get-Process</code>, <code>Set-LocalUser</code>, <code>Remove-Item</code>. Da igual escribirlos en mayúsculas o en minúsculas.</p>
+<p>Estas cuatro líneas hacen lo mismo:</p>
+<pre data-lang="powershell"><code>Get-Process -Name lsass    # entera
+gps -Name lsass            # con el alias del cmdlet
+gps -n lsass               # con el parámetro recortado
+gps l*s                    # sin el nombre del parámetro, y con un comodín</code></pre>
+<p>Los scripts se guardan con la extensión <code>.ps1</code>. El 1 es de la primera versión del motor y se ha quedado por compatibilidad.</p>
+<h3>Las dos versiones</h3>
+<table>
+<thead><tr><th></th><th>Windows PowerShell</th><th>PowerShell</th></tr></thead>
+<tbody>
+<tr><td>Versiones</td><td>De la 1 a la 5.1</td><td>De la 6 en adelante</td></tr>
+<tr><td>¿Viene con Windows?</td><td>Sí</td><td>No, se instala aparte</td></tr>
+<tr><td>Dónde funciona</td><td>Solo en Windows</td><td>En Windows, Linux y macOS</td></tr>
+<tr><td>Código</td><td>Cerrado</td><td>Abierto</td></tr>
+<tr><td>Cmdlets</td><td>Más, porque tiene los que solo sirven en Windows</td><td>Le faltan algunos</td></tr>
+<tr><td>Novedades</td><td>Solo parches de seguridad</td><td>Aquí es donde se añade todo</td></tr>
+</tbody>
+</table>
+<p><code>$PSVersionTable</code> dice cuál estás usando. Si en <code>PSEdition</code> pone <code>Desktop</code> es la de Windows, y si pone <code>Core</code>, la otra.</p>
+<h3>Pedir ayuda</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué enseña">
+<thead><tr><th>Orden</th><th>Qué enseña</th></tr></thead>
+<tbody>
+<tr><td><code>Get-Help Get-Process</code></td><td>La ayuda básica. Es lo mismo que <code>help Get-Process</code> o <code>Get-Process -?</code></td></tr>
+<tr><td><code>Get-Help Get-Process -Examples</code></td><td>Solo los ejemplos</td></tr>
+<tr><td><code>Get-Help Get-Process -Detailed</code></td><td>Los parámetros, explicados, y los ejemplos</td></tr>
+<tr><td><code>Get-Help Get-Process -Full</code></td><td>Todo</td></tr>
+<tr><td><code>Get-Help Get-Process -Online</code></td><td>La de Internet, que está al día</td></tr>
+<tr><td><code>Get-Help alias</code></td><td>Todo lo que lleva esa palabra</td></tr>
+<tr><td><code>Get-Command</code></td><td>Todos los comandos: alias, cmdlets y funciones</td></tr>
+<tr><td><code>Get-Alias dir</code></td><td>Qué hay detrás de un alias</td></tr>
+</tbody>
+</table>
+<p>La ayuda no viene completa. Se descarga con <code>Update-Help</code>, desde una consola abierta como administrador.</p>
+<h3>Leer la sintaxis</h3>
+<pre class="nocopy"><code>Get-EventLog [-LogName] &lt;string&gt; [[-InstanceId] &lt;Int64[]&gt;] [-Newest &lt;int&gt;] [&lt;CommonParameters&gt;]</code></pre>
+<table>
+<thead><tr><th>Se escribe</th><th>Qué significa</th></tr></thead>
+<tbody>
+<tr><td><code>-Nombre &lt;tipo&gt;</code></td><td>Obligatorio. Si no lo pones, te lo pregunta</td></tr>
+<tr><td><code>[-Nombre &lt;tipo&gt;]</code></td><td>Opcional</td></tr>
+<tr><td><code>[-Nombre] &lt;tipo&gt;</code></td><td>Posicional: puedes poner solo el valor, si está en su sitio</td></tr>
+<tr><td><code>[[-Nombre] &lt;tipo&gt;]</code></td><td>Las dos cosas: opcional y posicional</td></tr>
+<tr><td><code>&lt;string[]&gt;</code></td><td>Admite varios valores, separados por comas</td></tr>
+<tr><td><code>[&lt;CommonParameters&gt;]</code></td><td>Los parámetros que tienen todos los cmdlets</td></tr>
+</tbody>
+</table>
+<p>Si el comando sale dos veces, son dos <b>conjuntos de parámetros</b>. Hay que elegir uno y no mezclarlo con el otro.</p>
+</section>
+<section class="tema" data-corto="Variables y textos" data-resumen="El dólar, las comillas, los caracteres especiales, los números y el valor de verdad" id="variables">
+<h2>Variables y textos</h2>
+<p class="intro">Se crean al darles un valor. El <code>$</code> se pone siempre, también al crearlas, y los espacios alrededor del <code>=</code> dan igual.</p>
+<pre class="terminal"><code>PS&gt; $nombre = "Ana"
+PS&gt; echo "Hola, $nombre"
+Hola, Ana
+PS&gt; echo 'Hola, $nombre'
+Hola, $nombre</code></pre>
+<h3>Las comillas</h3>
+<table>
+<thead><tr><th>Se escribe</th><th>Qué pasa</th></tr></thead>
+<tbody>
+<tr><td><code>"texto"</code></td><td>Las variables se cambian por su valor</td></tr>
+<tr><td><code>'texto'</code></td><td>Se queda tal cual</td></tr>
+<tr><td><code>"dice ""hola"""</code></td><td>Una comilla doble dentro de comillas dobles: se escribe dos veces</td></tr>
+<tr><td><code>'dice ''hola'''</code></td><td>Lo mismo con las simples</td></tr>
+</tbody>
+</table>
+<h3>El acento grave</h3>
+<p>Es el carácter de escape, lo que en Bash es la barra <code>\</code>.</p>
+<table data-tapa="2" data-tapa-t="Tapar qué hace">
+<thead><tr><th>Se escribe</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>`n</code></td><td>Salto de línea</td></tr>
+<tr><td><code>`t</code></td><td>Tabulador</td></tr>
+<tr><td><code>`"</code></td><td>Una comilla, sin cerrar el texto</td></tr>
+<tr><td><code>`$</code></td><td>Un dólar, sin que empiece una variable</td></tr>
+</tbody>
+</table>
+<div class="trampa"><b>La variable pegada a otro texto.</b> <code>"$uno_$dos"</code> no enseña las dos. El guion bajo puede formar parte de un nombre, así que PowerShell busca una variable <code>$uno_</code>, que no existe, y no pone nada. Hay que cortar el nombre: <code>"$uno`_$dos"</code> o <code>"$($uno)_$dos"</code>.</div>
+<h3>Lo que va dentro de <code>$( )</code></h3>
+<p>En un texto solo se sustituyen las variables sueltas. Para una propiedad, una posición de un array o una cuenta, hace falta <code>$( )</code>:</p>
+<pre class="terminal"><code>PS&gt; $dias = @("Lunes", "Martes")
+PS&gt; echo "Hoy es $($dias[0]) y quedan $(5 - 1)"
+Hoy es Lunes y quedan 4</code></pre>
+<h3>Números</h3>
+<pre class="terminal"><code>PS&gt; 1gb + 500mb
+1598029824
+PS&gt; 0xFE4A
+65098
+PS&gt; [char]65
+A</code></pre>
+<ul>
+<li>Entiende <code>kb</code>, <code>mb</code>, <code>gb</code> y <code>tb</code> pegados al número.</li>
+<li><code>0x</code> delante es hexadecimal, y <code>3141592653e-9</code> es notación científica.</li>
+<li>Con el tipo entre corchetes se convierte un valor: <code>[int]"5"</code>, <code>[char]65</code>.</li>
+</ul>
+<div class="trampa"><b><code>echo $n1 + $n2</code> no suma.</b> Enseña tres cosas, una debajo de otra: el primer número, un <code>+</code> y el segundo. Hay que ponerlo entre paréntesis, <code>echo ($n1 + $n2)</code>, o guardar antes el resultado en una variable.</div>
+<h3>Verdadero y falso</h3>
+<table>
+<thead><tr><th>Cuenta como verdadero</th><th>Cuenta como falso</th></tr></thead>
+<tbody>
+<tr><td><code>$true</code></td><td><code>$false</code> y <code>$null</code></td></tr>
+<tr><td>Cualquier número que no sea 0</td><td><code>0</code></td></tr>
+<tr><td>Un texto con algo</td><td>Un texto vacío</td></tr>
+</tbody>
+</table>
+<p>Por eso <code>if (-not $cuenta)</code> sirve para saber si no se ha encontrado nada.</p>
+<h3>Comentarios</h3>
+<pre data-lang="powershell"><code># Una línea
+&lt;# Varias
+   líneas #&gt;</code></pre>
+</section>
+<section class="tema" data-corto="Arrays y hashtables" data-resumen="Listas por posición, listas con nombre y XML" id="listas">
+<h2>Arrays y hashtables</h2>
+<p class="intro">Un array guarda valores por posición, empezando en 0. Un hashtable los guarda con un nombre.</p>
+<pre class="terminal"><code>PS&gt; $dias = @("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+PS&gt; $dias[0]
+Lunes
+PS&gt; $dias[-1]
+Domingo
+PS&gt; $dias[-1..-2]
+Domingo
+Sábado
+PS&gt; $dias.Length
+7</code></pre>
+<table data-tapa="2" data-tapa-t="Tapar qué devuelve">
+<thead><tr><th>Se escribe</th><th>Qué devuelve</th></tr></thead>
+<tbody>
+<tr><td><code>$dias[0]</code></td><td>El primero</td></tr>
+<tr><td><code>$dias[-1]</code></td><td>El último</td></tr>
+<tr><td><code>$dias[0..4]</code></td><td>Los cinco primeros</td></tr>
+<tr><td><code>$dias[0,3]</code></td><td>El primero y el cuarto</td></tr>
+<tr><td><code>$dias</code></td><td>Todos</td></tr>
+<tr><td><code>$dias.Length</code></td><td>Cuántos hay</td></tr>
+<tr><td><code>$dias + "festivo"</code></td><td>Un array nuevo, con uno más al final</td></tr>
+</tbody>
+</table>
+<p>En un mismo array se pueden mezclar tipos: <code>@(1, "dos", 3.14)</code>. Y puede tener arrays dentro, que es como se hace una tabla:</p>
+<pre class="terminal"><code>PS&gt; $tabla = @( ("a","b","c"), ("d","e","f") )
+PS&gt; $tabla[1][0]
+d</code></pre>
+<h3>Hashtables</h3>
+<pre data-lang="powershell"><code>$colores = @{ rojo = "#ff0000"; azul = "#0000ff" }
+$colores["verde"] = "#00ff00"          # añade uno
+$colores["agua marina"] = "#00ffff"    # con espacios, siempre entre comillas
+
+$colores["rojo"]     # las dos formas de leerlo
+$colores.rojo
+
+$colores.Keys        # los nombres
+$colores.Values      # los valores
+$colores.Count       # cuántos hay</code></pre>
+<p>No tienen un orden: <code>Keys</code> los puede dar en cualquiera.</p>
+<h3>XML</h3>
+<p>Con <code>[xml]</code> delante, un texto en XML se recorre con puntos, como cualquier objeto:</p>
+<pre class="terminal"><code>PS&gt; $agenda = [xml]"&lt;agenda&gt;&lt;persona tipo='amigo'&gt;&lt;nombre&gt;Eva&lt;/nombre&gt;&lt;/persona&gt;&lt;persona tipo='jefe'&gt;&lt;nombre&gt;Leo&lt;/nombre&gt;&lt;/persona&gt;&lt;/agenda&gt;"
+PS&gt; $agenda.agenda.persona[1].nombre
+Leo
+PS&gt; $agenda.agenda.persona[0].tipo
+amigo</code></pre>
+</section>
+<section class="tema" data-corto="Objetos y tuberías" data-resumen="Propiedades, métodos, qué hay dentro de un objeto y cómo filtrarlo" id="objetos">
+<h2>Objetos y tuberías</h2>
+<p class="intro">Es la gran diferencia con Bash. Un comando no devuelve texto, devuelve objetos, aunque en pantalla se vean como texto. No hay que recortar columnas: se pide el dato por su nombre.</p>
+<pre class="terminal"><code>PS&gt; $texto = "  hello:hola:ciao  "
+PS&gt; $texto.Length
+19
+PS&gt; $texto.Trim()
+hello:hola:ciao
+PS&gt; $texto.Trim().Split(":")
+hello
+hola
+ciao</code></pre>
+<ul>
+<li>Una <b>propiedad</b> es un dato y se escribe sin paréntesis: <code>.Length</code>.</li>
+<li>Un <b>método</b> hace algo y siempre lleva paréntesis: <code>.Trim()</code>.</li>
+<li>Se pueden encadenar, y también pedir directamente a un comando si lo metes entre paréntesis: <code>(Get-Date).Year</code>.</li>
+</ul>
+<h3>Qué hay dentro de un objeto</h3>
+<table>
+<thead><tr><th>Orden</th><th>Qué dice</th></tr></thead>
+<tbody>
+<tr><td><code>$x.GetType()</code></td><td>De qué tipo es</td></tr>
+<tr><td><code>$x | Get-Member</code></td><td>Qué propiedades y qué métodos tiene</td></tr>
+<tr><td><code>$x | Format-List *</code></td><td>Las propiedades, con sus valores</td></tr>
+</tbody>
+</table>
+<p>Un ejemplo con la fecha:</p>
+<pre data-lang="powershell"><code>$hoy = Get-Date
+$hoy.DayOfWeek               # el día de la semana
+$hoy.DayOfYear               # qué día del año es
+$hoy.AddDays(30)             # la fecha dentro de 30 días
+$hoy.ToShortDateString()     # solo la fecha, sin la hora</code></pre>
+<p>Si el comando devuelve varios objetos, el resultado es un array. <code>(Get-Process).GetType()</code> dice <code>Object[]</code>, y <code>(Get-Process)[0].GetType()</code> dice <code>Process</code>.</p>
+<h3>La tubería</h3>
+<p>Con <code>|</code>, lo que sale de un comando entra en el siguiente. Lo que pasa por ella son objetos enteros.</p>
+<table data-tapa="2" data-tapa-t="Tapar qué hace">
+<thead><tr><th>Detrás de la tubería</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>Select-Object Name, Enabled</code></td><td>Se queda con esas <b>columnas</b></td></tr>
+<tr><td><code>Where-Object { $_.Enabled -eq $false }</code></td><td>Se queda con las <b>filas</b> que cumplen la condición</td></tr>
+<tr><td><code>ForEach-Object { … }</code></td><td>Hace algo con cada una</td></tr>
+<tr><td><code>Format-Table</code> y <code>Format-List</code></td><td>Lo enseña en tabla o en lista</td></tr>
+<tr><td><code>Format-Wide</code></td><td>Solo los nombres, en columnas</td></tr>
+<tr><td><code>Export-Csv f.csv</code></td><td>Lo guarda en un CSV</td></tr>
+<tr><td><code>Export-Clixml f.xml</code></td><td>Lo guarda en un XML</td></tr>
+<tr><td><code>Out-File f.txt</code></td><td>Guarda lo que se vería en la pantalla</td></tr>
+<tr><td><code>Out-Host -Paging</code></td><td>Lo enseña por páginas</td></tr>
+<tr><td><code>Select-String "texto"</code></td><td>Se queda con las líneas que llevan ese texto</td></tr>
+</tbody>
+</table>
+<div class="clave"><b><code>$_</code> es el elemento que está pasando.</b> Dentro de las llaves de <code>Where-Object</code> y de <code>ForEach-Object</code>, <code>$_</code> va valiendo cada uno de los objetos. Para mirar un dato suyo: <code>$_.Name</code>.</div>
+<pre data-lang="powershell"><code>Get-Process | Where-Object { $_.Handles -gt 500 } | Select-Object ProcessName, Handles
+Get-Process | ForEach-Object { Write-Host $_.Name -ForegroundColor Cyan }</code></pre>
+<h3>Parámetros que tienen todos</h3>
+<table data-tapa="2" data-tapa-t="Tapar para qué sirve">
+<thead><tr><th>Parámetro</th><th>Para qué sirve</th></tr></thead>
+<tbody>
+<tr><td><code>-ErrorAction</code></td><td>Qué hacer si hay un error</td></tr>
+<tr><td><code>-ErrorVariable e</code></td><td>Guardar los errores en <code>$e</code></td></tr>
+<tr><td><code>-WarningAction</code> y <code>-WarningVariable</code></td><td>Lo mismo con los avisos</td></tr>
+<tr><td><code>-OutVariable s</code></td><td>Guardar la salida en <code>$s</code>, además de enseñarla</td></tr>
+<tr><td><code>-Verbose</code></td><td>Contar lo que va haciendo</td></tr>
+<tr><td><code>-Debug</code></td><td>Mensajes de depuración</td></tr>
+</tbody>
+</table>
+<p>Valores de <code>-ErrorAction</code>:</p>
+<table>
+<thead><tr><th>Valor</th><th>Qué pasa cuando hay un error</th></tr></thead>
+<tbody>
+<tr><td><code>Continue</code></td><td>Se enseña y sigue. Es lo normal</td></tr>
+<tr><td><code>SilentlyContinue</code></td><td>Sigue sin enseñarlo</td></tr>
+<tr><td><code>Stop</code></td><td>Se para</td></tr>
+<tr><td><code>Inquire</code></td><td>Pregunta qué hacer</td></tr>
+<tr><td><code>Ignore</code></td><td>Como si no hubiera pasado, no queda ni registrado</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Operadores" data-resumen="Cuentas, textos, comparaciones y cómo saber si algo ha fallado" id="operadores">
+<h2>Operadores</h2>
+<p class="intro">Las comparaciones no usan <code>&lt;</code> ni <code>&gt;</code>, sino un guion y unas letras: <code>-eq</code>, <code>-gt</code>, <code>-lt</code>.</p>
+<h3>Cuentas</h3>
+<table>
+<thead><tr><th>Operador</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>+</code></td><td>Suma números, pega textos y une arrays o hashtables</td></tr>
+<tr><td><code>-</code> <code>*</code> <code>/</code></td><td>Resta, multiplica y divide</td></tr>
+<tr><td><code>%</code></td><td>El resto de la división</td></tr>
+<tr><td><code>+=</code> <code>-=</code> <code>*=</code> <code>/=</code> <code>%=</code></td><td>Hacen la cuenta y la guardan en la misma variable</td></tr>
+</tbody>
+</table>
+<p>El <code>*</code> también repite textos y arrays:</p>
+<pre class="terminal"><code>PS&gt; "hola" * 3
+holaholahola</code></pre>
+<h3>Textos</h3>
+<pre class="terminal"><code>PS&gt; "Hola mundo" -replace "o", "0"
+H0la mund0
+PS&gt; "Hello World" -replace "(.*) (.*)", '$2 $1'
+World Hello
+PS&gt; "a:b" -split ":"
+a
+b
+PS&gt; "a", "b" -join ", "
+a, b</code></pre>
+<p><code>-replace</code> y <code>-split</code> trabajan con expresiones regulares. Lo que va entre paréntesis se recupera después con <code>$1</code>, <code>$2</code>… Ahí las comillas tienen que ser simples, para que PowerShell no crea que son variables.</p>
+<h3>Comparaciones</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué comprueba">
+<thead><tr><th>Operador</th><th>Qué comprueba</th></tr></thead>
+<tbody>
+<tr><td><code>-eq</code> <code>-ne</code></td><td>Que son iguales, o distintos</td></tr>
+<tr><td><code>-gt</code> <code>-ge</code></td><td>Mayor, o mayor o igual</td></tr>
+<tr><td><code>-lt</code> <code>-le</code></td><td>Menor, o menor o igual</td></tr>
+<tr><td><code>-like</code> <code>-notlike</code></td><td>Que encaja con comodines: <code>*</code>, <code>?</code>, <code>[a-c]</code></td></tr>
+<tr><td><code>-match</code> <code>-notmatch</code></td><td>Que encaja con una expresión regular</td></tr>
+<tr><td><code>$x -in $lista</code></td><td>Que el valor está en la lista</td></tr>
+<tr><td><code>$lista -contains $x</code></td><td>Lo mismo, al revés</td></tr>
+<tr><td><code>-is</code> <code>-isnot</code></td><td>Que es de ese tipo: <code>5 -is [int]</code></td></tr>
+</tbody>
+</table>
+<p>Se combinan con <code>-and</code>, <code>-or</code> y <code>-xor</code>, y se niegan con <code>-not</code> o <code>!</code>.</p>
+<div class="trampa"><b>Un array a la izquierda.</b> <code>$lista -eq "Ana"</code> no contesta sí o no: devuelve los elementos que son iguales a <code>Ana</code>. Para saber si está, usa <code>-contains</code> o <code>-in</code>.</div>
+<h3>¿Ha ido bien?</h3>
+<table>
+<thead><tr><th>Variable</th><th>Qué guarda</th></tr></thead>
+<tbody>
+<tr><td><code>$?</code></td><td><code>True</code> si el último comando ha ido bien y <code>False</code> si no</td></tr>
+<tr><td><code>$LASTEXITCODE</code></td><td>El número con el que ha terminado el último programa externo o script</td></tr>
+</tbody>
+</table>
+<p>Desde un script se sale con <code>exit</code> y un número: <code>exit 0</code> si todo ha ido bien y otro si no.</p>
+</section>
+<section class="tema" data-corto="Parámetros de un script" data-resumen="Permitir los scripts, los argumentos sin nombre, Param y las validaciones" id="parametros">
+<h2>Parámetros de un script</h2>
+<p class="intro">Se pueden recoger por posición, como en Bash, o darles un nombre y un tipo y dejar que PowerShell los compruebe.</p>
+<h3>Permiso para ejecutar scripts</h3>
+<p>Windows viene con los scripts bloqueados. Desde una consola de administrador:</p>
+<pre class="terminal"><code>PS&gt; Get-ExecutionPolicy
+Restricted
+PS&gt; Set-ExecutionPolicy Unrestricted
+PS&gt; Get-ExecutionPolicy
+Unrestricted</code></pre>
+<p>Después se ejecutan poniendo <code>.\</code> delante: <code>.\saluda.ps1</code>.</p>
+<h3>Sin nombre</h3>
+<p>Llegan en el array <code>$args</code>. El primero es <code>$args[0]</code>.</p>
+<pre data-fichero="saluda.ps1" data-lang="powershell"><code>Write-Host "Hola, $($args[0]) y $($args[1])"</code></pre>
+<pre class="terminal"><code>PS&gt; .\saluda.ps1 Ana Leo
+Hola, Ana y Leo</code></pre>
+<h3>Con nombre</h3>
+<p><code>Param</code> tiene que ser lo primero del script. Antes solo puede haber comentarios.</p>
+<pre class="explicado" data-fichero="limpia.ps1" data-lang="powershell">Param(
+    [Switch]$Todo,          § Un interruptor. Vale `$true` si lo escribes y `$false` si no.
+    [Int]$Dias = 30,        § Un número. Si no lo pasas, vale 30.
+    [String]$Carpeta,       § Un texto.
+    [String[]]$Usuarios,    § Varios textos, separados por comas.
+    [DateTime]$Desde        § Una fecha.
+)
+
+Write-Host "Todo: $Todo"
+Write-Host "Días: $Dias"
+Write-Host "Usuarios: $Usuarios"</pre>
+<pre class="terminal"><code>PS&gt; .\limpia.ps1 -Todo -Usuarios ana,leo
+Todo: True
+Días: 30
+Usuarios: ana leo</code></pre>
+<h3>Validarlos</h3>
+<p>Encima de cada parámetro se escriben las reglas que tiene que cumplir:</p>
+<table data-tapa="2" data-tapa-t="Tapar qué exige">
+<thead><tr><th>Se escribe</th><th>Qué exige</th></tr></thead>
+<tbody>
+<tr><td><code>[Parameter(Mandatory)]</code></td><td>Es obligatorio. Si falta, lo pregunta</td></tr>
+<tr><td><code>[ValidateNotNullOrEmpty()]</code></td><td>No puede venir vacío</td></tr>
+<tr><td><code>[ValidateRange(18, 99)]</code></td><td>Un número entre esos dos</td></tr>
+<tr><td><code>[ValidateSet("rojo", "verde")]</code></td><td>Uno de esos valores</td></tr>
+<tr><td><code>[Alias("num1")]</code></td><td>Nada: le da otro nombre al parámetro</td></tr>
+</tbody>
+</table>
+<pre data-fichero="registra.ps1" data-lang="powershell"><code>Param(
+    [Parameter(Mandatory)]
+    [String]$Nombre,
+
+    [ValidateRange(18, 99)]
+    [Int]$Edad = 18,
+
+    [ValidateSet("rojo", "verde", "azul")]
+    [String]$Color = "azul"
+)
+
+Write-Host "$Nombre, $Edad años, $Color"</code></pre>
+<pre class="terminal"><code>PS&gt; .\registra.ps1 -Nombre Eva -Color verde
+Eva, 18 años, verde</code></pre>
+<p>Si un valor no cumple, el script <b>no llega a empezar</b>: PowerShell enseña el error. Pasa lo mismo si no se puede convertir al tipo, como un texto en un <code>[Int]</code>.</p>
+</section>
+<section class="tema" data-corto="Condiciones y bucles" data-resumen="if, switch, for, foreach, while, break, etiquetas y funciones" id="control">
+<h2>Condiciones, bucles y funciones</h2>
+<p class="intro">Las llaves son obligatorias, aunque dentro haya una sola línea.</p>
+<h3>if</h3>
+<pre data-lang="powershell"><code>$edad = 20
+if ($edad -lt 18) {
+    "Menor"
+} elseif ($edad -lt 65) {
+    "Adulto"
+} else {
+    "Jubilado"
+}</code></pre>
+<h3>switch</h3>
+<p>Compara un valor con varias opciones. <code>default</code> se ejecuta si no encaja ninguna, y el resultado se puede guardar en una variable:</p>
+<pre class="terminal"><code>PS&gt; $n = 2
+PS&gt; $dia = switch ($n) { 1 { "Lunes" } 2 { "Martes" } default { "Otro" } }
+PS&gt; $dia
+Martes</code></pre>
+<p>Tres cosas que no hace el <code>case</code> de Bash:</p>
+<table>
+<thead><tr><th>Se escribe</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>switch -Wildcard ($aviso) { "Error*" { … } }</code></td><td>Compara con comodines</td></tr>
+<tr><td><code>switch -Regex ($aviso) { "^Error" { … } }</code></td><td>Compara con expresiones regulares</td></tr>
+<tr><td><code>switch ($array) { … }</code></td><td>Pasa por todas las opciones cada elemento del array</td></tr>
+</tbody>
+</table>
+<h3>Bucles</h3>
+<div class="columnas anchas">
+<div><h4>for</h4>
+<pre data-lang="powershell"><code>for ($i = 0; $i -lt 3; $i++) {
+    "Vuelta $i"
+}</code></pre>
+</div>
+<div><h4>foreach</h4>
+<pre data-lang="powershell"><code>foreach ($u in Get-LocalUser) {
+    $u.Name
+}</code></pre>
+</div>
+<div><h4>while</h4>
+<pre data-lang="powershell"><code>$orden = ""
+while ($orden -ne "salir") {
+    $orden = Read-Host "Orden"
+}</code></pre>
+</div>
+<div><h4>ForEach-Object</h4>
+<pre data-lang="powershell"><code>"Ana", "Leo" | ForEach-Object {
+    "Hola, $_"
+}</code></pre>
+</div>
+</div>
+<div class="nota"><b><code>foreach</code> y <code>ForEach-Object</code> no son lo mismo.</b> El primero es un bucle y le pone nombre a la variable: <code>$u</code>. El segundo es un cmdlet que va detrás de una tubería, y ahí el elemento es <code>$_</code>.</div>
+<h3>Salir antes</h3>
+<ul>
+<li><code>break</code> termina el bucle.</li>
+<li><code>continue</code> salta a la vuelta siguiente.</li>
+</ul>
+<p>Con un bucle dentro de otro, <code>break</code> solo sale del de dentro. Para salir del de fuera se le pone una etiqueta:</p>
+<pre data-fichero="fechas.ps1" data-lang="powershell"><code>:meses for ($mes = 1; $mes -le 12; $mes++) {
+    for ($dia = 1; $dia -le 30; $dia++) {
+        if ($dia -eq 15 -and $mes -eq 4) {
+            break meses
+        }
+    }
+}
+Write-Host "Parado el $dia del $mes"</code></pre>
+<pre class="terminal"><code>PS&gt; .\fechas.ps1
+Parado el 15 del 4</code></pre>
+<p>La etiqueta lleva dos puntos al ponerla y no los lleva en el <code>break</code>.</p>
+<h3>Funciones</h3>
+<div class="columnas anchas">
+<div><h4>Con <code>$args</code></h4>
+<pre data-lang="powershell"><code>function suma {
+    $args[0] + $args[1]
+}
+suma 5 10</code></pre>
+</div>
+<div><h4>Con nombre</h4>
+<pre data-lang="powershell"><code>function total {
+    param([Int]$Precio, [Int]$Extra)
+    $Precio + $Extra
+}
+total -Precio 1000 -Extra 38</code></pre>
+</div>
+</div>
+<div class="trampa"><b>Se llaman sin paréntesis ni comas.</b> Como cualquier otro comando: <code>suma 5 10</code>. Si escribes <code>suma(5, 10)</code>, le llega un solo parámetro, que es un array con los dos números.</div>
+</section>
+<section class="tema" data-corto="Prácticas de consola" data-grupo="Prácticas" data-grupo-texto="Las seis prácticas del tema, con mis respuestas." data-resumen="Ayuda, variables, arrays, objetos y tuberías: catorce ejercicios para hacer en la consola" id="ej-consola">
+<h2>Prácticas de consola</h2>
+<p class="intro">Ábrete una consola y pruébalos antes de mirar la solución.</p>
+<h3>PowerShell y la ayuda</h3>
+<section class="ejercicio" data-nivel="Básico" id="p-1">
+<h4><i>1</i> ¿Qué versión tienes?</h4>
+<p>Averigua la versión y si es la de Windows o la multiplataforma.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="powershell"><code>$PSVersionTable</code></pre>
+<p>En mi Windows 10 sale <code>PSVersion</code> 5.1 y <code>PSEdition</code> <code>Desktop</code>. En Linux, instalado desde el repositorio de Microsoft, se abre con <code>pwsh</code> y la edición es <code>Core</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="p-2">
+<h4><i>2</i> La ayuda de un cmdlet</h4>
+<p>De <code>Get-Alias</code>: enseña su ayuda, solo los ejemplos y la ayuda completa. Después, todas las páginas que hablan de alias y todas las que existen.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="powershell"><code>Update-Help                     # como administrador, la primera vez
+Get-Help Get-Alias
+Get-Help Get-Alias -Examples
+Get-Help Get-Alias -Full
+Get-Help alias
+Get-Help *</code></pre>
+<p>Si no se ha descargado, la propia ayuda avisa de que solo enseña una parte.</p>
+</details>
+</section>
+<h3>Variables y tipos de datos</h3>
+<section class="ejercicio" data-nivel="Básico" id="p-3">
+<h4><i>3</i> Dos variables en una línea</h4>
+<p>Guarda <code>hola</code> en <code>prueba1</code> y <code>adios</code> en <code>prueba2</code>. Enséñalas en la misma línea, primero separadas por un espacio y después por <code>_</code>. Guarda lo último en <code>prueba3</code>.</p>
+<details><summary>Una pista</summary>
+<p>Con el <code>_</code> hay truco: puede ser parte del nombre de una variable.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre class="terminal"><code>PS&gt; $prueba1 = "hola"
+PS&gt; $prueba2 = "adios"
+PS&gt; echo "$prueba1 $prueba2"
+hola adios
+PS&gt; $prueba3 = "$prueba1`_$prueba2"
+PS&gt; echo $prueba3
+hola_adios</code></pre>
+<p>Sin el acento grave solo sale <code>adios</code>. Y sin comillas, <code>echo $prueba1 $prueba2</code> pone cada una en su línea.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="p-4">
+<h4><i>4</i> Comillas, líneas y tabuladores</h4>
+<p>Guarda en una variable <code>hola"adios</code>. En otra, tres nombres, cada uno en su línea. En otra, dos saludos con un tabulador en medio.</p>
+<details><summary>Ver la solución</summary>
+<pre class="terminal"><code>PS&gt; $prueba4 = 'hola"adios'
+PS&gt; echo $prueba4
+hola"adios
+PS&gt; $prueba5 = "alumno1`nalumno2`nalumno3"
+PS&gt; echo $prueba5
+alumno1
+alumno2
+alumno3
+PS&gt; $prueba6 = "Hola`tDon Pepito`nHola`tDon José"
+PS&gt; echo $prueba6
+Hola	Don Pepito
+Hola	Don José</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="p-5">
+<h4><i>5</i> El nombre y el valor</h4>
+<p>Con <code>$prueba1</code> valiendo <code>hola</code>, enseña este texto: <code>El contenido de la variable $prueba1 es hola</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre class="terminal"><code>PS&gt; $prueba1 = "hola"
+PS&gt; echo "El contenido de la variable `$prueba1 es $prueba1"
+El contenido de la variable $prueba1 es hola</code></pre>
+<p>El primer dólar lleva delante el acento grave para que se quede como está.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="p-6">
+<h4><i>6</i> Sumar números y tamaños</h4>
+<p>Suma <code>5</code> y <code>3.3333</code>, que están en dos variables. Después guarda en <code>tam</code> la suma de 1 GB y 500 MB.</p>
+<details><summary>Ver la solución</summary>
+<pre class="terminal"><code>PS&gt; $n1 = 5
+PS&gt; $n2 = 3.3333
+PS&gt; $suma = $n1 + $n2
+PS&gt; echo $suma
+8.3333
+PS&gt; $tam = 1gb + 500mb
+PS&gt; echo $tam
+1598029824</code></pre>
+<p>En un Windows en español el decimal sale con coma, <code>8,3333</code>, pero al escribirlo en el código siempre es un punto.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="p-7">
+<h4><i>7</i> Los días de la semana</h4>
+<p>Con los siete días en un array, enseña el primero, el último, los cinco primeros y los dos últimos.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="powershell"><code>$dow = @("Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo")
+$dow[0]
+$dow[-1]
+$dow[0..4]
+$dow[-1..-2]</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="p-8">
+<h4><i>8</i> El horario</h4>
+<p>Haz un array en el que cada posición sea un día y tenga dentro sus asignaturas. ¿Qué hay el martes a quinta hora? Después, un hashtable con cuántas horas de ASO hay cada día.</p>
+<details><summary>Ver la solución</summary>
+<pre class="terminal"><code>PS&gt; $horario = @( ("ASO","ASO","IAW","IAW","SRI","SRI"), ("ASO","ASO","IAW","SRI","SRI","SAD"), ("ASO","IoT","IoT","SAD","SAD","SGBD") )
+PS&gt; $horario[1][4]
+SRI
+PS&gt; $horasASO = @{ "Lunes" = 2; "Martes" = 2; "Miércoles" = 1 }
+PS&gt; $horasASO["martes"]
+2</code></pre>
+<p>El martes es la posición 1 y la quinta hora, la 4, porque se cuenta desde 0. En el hashtable da igual escribir <code>martes</code> o <code>Martes</code>.</p>
+</details>
+</section>
+<h3>Objetos y tuberías</h3>
+<section class="ejercicio" data-nivel="Importante" id="p-9">
+<h4><i>9</i> Un texto es un objeto</h4>
+<p>Con <code>"  hello:hola:ciao:oli  "</code> en una variable: su tipo, qué se puede hacer con él, cuánto mide, cómo queda sin los espacios de los lados, con las <code>h</code> cambiadas por <code>XXX</code>, y partido por los dos puntos.</p>
+<details><summary>Ver la solución</summary>
+<pre class="terminal"><code>PS&gt; $prueba1 = "  hello:hola:ciao:oli  "
+PS&gt; $prueba1.GetType().Name
+String
+PS&gt; $prueba1.Length
+23
+PS&gt; $prueba1.Trim()
+hello:hola:ciao:oli
+PS&gt; $prueba1.Replace("h", "XXX")
+  XXXello:XXXola:ciao:oli
+PS&gt; $prueba1.Trim().Split(":")
+hello
+hola
+ciao
+oli</code></pre>
+<p>La lista de todo lo que tiene sale con <code>$prueba1 | Get-Member</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="p-10">
+<h4><i>10</i> Las cuentas del equipo</h4>
+<p>Guarda en una variable todas las cuentas locales. ¿De qué tipo es? Enseña las dos primeras, y si la primera está habilitada. Después, todas las cuentas solo con el nombre y si están habilitadas, y por último solo las que no lo están.</p>
+<details><summary>Una pista</summary>
+<p><code>Select-Object</code> elige columnas y <code>Where-Object</code>, filas.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre class="terminal"><code>PS&gt; $usuarios = Get-LocalUser
+PS&gt; $usuarios.GetType().Name
+Object[]
+PS&gt; $usuarios[0].GetType().Name
+LocalUser
+PS&gt; $usuarios[0].Enabled
+False
+PS&gt; Get-LocalUser | Select-Object Name, Enabled
+Name          Enabled
+----          -------
+Administrador   False
+alumno           True
+Invitado        False
+redes            True
+PS&gt; Get-LocalUser | Where-Object { $_.Enabled -eq $false }
+Name          Enabled Description
+----          ------- -----------
+Administrador   False Cuenta de administración del equipo
+Invitado        False Cuenta para invitados</code></pre>
+<p>Es un array de objetos <code>LocalUser</code>, y las dos primeras cuentas se piden con <code>$usuarios[0,1]</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="p-11">
+<h4><i>11</i> ¿Qué es <code>dir</code>?</h4>
+<p>¿Qué cmdlet se ejecuta al escribir <code>dir</code>? ¿Y <code>ls</code>? Enseña una carpeta larga por páginas.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="powershell"><code>Get-Alias dir
+Get-Alias ls
+dir C:\Windows | Out-Host -Paging</code></pre>
+<p>Los dos son alias de <code>Get-ChildItem</code>, que devuelve objetos <code>DirectoryInfo</code> para las carpetas y <code>FileInfo</code> para los ficheros.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="p-12">
+<h4><i>12</i> Un fichero por dentro</h4>
+<p>Crea <code>prueba.txt</code> con algo dentro. Usando <code>dir</code> sobre él, saca su extensión, su nombre sin extensión, la carpeta en la que está y si se puede escribir. Después cópialo a <code>prueba2.txt</code>, en la misma carpeta, y borra el primero.</p>
+<details><summary>Una pista</summary>
+<p><code>(dir prueba.txt)</code> es un objeto. Pregúntale a <code>Get-Member</code> qué sabe hacer.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-lang="powershell"><code>"Hola, esto es una prueba" | Out-File prueba.txt
+
+(dir prueba.txt).Extension         # .txt
+(dir prueba.txt).BaseName          # prueba
+(dir prueba.txt).DirectoryName
+(dir prueba.txt).IsReadOnly        # False: se puede escribir
+
+$carpeta = (dir prueba.txt).DirectoryName
+(dir prueba.txt).CopyTo((Join-Path $carpeta "prueba2.txt"))
+(dir prueba.txt).Delete()</code></pre>
+<p><code>CopyTo</code> necesita la ruta completa de destino, y <code>Join-Path</code> la monta con la barra en su sitio.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="p-13">
+<h4><i>13</i> Buscar en un fichero</h4>
+<p>Enseña el contenido del fichero <code>hosts</code> de Windows. Después, solo las líneas que tienen <code>102</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="powershell"><code>Get-Content C:\Windows\System32\drivers\etc\hosts
+Get-Content C:\Windows\System32\drivers\etc\hosts | Select-String "102"</code></pre>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Prácticas con scripts" data-resumen="Sumar, ordenar, la ficha de un usuario, un menú y los grupos de una cuenta" id="ej-scripts">
+<h2>Prácticas con scripts</h2>
+<p class="intro">De tres líneas a un menú con siete opciones. Los que tocan cuentas hay que ejecutarlos como administrador, y mejor en una máquina virtual.</p>
+<div class="nota"><b>Si las tildes salen mal,</b> como <code>contraseÃ±a</code>, guarda el script en el Bloc de notas con la codificación <b>UTF-8 con BOM</b>. Le pasa a la versión 5.1.</div>
+<h3>Parámetros</h3>
+<section class="ejercicio" data-nivel="Básico" id="s-1">
+<h4><i>1</i> Sumar tres números</h4>
+<p>Recibe tres números sin nombre, los guarda en <code>p1</code>, <code>p2</code> y <code>p3</code> y enseña la suma.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="sumando.ps1" data-lang="powershell"><code>$p1 = $args[0]
+$p2 = $args[1]
+$p3 = $args[2]
+
+Write-Host "La suma es: $($p1 + $p2 + $p3)"</code></pre>
+<pre class="terminal"><code>PS&gt; .\sumando.ps1 5 10 20
+La suma es: 35</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="s-2">
+<h4><i>2</i> Sumar, con nombres y obligatorios</h4>
+<p>Cambia el anterior: los parámetros se llaman <code>n1</code>, <code>n2</code> y <code>n3</code>, son números, también se pueden llamar <code>num1</code>, <code>num2</code> y <code>num3</code>, y hay que pasarlos todos.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="sumando2.ps1" data-lang="powershell"><code>Param(
+    [Parameter(Mandatory)]
+    [Alias("num1")]
+    [Int]$n1,
+
+    [Parameter(Mandatory)]
+    [Alias("num2")]
+    [Int]$n2,
+
+    [Parameter(Mandatory)]
+    [Alias("num3")]
+    [Int]$n3
+)
+
+Write-Host "La suma es: $($n1 + $n2 + $n3)"</code></pre>
+<pre class="terminal"><code>PS&gt; .\sumando2.ps1 5 10 20
+La suma es: 35
+PS&gt; .\sumando2.ps1 -n1 5 -n2 10 -n3 20
+La suma es: 35
+PS&gt; .\sumando2.ps1 -num1 5 -num2 10 -num3 20
+La suma es: 35</code></pre>
+<p>Si falta alguno, no da un error: lo pide por teclado antes de empezar.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="s-3">
+<h4><i>3</i> Cinco parámetros distintos</h4>
+<p>Recibe <code>FileName</code>, que es un texto obligatorio; <code>MD5</code> y <code>DestinationPath</code>, que son textos; <code>URL</code>, de tipo URI, y <code>ForceDownload</code>, un interruptor. Enseña lo que vale cada uno.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="comprueba.ps1" data-lang="powershell"><code>Param(
+    [Parameter(Mandatory)]
+    [String]$FileName,
+
+    [String]$MD5,
+
+    [Uri]$URL,
+
+    [Switch]$ForceDownload,
+
+    [String]$DestinationPath
+)
+
+Write-Host "FileName: $FileName"
+Write-Host "MD5: $MD5"
+Write-Host "URL: $URL"
+Write-Host "ForceDownload: $ForceDownload"
+Write-Host "DestinationPath: $DestinationPath"</code></pre>
+<pre class="terminal"><code>PS&gt; .\comprueba.ps1 -FileName integrity.ps1 -URL https://www.example.com -ForceDownload
+FileName: integrity.ps1
+MD5:
+URL: https://www.example.com/
+ForceDownload: True
+DestinationPath:</code></pre>
+<p>Con <code>-URL "http://"</code> ni siquiera empieza: eso no es una dirección válida y no se puede convertir a <code>Uri</code>.</p>
+</details>
+</section>
+<h3>Condiciones</h3>
+<section class="ejercicio" data-nivel="Básico" id="s-4">
+<h4><i>4</i> Dos números en orden</h4>
+<p>Recibe dos números y los enseña de menor a mayor.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="aordenar.ps1" data-lang="powershell"><code>$n1 = $args[0]
+$n2 = $args[1]
+
+if ($n1 -le $n2) {
+    Write-Host "$n1 $n2"
+} else {
+    Write-Host "$n2 $n1"
+}</code></pre>
+<pre class="terminal"><code>PS&gt; .\aordenar.ps1 6 8
+6 8
+PS&gt; .\aordenar.ps1 8 6
+6 8</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="s-5">
+<h4><i>5</i> La ficha de un usuario</h4>
+<p>Recibe el nombre de una cuenta. Si quien lo ejecuta no es administrador, avisa y termina con 1. Si la cuenta no existe, avisa y termina con 2. Si todo va bien, enseña su nombre, el último acceso, el último cambio de contraseña, si está <b>deshabilitada</b> y su SID.</p>
+<details><summary>Una pista</summary>
+<p><code>net session</code> solo funciona como administrador. Mira con qué código termina.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="usuario.ps1" data-lang="powershell"><code>$usuario = $args[0]
+
+# net session solo funciona como administrador
+net session &gt; $null 2&gt;&amp;1
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Tienes que ser administrador"
+    exit 1
+}
+
+$cuenta = Get-LocalUser -Name $usuario -ErrorAction SilentlyContinue
+if (-not $cuenta) {
+    Write-Host "El usuario $usuario no existe"
+    exit 2
+}
+
+Write-Host "Nombre: $($cuenta.Name)"
+Write-Host "Último acceso: $($cuenta.LastLogon)"
+Write-Host "Último cambio de contraseña: $($cuenta.PasswordLastSet)"
+Write-Host "Deshabilitada: $(-not $cuenta.Enabled)"
+Write-Host "SID: $($cuenta.SID)"</code></pre>
+<pre class="terminal"><code>PS&gt; .\usuario.ps1 admin
+El usuario admin no existe
+PS&gt; .\usuario.ps1 redes
+Nombre: redes
+Último acceso: 11/22/2026 15:32:00
+Último cambio de contraseña: 09/22/2026 23:21:32
+Deshabilitada: False
+SID: S-1-5-21-1-2-3-1002</code></pre>
+<p>La cuenta tiene la propiedad <code>Enabled</code>, que es justo lo contrario de lo que se pide: por eso el <code>-not</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="s-6">
+<h4><i>6</i> Un menú para la cuenta</h4>
+<p>Amplía el anterior. Después de la ficha, pregunta qué hacer: habilitar o deshabilitar la cuenta, cambiar la contraseña, que la contraseña no caduque, que la cuenta no caduque, cambiarle el nombre, meterla en un grupo o sacarla de uno.</p>
+<details><summary>Una pista</summary>
+<p>Los cmdlets tienen el nombre que esperas: <code>Enable-LocalUser</code>, <code>Rename-LocalUser</code>, <code>Add-LocalGroupMember</code>…</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="usuario_plus.ps1" data-lang="powershell"><code>$usuario = $args[0]
+
+net session &gt; $null 2&gt;&amp;1
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Tienes que ser administrador"
+    exit 1
+}
+
+$cuenta = Get-LocalUser -Name $usuario -ErrorAction SilentlyContinue
+if (-not $cuenta) {
+    Write-Host "El usuario $usuario no existe"
+    exit 2
+}
+
+Write-Host "Nombre: $($cuenta.Name)"
+Write-Host "Último acceso: $($cuenta.LastLogon)"
+Write-Host "Último cambio de contraseña: $($cuenta.PasswordLastSet)"
+Write-Host "Deshabilitada: $(-not $cuenta.Enabled)"
+Write-Host "SID: $($cuenta.SID)"
+
+Write-Host ""
+Write-Host "1) Habilitar o deshabilitar la cuenta"
+Write-Host "2) Cambiar la contraseña"
+Write-Host "3) Que la contraseña no caduque"
+Write-Host "4) Que la cuenta no caduque"
+Write-Host "5) Cambiarle el nombre"
+Write-Host "6) Añadirla a un grupo"
+Write-Host "7) Sacarla de un grupo"
+$opcion = Read-Host "Elige una opción"
+
+switch ($opcion) {
+    1 {
+        if ($cuenta.Enabled) {
+            Disable-LocalUser -Name $usuario
+        } else {
+            Enable-LocalUser -Name $usuario
+        }
+    }
+    2 {
+        $clave = Read-Host "Nueva contraseña" -AsSecureString
+        Set-LocalUser -Name $usuario -Password $clave
+    }
+    3 { Set-LocalUser -Name $usuario -PasswordNeverExpires $true }
+    4 { Set-LocalUser -Name $usuario -AccountNeverExpires }
+    5 {
+        $nuevo = Read-Host "Nuevo nombre"
+        Rename-LocalUser -Name $usuario -NewName $nuevo
+    }
+    6 {
+        $grupo = Read-Host "Nombre del grupo"
+        Add-LocalGroupMember -Group $grupo -Member $usuario
+    }
+    7 {
+        $grupo = Read-Host "Nombre del grupo"
+        Remove-LocalGroupMember -Group $grupo -Member $usuario
+    }
+    default { Write-Host "Esa opción no está en el menú" }
+}</code></pre>
+<ul>
+<li><code>-AsSecureString</code> esconde lo que se teclea y lo guarda cifrado, que es como lo quiere <code>Set-LocalUser</code>.</li>
+<li><code>-PasswordNeverExpires</code> espera <code>$true</code> o <code>$false</code>. <code>-AccountNeverExpires</code> es un interruptor y se pone solo.</li>
+</ul>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="s-7">
+<h4><i>7</i> ¿Fichero o directorio?</h4>
+<p>Recibe una ruta. Si no existe, avisa y termina con 1. Si existe pero es un directorio, también. Si es un fichero, enseña <code>Hola!</code>.</p>
+<details><summary>Una pista</summary>
+<p><code>Test-Path</code> tiene un parámetro <code>-PathType</code>, que vale <code>Leaf</code> o <code>Container</code>.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="probarruta.ps1" data-lang="powershell"><code>$ruta = $args[0]
+
+if (-not (Test-Path $ruta)) {
+    Write-Host "La ruta no existe"
+    exit 1
+}
+
+if (Test-Path $ruta -PathType Container) {
+    Write-Host "La ruta es un directorio"
+    exit 1
+}
+
+Write-Host "Hola!"</code></pre>
+<p>Los paréntesis de <code>-not (Test-Path $ruta)</code> hacen falta: primero se ejecuta el comando y después se le da la vuelta al resultado.</p>
+</details>
+</section>
+<h3>Bucles</h3>
+<section class="ejercicio" data-nivel="Clave" id="s-8">
+<h4><i>8</i> Los grupos de un usuario</h4>
+<p>Recibe el nombre de una cuenta y enseña a qué grupos pertenece.</p>
+<details><summary>Una pista</summary>
+<p>La cuenta no sabe en qué grupos está. Hay que recorrer todos los grupos y mirar si está entre sus miembros.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="buscar_grupos.ps1" data-lang="powershell"><code>$usuario = $args[0]
+
+$cuenta = Get-LocalUser -Name $usuario -ErrorAction SilentlyContinue
+if (-not $cuenta) {
+    Write-Host "El usuario $usuario no existe"
+    exit 1
+}
+
+Write-Host "Grupos de $($usuario):"
+
+foreach ($grupo in Get-LocalGroup) {
+    $miembros = Get-LocalGroupMember -Group $grupo.Name -ErrorAction SilentlyContinue
+
+    foreach ($miembro in $miembros) {
+        if ($miembro.Name -like "*\$usuario") {
+            Write-Host $grupo.Name
+        }
+    }
+}
+
+exit 0</code></pre>
+<pre class="terminal"><code>PS&gt; .\buscar_grupos.ps1 redes
+Grupos de redes:
+Administradores
+Usuarios</code></pre>
+<ul>
+<li>El nombre de cada miembro lleva delante el del equipo, <code>EQUIPO\redes</code>. Por eso se compara con <code>-like</code> y un <code>*</code>.</li>
+<li><code>$($usuario):</code> lleva los paréntesis para que los dos puntos no se tomen como parte de la variable.</li>
+</ul>
+</details>
+</section>
+<h3>El examen</h3>
+<p>Un script que guarda el MD5 y el tamaño de todos los ficheros de una carpeta y luego dice cuáles han cambiado. Está explicado línea a línea en <a href="powershell-integrity.html">Integrity en PowerShell</a>, con una comparación con Bash.</p>
+</section>
+<section class="tema" data-corto="Test" data-grupo="Repaso" data-grupo-texto="Un test para comprobar que lo tienes." data-resumen="Qué sale en pantalla, qué hace cada operador y órdenes para escribir" id="repaso">
+<h2>Test</h2>
+<p class="intro">Mezcla preguntas de opciones con órdenes que hay que escribir. Escríbelas antes de mirar la respuesta.</p>
+<div class="practica" data-ejercicios="TEST" data-examen="20"></div>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+TEST: [
+  { t: "Qué sale en pantalla", i: "Piénsalo antes de mirar las opciones.", x: [
+    ["`$nombre` vale `Ana`. ¿Qué sale con `echo 'Hola, $nombre'`?", ["`Hola, $nombre`", "`Hola, Ana`", "`Hola,`", "Un error"], 0, "Entre comillas simples no se sustituye nada."],
+    ["`$a` vale `hola` y `$b` vale `adios`. ¿Qué sale con `echo \"$a_$b\"`?", ["`adios`", "`hola_adios`", "`hola`", "`$a_adios`"], 0, "Busca una variable `$a_`, que no existe. Se arregla cortando el nombre con el acento grave."],
+    ["`\"ja\" * 3`", ["`jajaja`", "Un error", "`ja3`", "`ja ja ja`"], 0, ""],
+    ["`@(10, 20, 30, 40)[-1..-2]`", ["`40` y `30`", "`30` y `40`", "`10` y `20`", "`40`"], 0, "Los negativos cuentan desde el final, y salen en el orden en que se piden."],
+    ["`echo \"2 + 3 es $(2 + 3)\"`", ["`2 + 3 es 5`", "`5 es 5`", "`2 + 3 es 2 + 3`", "`2 + 3 es $(2 + 3)`"], 0, "Solo se calcula lo que va dentro de `$( )`."],
+    ["`\"a-b-c\".Split(\"-\").Length`", ["`3`", "`5`", "`1`", "`a`"], 0, "`Split` devuelve un array, y se pregunta cuántos elementos tiene."],
+    ["`1gb / 1mb`", ["`1024`", "`1000`", "`1gb`", "`0`"], 0, ""],
+    ["`\"informe.txt\" -like \"*.pdf\"`", ["`False`", "`True`", "`informe`", "Un error"], 0, ""],
+    ["`-not \"\"`", ["`True`", "`False`", "Nada", "Un error"], 0, "Un texto vacío cuenta como falso, y `-not` le da la vuelta."],
+    ["`1..5 | Where-Object { $_ -gt 3 }`", ["`4` y `5`", "`3`, `4` y `5`", "`1`, `2` y `3`", "`True`"], 0, ""],
+    ["`for ($i = 0; $i -lt 5; $i++) { if ($i -eq 2) { continue }; if ($i -eq 4) { break }; $i }`", ["`0`, `1` y `3`", "`0`, `1`, `2` y `3`", "`0` y `1`", "`0`, `1`, `3` y `4`"], 0, "El 2 se salta, y al llegar al 4 se acaba."],
+    ["`$h = @{ a = 1; b = 2 }; $h.b + $h[\"a\"]`", ["`3`", "`21`", "`b a`", "`2 1`"], 0, ""]
+  ] },
+  { t: "Teoría", i: "Conceptos que conviene tener claros.", x: [
+    ["¿Qué forma tiene el nombre de un cmdlet?", ["Verbo-Nombre", "Nombre-Verbo", "Nombre.Verbo", "nombre_verbo"], 0, ""],
+    ["¿Qué edición de PowerShell trae Windows?", ["`Desktop`, la 5.1", "`Core`, la 7", "`Core`, la 5.1", "Ninguna, siempre se instala aparte"], 0, ""],
+    ["Quieres solo las columnas `Name` y `Enabled`. ¿Qué pones detrás de la tubería?", ["`Select-Object Name, Enabled`", "`Where-Object Name, Enabled`", "`Select-String Name, Enabled`", "`Get-Member Name, Enabled`"], 0, "`Select-Object` elige columnas y `Where-Object`, filas."],
+    ["Dentro de `Where-Object { … }`, ¿qué es `$_`?", ["El objeto que está pasando en ese momento", "El último error", "El primer parámetro del script", "El array completo"], 0, ""],
+    ["¿Cómo sabes qué propiedades y métodos tiene un objeto?", ["Pasándolo por `Get-Member`", "Con `Get-Help` y su nombre", "Con `.ToString()`", "Con `Get-Command`"], 0, ""],
+    ["¿Qué operador comprueba si un número es mayor o igual que otro?", ["`-ge`", "`-gt`", "`>=`", "`-le`"], 0, ""],
+    ["`$lista` es un array. ¿Cómo compruebas si contiene `Ana`?", ["`$lista -contains \"Ana\"`", "`$lista -eq \"Ana\"`", "`$lista -is \"Ana\"`", "`$lista.Ana`"], 0, "Con `-eq` devuelve los elementos iguales, no un sí o un no."],
+    ["Un comando puede fallar y no quieres ver el error. ¿Qué le añades?", ["`-ErrorAction SilentlyContinue`", "`-ErrorAction Stop`", "`-Verbose`", "`-ErrorVariable`"], 0, ""],
+    ["¿Dónde va el bloque `Param`?", ["Al principio del script, solo con comentarios delante", "Al final", "Dentro del primer `if`", "En cualquier sitio"], 0, ""],
+    ["¿Qué pasa si no pasas un parámetro que tiene `[Parameter(Mandatory)]`?", ["PowerShell lo pide por teclado", "El script sigue y vale vacío", "El script termina con 0", "Toma el valor de `$args`"], 0, ""],
+    ["¿Cuánto vale un `[Switch]` que no has escrito?", ["`$false`", "`$true`", "Un texto vacío", "Da un error"], 0, ""],
+    ["Hay un bucle dentro de otro. ¿Cómo sales de los dos desde el de dentro?", ["Con una etiqueta en el de fuera y `break` con su nombre", "Con `break`", "Con `continue`", "Con dos `break` seguidos"], 0, ""],
+    ["¿Cómo se llama a la función `suma` con 5 y 10?", ["`suma 5 10`", "`suma(5, 10)`", "`suma(5)(10)`", "`$suma 5 10`"], 0, ""],
+    ["¿Qué diferencia hay entre `$?` y `$LASTEXITCODE`?", ["El primero es verdadero o falso y el segundo, un número", "Ninguna", "El primero es un número y el segundo, un texto", "El segundo solo existe en Linux"], 0, ""],
+    ["`Get-ExecutionPolicy` contesta `Restricted`. ¿Qué significa?", ["Que no se puede ejecutar ningún script", "Que solo puede ejecutarlos el administrador", "Que solo se ejecutan de uno en uno", "Que la consola está bloqueada"], 0, ""]
+  ] },
+  { t: "Escríbelo tú", i: "Una sola línea. Da igual que uses mayúsculas, comillas simples o el alias.", cmd: [
+    ["Enseña la ayuda de `Get-Process`, solo con los ejemplos", ["Get-Help Get-Process -Examples", "Get-Help -Examples Get-Process"], ""],
+    ["Di qué cmdlet se esconde detrás de `ls`", ["Get-Alias ls"], ""],
+    ["Enseña las propiedades y los métodos de `$hoy`", ["$hoy | Get-Member"], ""],
+    ["Enseña las cuentas locales que no están habilitadas", ["Get-LocalUser | Where-Object { $_.Enabled -eq $false }", "Get-LocalUser | Where-Object { -not $_.Enabled }", "Get-LocalUser | Where-Object { !$_.Enabled }", "Get-LocalUser | Where-Object { $_.Enabled -ne $true }"], "`$_` es cada cuenta."],
+    ["Guarda en `procesos.csv` todos los procesos", ["Get-Process | Export-Csv procesos.csv", "Get-Process | Export-Csv -Path procesos.csv"], ""],
+    ["Comprueba si `C:\\datos` existe y es una carpeta", ["Test-Path C:\\datos -PathType Container", "Test-Path -PathType Container C:\\datos"], "Con `Leaf` comprobaría que es un fichero."],
+    ["Enseña solo la extensión del fichero `foto.jpg`", ["(dir foto.jpg).Extension", "(Get-Item foto.jpg).Extension"], ""],
+    ["Saca el año de la fecha de hoy", ["(Get-Date).Year"], ""],
+    ["Declara el parámetro `Dias`, un número entero que vale 30 si no se pasa (solo su línea, dentro de `Param`)", ["[Int]$Dias = 30", "[Int]$Dias=30"], ""],
+    ["Recorre los elementos de `$lista` con la variable `$x` (solo la línea del bucle, hasta la llave)", ["foreach ($x in $lista) {", "foreach ($x in $lista)"], ""],
+    ["Termina el script con el código 2", ["exit 2"], ""]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+<script>
+/* Da igual cómo se escriba mientras sea la misma orden: mayúsculas, comillas, espacios y alias */
+PRACTICA.canon = c => {
+  const A = { gci: 'get-childitem', dir: 'get-childitem', ls: 'get-childitem', gps: 'get-process', ps: 'get-process', where: 'where-object', '?': 'where-object', select: 'select-object', gal: 'get-alias', help: 'get-help', epcsv: 'export-csv', gm: 'get-member', glu: 'get-localuser' };
+  return c.toLowerCase().replace(/['"“”]/g, '').replace(/\s*([|{}(),=])\s*/g, '$1').replace(/\s+/g, ' ')
+    .replace(/(^|[|({])([\w?]+)(?=[ )|}]|$)/g, (m, a, b) => a + (A[b] || b)).replace(/ -(name|path|property|filterscript)(?= )/g, '').trim();
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Andrés T. López, sistemas y redes</title>
+<meta name="description" content="Portfolio de Andrés T. López, estudiante de 2.º de ASIR: proyectos de sistemas, redes y seguridad, y apuntes de clase.">
+<meta name="theme-color" content="#05080f">
+<!-- Cuando tengas dominio, quita los guiones de abajo y pon el tuyo (ver LEEME.md)
+<link rel="canonical" href="https://TU-DOMINIO/">
+<meta property="og:url" content="https://TU-DOMINIO/">
+<meta property="og:image" content="https://TU-DOMINIO/assets/vista-previa.jpg">
+-->
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:locale" content="es_ES">
+<meta property="og:title" content="Andrés T. López, sistemas y redes">
+<meta property="og:description" content="Proyectos de sistemas, redes y seguridad de un estudiante de 2.º de ASIR, y apuntes de clase.">
+<link rel="alternate" hreflang="es" href="index.html">
+<link rel="alternate" hreflang="en" href="en.html">
+<link rel="icon" href="assets/icono-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="assets/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icono-180.png">
+<script src="assets/tema.js"></script>
+<link rel="stylesheet" href="assets/letras.css">
+<link rel="stylesheet" href="assets/base.css">
+<link rel="stylesheet" href="assets/portada.css">
+</head>
+<body>
+<a class="salto" href="#proyectos">Saltar al contenido</a>
+<header class="barra" id="barra">
+  <a class="marca" href="#portada">Andrés T. López</a>
+  <nav aria-label="Secciones">
+    <a href="#proyectos">Proyectos</a>
+    <a href="#habilidades">Habilidades</a>
+    <a href="#apuntes">Apuntes</a>
+    <a href="#sobre-mi">Sobre mí</a>
+    <a href="#contacto">Contacto</a>
+    <a class="idioma" href="en.html" lang="en" hreflang="en">English</a>
+  </nav>
+</header>
+
+<main>
+<section id="portada" aria-label="Presentación">
+  <div id="halo" aria-hidden="true"></div>
+  <canvas id="sombra" aria-hidden="true"></canvas>
+  <canvas id="cielo" aria-hidden="true"></canvas>
+  <div id="mundo"></div>
+  <div class="bajo">
+    <div class="intro">
+      <h1><b>Hola, soy <br>Andrés T. López.</b> Monto servidores y redes, y hago que sigan en pie.</h1>
+      <p id="busco">Estudio 2.º de ASIR y busco prácticas o primer empleo en sistemas.</p>
+    </div>
+    <!-- Para enlazar tu CV: guarda el PDF junto a este archivo y añade <a href="cv.pdf">Descargar CV</a> -->
+    <p class="acciones"><a class="btn" href="#proyectos"><span>Ver proyectos</span></a><a class="btn otro" href="#apuntes"><span>Apuntes</span></a></p>
+    <div class="juego">
+      <p id="pista">Haz clic en un planeta, arrástralo o lanza un cometa.</p>
+      <button id="pausa" type="button">Pausar</button>
+    </div>
+  </div>
+  <aside id="panel" aria-live="polite"></aside>
+</section>
+
+<!-- ====== PROYECTOS ======
+     Cada proyecto es un <li>. Para añadir uno, copia un bloque entero y cambia los textos.
+     data-areas   planetas en los que sale: sistemas redes virtualizacion seguridad servicios automatizacion datos
+     estado       En curso, Terminado o En preparación. Al terminar uno, cambia la palabra y añade su enlace:
+                  <p><a href="https://github.com/tu-usuario/proyecto">Ver en GitHub</a></p>
+     esquema      dibujo en texto dentro de <pre>. Los datos circulan solos por las líneas | - + -->
+<section class="s" id="proyectos">
+ <div class="proy">
+  <h2>Proyectos</h2>
+  <div class="galaxia"><canvas id="galaxia" aria-hidden="true"></canvas><p>Cada sol es un proyecto. Pulsa uno para verlo.</p></div>
+  <ul id="lista-proyectos">
+
+    <li id="hackybox" data-nombre="HackyBox" data-areas="seguridad datos servicios sistemas">
+      <div>
+        <h3>HackyBox, un laboratorio de ciberseguridad de bolsillo</h3>
+        <p class="estado">En curso. Proyecto intermodular, en un equipo de cuatro</p>
+        <p>Una Raspberry Pi 5 con Kali Linux que revisa los equipos de nuestro propio laboratorio. Guarda cada resultado con su huella <span class="nb">SHA-256</span>, para poder demostrar que nadie lo ha tocado, y lo enseña en un panel web con usuarios y roles.</p>
+        <p>Ya funcionan la Pi, el acceso por SSH solo con clave y la pantalla táctil. Lo siguiente es el servidor web, la base de datos y la sonda.</p>
+        <p class="tec">Kali Linux, Apache, PHP, MariaDB, Python, Git</p>
+      </div>
+      <pre class="esquema" role="img" aria-label="La pantalla táctil lanza la sonda, la sonda envía el resultado con su huella a la API, la API lo guarda en MariaDB y el panel web lo enseña">
+ pantalla táctil
+    |
+    |
+ sonda en Python ------ nmap, Lynis, nikto
+    |
+    |
+ resultado y su SHA-256
+    |
+    |
+ API en PHP ----------- MariaDB
+                           |
+                           |
+                        panel web
+                           |
+                           +--- administrador
+                           |
+                           +--- auditor
+                           |
+                           +--- lector</pre>
+    </li>
+
+    <li id="panel-tactil" data-nombre="Panel táctil" data-areas="automatizacion sistemas">
+      <div>
+        <h3>Panel táctil para una Raspberry Pi 5</h3>
+        <p class="estado">En curso. Proyecto personal</p>
+        <p>Un panel propio en una pantalla de 3,5 pulgadas: música, reloj, notas, control del PC, los servicios de casa y una mascota que vive dentro. Es una web servida con Python que se abre a pantalla completa y solo escucha en la propia Pi.</p>
+        <p>Estoy reescribiendo la versión 2 midiendo en la Pi de verdad. En reposo gasta un 1,8 % de un núcleo; la anterior gastaba un 11,1 %.</p>
+        <p class="tec">Python, aiohttp, Chromium, systemd, Bash</p>
+      </div>
+      <pre class="esquema" role="img" aria-label="La pantalla táctil muestra un navegador a pantalla completa conectado a un servidor Python local con módulos de música, notas, control del PC, servicios de casa y mascota">
+ pantalla táctil, 480x320
+    |
+    |
+ navegador a pantalla completa
+    |
+    |
+ servidor en Python, solo local
+    |
+    +--- música y reloj
+    |
+    +--- notas
+    |
+    +--- control del PC
+    |
+    +--- servicios de casa
+    |
+    +--- mascota</pre>
+    </li>
+
+    <li id="servidor-casa" data-nombre="Servidor en casa" data-areas="virtualizacion servicios sistemas redes">
+      <div>
+        <h3>Servidor en casa con Docker</h3>
+        <p class="estado">En curso. Proyecto personal</p>
+        <p>Cuatro servicios para la red de casa en una Raspberry Pi, cada uno en su contenedor. <span class="nb">Pi-hole</span> corta los anuncios desde el DNS, Jellyfin sirve películas y música, Uptime Kuma avisa si algo se cae y un gestor de archivos mueve todo desde el navegador.</p>
+        <p>Lo instala un script que pregunta antes de cada paso, y otro lo quita sin tocar los datos.</p>
+        <p class="tec">Docker Compose, Pi-hole, Jellyfin, Uptime Kuma, Bash</p>
+      </div>
+      <pre class="esquema" role="img" aria-label="Los equipos de casa se conectan a la Raspberry Pi, que ejecuta con docker compose Pi-hole, Jellyfin, Uptime Kuma y un gestor de archivos">
+ móvil, tele y ordenador
+    |
+    |
+ Raspberry Pi 5
+    |
+ ...|............ docker compose ............
+ :  |                                       :
+ :  +--- Pi-hole -------- DNS sin anuncios  :
+ :  |                                       :
+ :  +--- Jellyfin ------- cine y música     :
+ :  |                                       :
+ :  +--- Uptime Kuma ---- avisos de caída   :
+ :  |                                       :
+ :  +--- Archivos ------- subir y bajar     :
+ :..........................................:</pre>
+    </li>
+  </ul>
+ </div>
+
+  <div class="planes">
+    <h3>Lo siguiente</h3>
+    <p>Todavía no he empezado con estos. Están planeados, y este es el plan de cada uno.</p>
+    <ul id="lista-planes">
+
+    <li id="active-directory" data-nombre="Active Directory" data-areas="sistemas servicios virtualizacion">
+      <div>
+        <h4>Dominio de Active Directory para una pyme</h4>
+        <p>Una empresa simulada de 20 equipos en máquinas virtuales: controlador de dominio con DNS y DHCP, una unidad organizativa por departamento, perfiles móviles y directivas de grupo distintas para cada uno.</p>
+        <p class="tec">Windows Server, AD DS, GPO, PowerShell</p>
+      </div>
+      <pre class="esquema" role="img" aria-label="Dominio empresa.local con un controlador de dominio y tres departamentos, cada uno con su directiva de grupo">
+ empresa.local
+   |
+   +--- DC01 -------- DNS y DHCP
+   |
+   +--- Oficina ----- 12 equipos --- escritorio
+   |
+   +--- Taller ------- 6 equipos --- sin USB
+   |
+   +--- Gerencia ----- 2 equipos --- BitLocker</pre>
+    </li>
+
+    <li id="alta-disponibilidad" data-nombre="Una web que no se cae" data-areas="servicios redes seguridad datos">
+      <div>
+        <h4>Una web que no se cae</h4>
+        <p>Dos servidores Apache detrás de dos balanceadores HAProxy que comparten una IP virtual con Keepalived. Se apaga cualquiera de las cuatro máquinas y la web sigue respondiendo en la misma dirección.</p>
+        <p class="tec">Debian, HAProxy, Keepalived, Apache</p>
+      </div>
+      <pre class="esquema" role="img" aria-label="Los visitantes llegan a una IP virtual compartida por dos balanceadores, que reparten las peticiones entre dos servidores web">
+ visitantes
+    |
+    |
+ IP virtual
+    |
+    +-------- balanceador 1 --------+
+    |                               |
+    +-------- balanceador 2 --------+
+                                    |
+              web 1 ----------------+
+                                    |
+              web 2 ----------------+</pre>
+    </li>
+
+    <li id="copias" data-nombre="Copias 3-2-1" data-areas="automatizacion sistemas seguridad">
+      <div>
+        <h4>Copias de seguridad 3-2-1 automáticas</h4>
+        <p>Cada noche, una copia cifrada a un disco de casa y otra fuera, con restic y un temporizador de systemd. Una vez al mes restaura un archivo al azar, porque una copia que nunca se ha restaurado no cuenta.</p>
+        <p class="tec">restic, systemd, Bash, SSH</p>
+      </div>
+      <pre class="esquema" role="img" aria-label="El servidor hace una copia a las tres de la mañana en un disco local y otra fuera de casa, y avisa si algo falla">
+ servidor
+    |
+    |
+ cada noche, 3:00
+    |
+    +--- disco de casa ----- copia 1
+    |
+    +--- fuera de casa ----- copia 2
+    |
+    +--- cada mes
+            |
+            +--- restaurar y comprobar</pre>
+    </li>
+    </ul>
+  </div>
+</section>
+
+<!-- ====== HABILIDADES ======
+     Cada <li> es también un planeta de la portada.
+     data-planeta  oceano, red, gigante, escudo, anillos, maquina, datos o senal
+     data-nombre   el nombre corto que sale debajo del planeta
+     data-apuntes  la asignatura de apuntes/lista.js con la que enlaza (opcional) -->
+<section class="s" id="habilidades">
+ <div class="hab">
+  <div class="escena"><canvas id="visor" aria-hidden="true"></canvas></div>
+  <div>
+    <h2>Habilidades</h2>
+    <ul id="lista-habilidades">
+      <li id="sistemas" data-planeta="oceano" data-nombre="Sistemas" data-apuntes="aso">
+        <h3>Sistemas operativos</h3>
+        <p>Instalo y administro servidores Linux y Windows: usuarios, permisos, discos, procesos y servicios.</p>
+        <p class="tec">Debian, Ubuntu, Kali Linux, Windows Server</p>
+      </li>
+      <li id="redes" data-planeta="red" data-nombre="Redes">
+        <h3>Redes</h3>
+        <p>Diseño el direccionamiento de una red y la pongo a funcionar: subredes con VLSM, VLAN, conmutación y enrutamiento.</p>
+        <p class="tec">Packet Tracer, VLAN, RIP, OSPF</p>
+      </li>
+      <li id="virtualizacion" data-planeta="gigante" data-nombre="Virtualización" data-apuntes="iaw">
+        <h3>Virtualización y contenedores</h3>
+        <p>Monto los laboratorios en máquinas virtuales y empaqueto cada servicio en su contenedor, para poder romperlo y volver a empezar.</p>
+        <p class="tec">VirtualBox, VMware, Docker, Docker Compose</p>
+      </li>
+      <li id="seguridad" data-planeta="escudo" data-nombre="Seguridad" data-apuntes="sad">
+        <h3>Ciberseguridad</h3>
+        <p>Cierro lo que no hace falta y vigilo lo que queda: acceso remoto con clave, cortafuegos, VPN y auditoría de mis propios equipos.</p>
+        <p class="tec">SSH, iptables, WireGuard, Wireshark</p>
+      </li>
+      <li id="servicios" data-planeta="anillos" data-nombre="Servicios" data-apuntes="sri">
+        <h3>Servicios de red</h3>
+        <p>Despliego los servicios que hacen funcionar una organización, en Debian y en Windows Server: nombres, direcciones, web, archivos y correo.</p>
+        <p class="tec">DNS con Bind9, DHCP, Apache, IIS, vsftpd</p>
+      </li>
+      <li id="automatizacion" data-planeta="maquina" data-nombre="Automatización" data-apuntes="aso">
+        <h3>Scripting y automatización</h3>
+        <p>Escribo scripts para dejar de repetir tareas: altas de usuarios, copias, monitorización y comprobar que nadie ha cambiado un archivo.</p>
+        <p class="tec">Bash, PowerShell, cron, Python</p>
+      </li>
+      <li id="datos" data-planeta="datos" data-nombre="Web y datos" data-apuntes="sgbd">
+        <h3>Web y bases de datos</h3>
+        <p>Programo aplicaciones en PHP con sesiones y consultas preparadas, y administro la base de datos que hay detrás: permisos, vistas, procedimientos y disparadores.</p>
+        <p class="tec">PHP, MariaDB, SQL, HTML y CSS</p>
+      </li>
+    </ul>
+  </div>
+ </div>
+</section>
+
+<section class="s" id="apuntes">
+  <div class="dos">
+    <h2>Apuntes de ASIR</h2>
+    <div>
+      <p>Son los temas que voy dando en clase, ordenados para poder estudiarlos. Cada asignatura tiene su planeta y su color.</p>
+      <p><a href="apuntes/index.html">Ver todos los apuntes</a></p>
+    </div>
+  </div>
+  <div id="asignaturas"></div>
+</section>
+
+<section class="s dos" id="sobre-mi">
+  <h2>Sobre mí</h2>
+  <div>
+    <p class="grande">Estudio 2.º de Administración de Sistemas Informáticos en Red, y me gusta saber exactamente por qué funciona lo que monto.</p>
+    <p>Aprendo construyendo. En casa tengo una Raspberry Pi 5 con servicios de verdad, y cuando uno se cae, el soporte soy yo. Mido antes de decir que algo va mejor, hago copia antes de tocar nada y lo dejo por escrito: de ahí salen los apuntes que comparto con mis compañeros.</p>
+    <dl>
+      <div><dt>Estudios</dt><dd>2.º de ASIR, curso <span class="nb">2026-2027</span></dd></div>
+      <div><dt>Ahora mismo</dt><dd>HackyBox y mi panel táctil</dd></div>
+      <div><dt>Busco</dt><dd>Prácticas o un primer empleo en sistemas, redes o soporte</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- data-lat, data-lon y data-zona: el punto que se marca en la Tierra y su hora -->
+<section id="contacto" data-lugar="España" data-lat="40.4" data-lon="-3.7" data-zona="Europe/Madrid">
+  <canvas id="noche" aria-hidden="true"></canvas>
+  <div class="s dos">
+    <div>
+      <h2>Contacto</h2>
+      <p>Si tienes una infraestructura que montar o mejorar, hablemos.</p>
+      <dl>
+        <!-- Cuando tengas correo o LinkedIn, copia una de estas líneas fuera del comentario:
+        <div><dt>Correo</dt><dd><a href="mailto:hola@TU-DOMINIO">hola@TU-DOMINIO</a></dd></div>
+        <div><dt>LinkedIn</dt><dd><a href="https://www.linkedin.com/in/tu-usuario">linkedin.com/in/tu-usuario</a></dd></div>
+        -->
+        <div><dt>GitHub</dt><dd><a href="https://github.com/andtlop">github.com/andtlop</a></dd></div>
+      </dl>
+    </div>
+    <div class="globo"><p id="hora"></p></div>
+  </div>
+  <footer><span>© 2026 Andrés T. López</span><span id="luna-pista">Dibujado con los 95 caracteres de ASCII</span></footer>
+</section>
+</main>
+
+<script src="apuntes/lista.js"></script>
+<script src="assets/ascii.js"></script>
+<script src="assets/galaxia.js"></script>
+<script src="assets/menu.js"></script>
+<script src="assets/portada.js"></script>
+</body>
+</html>

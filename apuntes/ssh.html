@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="aso">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SSH y acceso remoto, apuntes de 2.º de ASIR</title>
+<meta name="description" content="SSH de principio a fin: cliente, known_hosts, claves, túneles y Windows, con un simulador de terminales, retos y chuleta.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+<style>
+.sim-ancho{max-width:none}
+#scSel{max-width:100%;padding:.55em .8em;border:1px solid var(--faint);border-radius:0;background:var(--bg);color:var(--fg);font:inherit;font-size:.9375rem}
+#tabs{gap:0 22px;margin-bottom:0;overflow-x:auto}
+#tabs button{flex:none;margin-bottom:-1px;padding:10px 0;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted);font:inherit}
+#tabs button.on{border-color:var(--c);color:var(--fg)}
+.term{height:min(58vh,460px);margin:0 0 14px;padding:14px 18px;overflow-y:auto;background:var(--placa);color:var(--code);font:.875rem/1.5 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;scrollbar-width:thin;scrollbar-color:var(--faint) transparent}
+.term .in{display:flex}
+.term input{flex:1;min-width:0;padding:0;border:0;border-radius:0;outline:0;background:none;color:var(--fg);font:inherit;caret-color:var(--c)}
+.term .pr{color:var(--c)}.term .er{color:var(--mal)}.term .ok{color:var(--bien)}.term .dim{color:var(--muted)}.term .wa{color:var(--opc)}
+.ayuda{max-width:none;font-size:.9375rem;color:var(--muted)}
+.apuntes .mis{max-width:none;padding:0;list-style:none}
+.mis li{margin:0;padding:14px 0;border-top:1px solid var(--line)}
+.mis li.done b{color:var(--c)}.mis li.done b::after{content:'hecha';margin-left:.7em;font-size:.875rem;font-weight:400;color:var(--muted)}
+.mis button{padding:4px 0;border:0;background:none;color:var(--c);font:inherit;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.28em}
+.mis .hint{display:none;margin-top:6px;color:var(--muted)}.mis li.sh .hint{display:block}
+#ed{position:fixed;z-index:60;top:0;right:0;bottom:0;left:0;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(2,5,12,.72)}
+#ed.on{display:flex}#ed .caja{width:min(820px,100%);margin:0;background:var(--bg);box-shadow:0 0 0 1px var(--line)}
+#ed textarea{height:52vh;margin-bottom:14px;white-space:pre;overflow:auto}#ed .acciones{margin:0}
+@media (max-width:700px){.term{padding:12px 14px;font-size:.8125rem}}
+</style>
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="bash">
+<section class="inicio" id="inicio">
+<header class="cabecera">
+<h1>SSH y acceso remoto</h1>
+<p class="intro">Conectarse a otra máquina de forma segura, entrar con claves en vez de contraseñas, montar túneles y manejar escritorios remotos. Con las prácticas resueltas y un simulador donde repetirlas tecleando.</p>
+</header>
+</section>
+<section class="tema" data-corto="Por dónde empezar" data-resumen="Tres pasadas, lo más importante y los puertos" id="metodo">
+<h2>Cómo estudiar SSH</h2>
+<p class="intro">La teoría, las prácticas P1 a P5 con sus comandos y un simulador para repetirlas.</p>
+<h3>En tres pasadas</h3>
+<ol class="pasos">
+<li><b>Leer, unos 40 minutos.</b> Los bloques del 1 al 6, en orden. Cada uno abre con lo esencial en un recuadro: si solo tienes diez minutos, lee esos recuadros y la <a href="#chuleta">chuleta</a>.</li>
+<li><b>Hacer, una hora.</b> En el <a href="#lab">simulador</a>, el escenario Básico (P1 y P2) haciendo las misiones sin mirar. Después, el de Redes (P3 y P4). Cada misión tiene su pista.</li>
+<li><b>Fijar, 20 minutos.</b> Los <a href="#retos">retos</a>: te describen una situación y escribes el comando. Repite hasta acertarlos todos y repasa la tabla de <a href="#errores">errores</a>: lo típico es que te enseñen un error y te pregunten la causa.</li>
+</ol>
+<h3>Lo más importante</h3>
+<table><thead><tr><th>Tema</th><th>Lo que tienes que saber hacer</th><th>Dónde</th></tr></thead><tbody>
+<tr><td>Conexión básica</td><td><code>ssh -p 2222 bob@10.10.10.10</code>, ejecutar un comando remoto, <code>-X</code>, <code>scp</code> y <code>scp -r</code></td><td><a href="#ssh">Bloque 1</a></td></tr>
+<tr><td>Huella del servidor</td><td>Por qué sale el aviso la 1.ª vez, <code>known_hosts</code>, <code>ssh-keygen -F/-R</code>, <code>ssh-keyscan -H</code>, <code>StrictHostKeyChecking</code>, error «REMOTE HOST IDENTIFICATION HAS CHANGED»</td><td><a href="#hostkeys">Bloque 2</a></td></tr>
+<tr><td>sshd_config</td><td>Port, PermitRootLogin, PubkeyAuthentication, PasswordAuthentication, Deny/AllowUsers/Groups, X11Forwarding, AllowTcpForwarding + reiniciar el servicio</td><td><a href="#config">Bloque 3</a></td></tr>
+<tr><td>Clave pública del cliente</td><td><code>ssh-keygen -t rsa</code>, <code>ssh-copy-id</code>, <code>authorized_keys</code>, qué viaja por la red, revocar una clave, ventajas</td><td><a href="#claves">Bloque 4</a></td></tr>
+<tr><td>Túneles</td><td>Escribir e interpretar <code>-L</code> y <code>-R</code> (SSH inverso), qué tramo va cifrado</td><td><a href="#tuneles">Bloque 5</a></td></tr>
+<tr><td>Windows</td><td>Instalar OpenSSH Server con PowerShell, shell por defecto (CMD), claves en <code>administrators_authorized_keys</code></td><td><a href="#windows">Bloque 6</a></td></tr>
+</tbody></table>
+<h3>Puertos</h3>
+<table><thead><tr><th>Servicio</th><th>Puerto</th><th>Nota</th></tr></thead><tbody>
+<tr><td>Telnet</td><td><b>23</b></td><td>1973, todo en claro (incluida la contraseña)</td></tr>
+<tr><td>SSH</td><td><b>22</b></td><td>canal cifrado; en las prácticas también 2222 y 222 (DNAT del router)</td></tr>
+<tr><td>Servidor X</td><td><b>6000–6063</b></td><td>display :N → 6000+N</td></tr>
+<tr><td>RDP</td><td><b>3389</b> TCP y UDP</td><td>escritorio remoto de Windows</td></tr>
+<tr><td>Puerta de enlace RD</td><td><b>443</b></td><td>RDP dentro de HTTPS</td></tr>
+<tr><td>VNC</td><td><b>5900</b>+N</td><td>N = número de pantalla</td></tr>
+</tbody></table>
+</section>
+<section class="tema" data-corto="SSH y el cliente" data-grupo="SSH" data-n="1" data-resumen="Telnet y SSH, ssh, scp y aplicaciones gráficas" id="ssh">
+<h2>SSH y los comandos del cliente</h2>
+<div class="clave"><b>Lo esencial.</b> SSH hace lo mismo que Telnet (consola remota) pero dentro de un canal cifrado. Puerto 22. En Linux: paquete <code>openssh-server</code> (servicio <code>ssh</code>) en el servidor y <code>openssh-client</code> (comando <code>ssh</code>) en el cliente. En Windows el cliente clásico es <b>PuTTY</b>.</div>
+<div class="columnas">
+<div><h3>Telnet</h3><ul><li>Puerto <b>23</b>, protocolo de 1973</li><li>Abre consola y ejecuta órdenes en remoto</li><li><b>Sin seguridad</b>: todo viaja en claro, también usuario y contraseña</li></ul></div>
+<div><h3>SSH (Secure Shell)</h3><ul><li>Puerto <b>22</b></li><li>Misma función que Telnet + canal seguro cifrado</li><li>Servidor se autentica con <b>clave pública</b>; el canal se cifra con clave <b>simétrica</b> de sesión</li></ul></div>
+</div>
+<h3>Otros usos de SSH </h3>
+<ul><li>Transferir ficheros de forma segura (<code>scp</code>, <code>sftp</code>)</li><li>Redirigir tráfico por un túnel entre dos puertos (<b>TCP forwarding</b>)</li><li>Protocolo de cifrado en una VPN con OpenSSH</li><li>Redirigir el tráfico de un servidor gráfico X (<b>X11 forwarding</b>)</li><li>Redirigir el tráfico cifrado a un proxy para ver contenido web</li><li>Montar directorios remotos de forma segura con <b>SSHFS</b></li></ul>
+<h3>Comandos del cliente</h3>
+<table><thead><tr><th>Comando</th><th>Qué hace</th></tr></thead><tbody>
+<tr><td><code>ssh usu@host</code></td><td>Conecta a <i>host</i> como <i>usu</i>. Sin <code>usu@</code> usa tu mismo nombre de usuario local.</td></tr>
+<tr><td><code>ssh -p 1234 usu@host</code></td><td>Conecta al servidor que escucha en el puerto 1234 (<b>-p minúscula</b>)</td></tr>
+<tr><td><code>ssh usu@host comando</code></td><td>No abre terminal: ejecuta <i>comando</i> en el remoto, muestra la salida y vuelve</td></tr>
+<tr><td><code>ssh -X usu@host</code></td><td>X11 forwarding: lanzar apps gráficas remotas que se ven en tu pantalla</td></tr>
+<tr><td><code>ssh -v usu@host</code></td><td>Modo detallado (debug): ves qué método de autenticación se usa</td></tr>
+<tr><td><code>ssh -i ~/.ssh/clave usu@host</code></td><td>Usa esa clave privada concreta</td></tr>
+<tr><td><code>scp u1@h1:ruta/f1 u2@h2:ruta/f2</code></td><td>Copia origen → destino; cualquiera de los dos puede ser local (sin <code>u@h:</code>)</td></tr>
+<tr><td><code>scp -r dir/ usu@host:/ruta/</code></td><td>Copia un directorio completo (recursivo, como <code>cp -r</code>)</td></tr>
+<tr><td><code>scp -P 2222 f usu@host:</code></td><td>Puerto en scp: <b>-P mayúscula</b> (trampa clásica)</td></tr>
+</tbody></table>
+<h3>scp en las dos direcciones</h3>
+<pre class="terminal"><code>alice@clienteSSH:~$ scp fichero.txt bob@10.10.10.10:/home/bob/      # cliente → servidor
+bob@10.10.10.10's password:
+fichero.txt                           100%    0     0.0KB/s   00:00
+alice@clienteSSH:~$ scp bob@10.10.10.10:/home/bob/fichero.txt ./    # servidor → cliente
+alice@clienteSSH:~$ scp -r carpetica/ bob@10.10.10.10:/home/bob/     # directorio entero
+alice@clienteSSH:~$ scp -r bob@10.10.10.10:/home/bob/carpebob ./</code></pre>
+<h3>X11 forwarding (<code>ssh -X</code>): los tres requisitos</h3>
+<ol><li>La aplicación debe estar instalada <b>en el servidor SSH</b> (en el cliente no hace falta).</li><li>El cliente debe estar ejecutándose en un <b>servidor X</b> (tener entorno gráfico); el servidor no lo necesita.</li><li>En <code>/etc/ssh/sshd_config</code> del servidor: <code>X11Forwarding yes</code>.</li></ol>
+<pre class="terminal"><code>alice@cliente:~$ ssh -X bob@10.10.10.10
+bob@servidor:~$ xeyes &amp;          # la ventana se abre en el escritorio de alice
+bob@servidor:~$ echo $DISPLAY
+localhost:10.0</code></pre>
+<div class="trampa"><b>Ojo con la palabra «servidor»</b> En X11 los papeles se invierten: el <b>servidor X</b> es la máquina que tiene pantalla, teclado y ratón (el cliente SSH), y los <b>clientes X</b> son las aplicaciones (que corren en el servidor SSH).</div>
+</section>
+<section class="tema" data-corto="Autenticación del servidor" data-n="2" data-resumen="La huella, known_hosts y el aviso de clave cambiada" id="hostkeys">
+<h2>Autenticación del servidor y known_hosts</h2>
+<div class="clave"><b>Lo esencial.</b> El servidor demuestra quién es con su <b>par de claves de host</b> (<code>/etc/ssh/ssh_host_*_key</code>). El cliente guarda la clave pública de cada servidor de confianza en <code>~/.ssh/known_hosts</code>. La primera vez no la tiene → pregunta. Si un día la clave guardada no coincide → error grave (posible <i>man-in-the-middle</i>).</div>
+<h3>Cómo se monta la conexión</h3>
+<figure><div class="esquema ancho"><svg font-size="13" viewbox="0 0 720 300">
+<rect fill="none" height="280" rx="8" stroke="currentColor" width="150" x="10" y="10"></rect><text fill="currentColor" font-weight="700" text-anchor="middle" x="85" y="34">CLIENTE (alice)</text>
+<rect fill="none" height="280" rx="8" stroke="currentColor" width="150" x="560" y="10"></rect><text fill="currentColor" font-weight="700" text-anchor="middle" x="635" y="34">SERVIDOR (sshd)</text>
+<g fill="currentColor"><text text-anchor="middle" x="360" y="62">1. TCP al puerto 22 + versión de protocolo</text>
+<text text-anchor="middle" x="360" y="102">2. el servidor envía su CLAVE PÚBLICA de host</text>
+<text text-anchor="middle" x="360" y="142">3. cliente la busca en known_hosts → ¿confío?</text>
+<text text-anchor="middle" x="360" y="182">4. acuerdan una CLAVE SIMÉTRICA de sesión</text>
+<text text-anchor="middle" x="360" y="222">5. todo lo siguiente va CIFRADO con esa clave</text>
+<text text-anchor="middle" x="360" y="262">6. el cliente se autentica: contraseña o clave pública</text></g>
+<g marker-end="url(#ar)" stroke="var(--c)" stroke-width="2"><line x1="165" x2="555" y1="70" y2="70"></line><line x1="555" x2="165" y1="110" y2="110"></line><line x1="165" x2="555" y1="230" y2="230"></line><line x1="165" x2="555" y1="270" y2="270"></line></g>
+<line stroke="var(--c)" stroke-dasharray="5 4" stroke-width="2" x1="165" x2="555" y1="190" y2="190"></line>
+<defs><marker id="ar" markerheight="7" markerwidth="7" orient="auto" refx="9" refy="5" viewbox="0 0 10 10"><path d="M0 0L10 5L0 10z" fill="var(--c)"></path></marker></defs>
+</svg></div><figcaption>Servidor → criptografía <b>asimétrica</b> (su clave pública). Canal → criptografía <b>simétrica</b>. Por eso la contraseña del usuario, aunque se escriba, viaja cifrada.</figcaption></figure>
+<h3>Primera conexión</h3>
+<pre class="terminal"><code>alice@clienteSSH:~$ ssh bob@10.10.10.10
+The authenticity of host '10.10.10.10 (10.10.10.10)' can't be established.
+ED25519 key fingerprint is SHA256:gXmmNSw3E4Wi+/nOh/3BJc5DxtJ1TSMwqK5M104dPKk.
+This key is not known by any other names.
+Are you sure you want to continue connecting (yes/no/[fingerprint])? yes
+Warning: Permanently added '10.10.10.10' (ED25519) to the list of known hosts.
+bob@10.10.10.10's password:</code></pre>
+<ul><li>Al responder <b>yes</b> se guarda en <code>~/.ssh/known_hosts</code> <b>de ese usuario</b>. Para alice ya no vuelve a preguntar; para otro usuario del mismo cliente (dan) sí.</li>
+<li>Con <code>HashKnownHosts yes</code> (por defecto hoy) el nombre/IP se guarda como <b>hash</b> (<code>|1|sal|hash</code>): no se puede leer a simple vista el host. Por eso se consulta con <code>ssh-keygen</code>.</li></ul>
+<div class="trampa"><b>Mala práctica: aceptar con «yes» a ciegas.</b> Si justo en esa primera conexión alguien suplanta al servidor, guardas como «de confianza» una clave falsa. Lo correcto: copiar la clave a mano y comprobar que es la original.</div>
+<h3>Gestionar known_hosts con ssh-keygen y ssh-keyscan</h3>
+<pre data-lang="bash"><code># Consultar si hay clave guardada para el servidor 10.10.10.10
+ssh-keygen -f ~/.ssh/known_hosts -F 10.10.10.10
+# Si el servidor escucha en otro puerto, el host se guarda como [ip]:puerto
+ssh-keygen -f ~/.ssh/known_hosts -F '[10.10.10.10]:2222'
+# Borrar la clave de ese servidor (deja copia en known_hosts.old)
+ssh-keygen -f ~/.ssh/known_hosts -R 10.10.10.10
+# Leer la clave pública del servidor por la red y añadirla (hasheada con -H)
+ssh-keyscan -H 10.10.10.10 &gt;&gt; ~/.ssh/known_hosts                # para un usuario
+ssh-keyscan -H -t rsa,dsa 10.10.10.10 &gt;&gt; /etc/ssh/ssh_known_hosts  # para todos (como root)
+# Comprobar que es la buena: comparar con la del servidor
+cat /etc/ssh/ssh_host_ed25519_key.pub        # en el servidor</code></pre>
+<p>El <code>-f ~/.ssh/known_hosts</code> es opcional en -F y -R (es el fichero por defecto). Hoy la clave DSA ya no la usa OpenSSH; <code>-t rsa,dsa</code> es la forma antigua, y en la práctica sale rsa, ecdsa o ed25519.</p>
+<h3>WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!</h3>
+<pre data-lang="bash"><code>@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+IT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!
+Someone could be eavesdropping on you right now (man-in-the-middle attack)!
+It is also possible that a host key has just been changed.
+...
+Offending ED25519 key in /home/alice/.ssh/known_hosts:6
+  remove with:
+  ssh-keygen -f "/home/alice/.ssh/known_hosts" -R "10.10.10.10"
+Host key verification failed.</code></pre>
+<p>La clave guardada para esa IP no coincide con la que presenta el servidor. <b>Cuatro causas</b>:</p>
+<ol><li>Intento de suplantación: ataque <b>man-in-the-middle</b>.</li><li>El servidor ha cambiado su clave pública.</li><li>El servidor se ha <b>reinstalado</b> (por ejemplo con <code>apt purge openssh-server</code>: purge borra <code>/etc/ssh/ssh_host_*</code> y al reinstalar se generan claves nuevas).</li><li>El servidor cambió de IP/nombre y el cliente <b>ya tenía</b> otra clave distinta guardada para esa IP (si no la tenía, simplemente vuelve a preguntar como la primera vez).</li></ol>
+<p><b>Solución</b> (solo si sabes que el cambio es legítimo): <code>ssh-keygen -R 10.10.10.10</code> y volver a conectar / añadir la clave nueva verificada. <b>Peligroso</b> cuando nadie ha reinstalado ni cambiado las claves: entonces es la señal de un posible MITM.</p>
+<h3>Centralizar y forzar</h3>
+<div class="columnas">
+<div><h4>Fichero global</h4><p><code>/etc/ssh/ssh_known_hosts</code>: claves de confianza para <b>todos</b> los usuarios del cliente. Lo mantiene el administrador asegurando que son legítimas (los usuarios no suelen comprobarlo).</p></div>
+<div><h4>StrictHostKeyChecking</h4> en <code>/etc/ssh/ssh_config</code> (cliente)<table><tbody>
+<tr><td><code>yes</code></td><td>Rechaza servidores cuya clave no esté ya en known_hosts (o haya cambiado). Nunca añade sola.</td></tr>
+<tr><td><code>no</code></td><td>Añade sin preguntar cualquier clave nueva y conecta. Inseguro.</td></tr>
+<tr><td><i>sin configurar</i> = <code>ask</code></td><td>Pregunta yes/no con la huella. Si la clave cambió, bloquea.</td></tr></tbody></table>
+<p>Un usuario puede saltárselo: <code>ssh -o StrictHostKeyChecking=no 10.0.2.15</code></p></div>
+</div>
+<h3>Ficheros de claves del servidor</h3>
+<pre class="terminal"><code>alumno@serverSSH:~$ ls -l /etc/ssh/ssh_host_*
+-rw------- 1 root root  505 nov 25 00:44 /etc/ssh/ssh_host_ecdsa_key
+-rw-r--r-- 1 root root  173 nov 25 00:44 /etc/ssh/ssh_host_ecdsa_key.pub
+-rw------- 1 root root  399 nov 25 00:44 /etc/ssh/ssh_host_ed25519_key
+-rw-r--r-- 1 root root   93 nov 25 00:44 /etc/ssh/ssh_host_ed25519_key.pub
+-rw------- 1 root root 2602 nov 25 00:44 /etc/ssh/ssh_host_rsa_key
+-rw-r--r-- 1 root root  565 nov 25 00:44 /etc/ssh/ssh_host_rsa_key.pub</code></pre>
+<p>Privadas: <code>ssh_host_*_key</code> (solo root, 600). Públicas: <code>ssh_host_*_key.pub</code> (las que acaban en los known_hosts de los clientes).</p>
+</section>
+<section class="tema" data-corto="Configuración" data-n="3" data-resumen="sshd_config línea a línea, usuarios, root y puerto" id="config">
+<h2>Ficheros de configuración de OpenSSH</h2>
+<div class="clave"><b>Lo esencial.</b> <code>sshd_config</code> (con <b>d</b> de daemon) = servidor. <code>ssh_config</code> = cliente. Tras editar el servidor: <code>sudo systemctl restart ssh</code> (o <code>sudo service ssh restart</code>). Comprueba la sintaxis antes con <code>sudo sshd -t</code>.</div>
+<table><thead><tr><th>Fichero</th><th>Dónde</th><th>Para qué</th></tr></thead><tbody>
+<tr><td><code>/etc/ssh/sshd_config</code></td><td>servidor</td><td>Configuración del servidor OpenSSH</td></tr>
+<tr><td><code>/etc/ssh/ssh_config</code></td><td>cliente</td><td>Configuración del cliente (p. ej. StrictHostKeyChecking)</td></tr>
+<tr><td><code>/etc/ssh/ssh_host_*_key</code></td><td>servidor</td><td>Claves privadas (ecdsa, rsa, ed25519) para autenticar al servidor</td></tr>
+<tr><td><code>/etc/ssh/ssh_host_*_key.pub</code></td><td>servidor</td><td>Sus claves públicas</td></tr>
+<tr><td><code>/etc/ssh/ssh_known_hosts</code></td><td>cliente</td><td>Claves públicas de servidores conocidos, para todos los usuarios</td></tr>
+<tr><td><code>~/.ssh/known_hosts</code></td><td>cliente</td><td>Claves públicas de servidores conocidos, del usuario actual</td></tr>
+<tr><td><code>~/.ssh/id_rsa</code>, <code>id_rsa.pub</code></td><td>cliente</td><td>Clave privada / pública del usuario (bloque 4)</td></tr>
+<tr><td><code>~/.ssh/authorized_keys</code></td><td>servidor</td><td>Claves públicas autorizadas a entrar como ese usuario</td></tr>
+</tbody></table>
+<h3>sshd_config, línea a línea</h3>
+<pre class="explicado" data-fichero="/etc/ssh/sshd_config" data-lang="conf">Include /etc/ssh/sshd_config.d/*.conf § Carga antes los ficheros de `sshd_config.d/`. Como en sshd gana el primer valor leído, lo que haya allí manda sobre lo de abajo. Comprobar el valor efectivo: `sudo sshd -T`.
+Port 22 § Puerto de escucha. Por defecto 22. `Port 2222`: cliente con `ssh -p 2222`. Tras cambiarlo, reiniciar: `sudo systemctl restart ssh`.
+Protocol 2 § Versión del protocolo SSH. Solo existe la 2 en OpenSSH moderno (la 1 era insegura).
+HostKey /etc/ssh/ssh_host_ed25519_key § Ubicación de las claves privadas del servidor (rsa, ecdsa, ed25519). Normalmente comentadas = usa las de /etc/ssh.
+PermitRootLogin no § ¿Puede entrar root? yes (con contraseña también), prohibit-password (solo clave; valor por defecto actual), no (nunca).
+PubkeyAuthentication yes § Permite autenticar clientes por clave pública (authorized_keys). Por defecto yes.
+PasswordAuthentication no § Permite autenticar con usuario/contraseña. Por defecto yes. Ponerlo a no deja solo clave pública: «Permission denied (publickey)» a quien no tenga clave.
+AuthorizedKeysFile .ssh/authorized_keys § Dónde busca el servidor las claves públicas autorizadas de cada usuario (relativo a su home).
+DenyUsers u1 u2 § Usuarios a los que se deniega el acceso. Se evalúa el primero.
+AllowUsers bob § Si existe, solo esos usuarios pueden entrar.
+DenyGroups sudo § Deniega a los miembros del grupo. Un usuario con sudo no entra; los demás, sí.
+AllowGroups g1 § Si existe, solo miembros de esos grupos.
+X11Forwarding yes § Permite `ssh -X` (lanzar apps gráficas remotas). Si está a no: «X11 forwarding request failed».
+AllowTcpForwarding yes § Permite túneles -L/-R. Por defecto yes. Si es no: «administratively prohibited» al usar el túnel.
+GatewayPorts no § Con no, los puertos abiertos con -R escuchan solo en 127.0.0.1 del servidor. Con yes, en todas las interfaces (otras máquinas pueden usarlos).
+StrictModes yes § Comprueba permisos de ~/.ssh y authorized_keys; si otros pueden escribir, ignora la clave.
+UsePAM yes § Usa PAM para la gestión de cuentas/sesión.
+Subsystem sftp /usr/lib/openssh/sftp-server § Habilita SFTP (lo usan clientes como FileZilla/RsyncZilla).</pre>
+<h3>Permitir y denegar usuarios: orden de precedencia</h3>
+<p>Se evalúan en este orden y la primera que deniega manda:</p>
+<ol>
+<li><code>DenyUsers</code></li>
+<li><code>AllowUsers</code></li>
+<li><code>DenyGroups</code></li>
+<li><code>AllowGroups</code></li>
+</ol>
+<ul><li>Si existe <b>AllowUsers</b>, solo entran los listados (el resto queda fuera aunque no esté en DenyUsers).</li><li>Igual con <b>AllowGroups</b>: solo miembros de esos grupos.</li><li>Varios valores separados por espacio (nada de comas).</li></ul>
+<p><b>Ejemplo:</b> <code>DenyGroups sudo</code> → charlie (en sudo) recibe <i>Permission denied, please try again</i> aunque escriba bien la contraseña; bob entra. Ojo si tu propio usuario también está en sudo: te quedas fuera.</p>
+<div class="trampa"><b>Trampa: Include y «el primer valor gana»</b> Arriba del fichero hay <code>Include /etc/ssh/sshd_config.d/*.conf</code>. En sshd, para cada directiva vale <b>la primera</b> que se lee, así que algo dentro de <code>sshd_config.d/</code> gana a lo que pongas más abajo. Si pones <code>PasswordAuthentication no</code> y aun así te pide contraseña, mira ahí y comprueba el valor real con <code>sudo sshd -T | grep -i passwordauth</code>.</div>
+<h3>Root por SSH</h3>
+<ul><li>Por defecto <b>no</b> se puede entrar como root con contraseña: <code>PermitRootLogin prohibit-password</code> (solo con clave) o <code>no</code>.</li><li>Un usuario del grupo sudo (charlie) <b>sí</b> entra: para SSH es un usuario normal.</li><li>Habilitarlo: <code>sudo passwd root</code>, <code>PermitRootLogin yes</code>, reiniciar. <b>No es buena práctica</b>: root es el usuario más atacado por fuerza bruta, da control total y no deja rastro de qué persona entró. Mejor usuario normal + <code>sudo</code>.</li><li>Desde root del cliente a un usuario no root del servidor (<code>ssh bob@…</code>) <b>sí</b>: PermitRootLogin solo afecta a entrar <i>como</i> root en el servidor.</li></ul>
+<h3>Cambiar el puerto</h3>
+<pre class="terminal"><code>alumno@serverSSH:~$ sudo nano /etc/ssh/sshd_config        # Port 2222
+alumno@serverSSH:~$ sudo systemctl restart ssh
+alice@clienteSSH:~$ ssh -p 2222 bob@10.10.10.10          # sin -p → Connection refused</code></pre>
+</section>
+<section class="tema" data-corto="Clave pública" data-n="4" data-resumen="ssh-keygen, ssh-copy-id y authorized_keys" id="claves">
+<h2>Autenticación del cliente por clave pública</h2>
+<div class="clave"><b>Lo esencial.</b> Cada usuario cliente genera un par de claves. La <b>privada</b> se queda en el cliente (<code>~/.ssh/id_rsa</code>) y <b>nunca viaja</b>. La <b>pública</b> se añade a <code>~/.ssh/authorized_keys</code> del usuario del servidor al que quieres entrar. Dos comandos: <code>ssh-keygen -t rsa</code> y <code>ssh-copy-id bob@servidor</code>.</div>
+<h3>Paso a paso</h3>
+<pre class="terminal"><code>### EN EL CLIENTE (como alice) ###
+alice@clienteSSH:~$ ssh-keygen -t rsa
+Generating public/private rsa key pair.
+Enter file in which to save the key (/home/alice/.ssh/id_rsa):        # Enter
+Enter passphrase (empty for no passphrase):                         # protege el fichero
+Enter same passphrase again:
+Your identification has been saved in /home/alice/.ssh/id_rsa
+Your public key has been saved in /home/alice/.ssh/id_rsa.pub
++---[RSA 3072]----+                                                 # 3072 bits por defecto
+alice@clienteSSH:~$ ssh-copy-id bob@10.10.10.10
+/usr/bin/ssh-copy-id: INFO: Source of key(s) to be installed: "/home/alice/.ssh/id_rsa.pub"
+bob@10.10.10.10's password:                                         # la última vez que pide la de bob
+Number of key(s) added: 1
+alice@clienteSSH:~$ ssh bob@10.10.10.10                         # entra sin contraseña
+
+### EN EL SERVIDOR (opcional: solo clave) ###
+sudo nano /etc/ssh/sshd_config
+    PubkeyAuthentication yes
+    PasswordAuthentication no
+sudo systemctl restart ssh</code></pre>
+<div class="columnas">
+<div><h4>Tamaño de la clave RSA</h4><p>Por defecto <b>3072 bits</b>, mínimo 1024 (<code>man ssh-keygen</code>, opción <code>-b</code>). DSA solo 1024. Ed25519 tiene longitud fija.</p></div>
+<div><h4>¿Para qué la passphrase?</h4><p>No interviene en crear la clave: <b>cifra el fichero de la clave privada</b>. Si alguien roba <code>id_rsa</code>, sin la passphrase no puede usarlo.</p></div>
+<div><h4>Sin ssh-copy-id</h4><p>Es solo añadir una línea: <code>cat ~/.ssh/id_rsa.pub | ssh bob@10.10.10.10 "cat &gt;&gt; ~/.ssh/authorized_keys"</code> o copiar con <code>scp</code> y pegar (así se hace en Windows).</p></div>
+</div>
+<h3>Ficheros creados o modificados</h3>
+<table><thead><tr><th>Máquina</th><th>Fichero</th><th>Contenido</th></tr></thead><tbody>
+<tr><td>Cliente</td><td><code>~/.ssh/id_rsa</code></td><td>Clave privada de alice (permisos 600)</td></tr>
+<tr><td>Cliente</td><td><code>~/.ssh/id_rsa.pub</code></td><td>Clave pública de alice (con punto, <i>.pub</i>)</td></tr>
+<tr><td>Cliente</td><td><code>~/.ssh/known_hosts</code></td><td>Claves de servidores en los que ya ha entrado (no es de este método, pero se usa)</td></tr>
+<tr><td>Servidor</td><td><code>/home/bob/.ssh/authorized_keys</code></td><td>Una línea por cada clave pública autorizada a entrar como bob</td></tr>
+<tr><td>Servidor</td><td><code>/etc/ssh/sshd_config</code></td><td><code>PubkeyAuthentication yes</code>, opcional <code>PasswordAuthentication no</code></td></tr>
+</tbody></table>
+<p>Con DSA sería <code>ssh-keygen -t dsa</code> → <code>id_dsa</code> / <code>id_dsa.pub</code>. Mismo procedimiento, cambia el nombre del fichero. Con <code>StrictModes yes</code> (por defecto), si <code>~/.ssh</code> o <code>authorized_keys</code> son escribibles por otros, sshd ignora la clave: <code>chmod 700 ~/.ssh; chmod 600 ~/.ssh/authorized_keys</code>.</p>
+<h3>Cómo funciona (esquema)</h3>
+<figure><div class="esquema ancho"><svg fill="currentColor" font-size="13" viewbox="0 0 720 250">
+<rect fill="none" height="230" rx="8" stroke="currentColor" width="170" x="10" y="10"></rect><text font-weight="700" text-anchor="middle" x="95" y="34">alice (cliente)</text><text text-anchor="middle" x="95" y="60">id_rsa (privada)</text><text text-anchor="middle" x="95" y="80">id_rsa.pub</text>
+<rect fill="none" height="230" rx="8" stroke="currentColor" width="170" x="540" y="10"></rect><text font-weight="700" text-anchor="middle" x="625" y="34">bob (servidor)</text><text text-anchor="middle" x="625" y="60">authorized_keys</text><text text-anchor="middle" x="625" y="80">contiene id_rsa.pub</text>
+<g stroke="var(--c)" stroke-width="2"><line x1="185" x2="535" y1="110" y2="110"></line><line x1="535" x2="185" y1="150" y2="150"></line><line x1="185" x2="535" y1="190" y2="190"></line></g>
+<text text-anchor="middle" x="360" y="104">1. «quiero entrar como bob con ESTA clave pública»</text>
+<text text-anchor="middle" x="360" y="144">2. está en authorized_keys → reto / datos a firmar</text>
+<text text-anchor="middle" x="360" y="184">3. firma hecha con la privada (la privada no sale)</text>
+<text text-anchor="middle" x="360" y="225">4. el servidor verifica la firma con la pública → dentro</text>
+</svg></div></figure>
+<h3>¿Qué claves viajan por la red?</h3>
+<p>Viajan la <b>clave pública del servidor</b> (para que el cliente lo autentique) y la <b>clave pública del cliente</b> (la ofrece) junto con una firma. La <b>clave privada nunca viaja</b>. Se ve con <code>ssh -v</code>:</p>
+<pre data-lang="bash"><code>debug1: Authentications that can continue: publickey,password
+debug1: Offering public key: /home/alice/.ssh/id_rsa RSA SHA256:/4RvOrqGsbImARfUrSS2...
+debug1: Server accepts key: /home/alice/.ssh/id_rsa RSA SHA256:/4RvOrqGsbImARfUrSS2...
+Authenticated to 10.10.10.10 ([10.10.10.10]:22) using "publickey".</code></pre>
+<h3>¿Te pide contraseña o passphrase?</h3>
+<table><thead><tr><th>Lo que ves</th><th>Método</th></tr></thead><tbody>
+<tr><td><code>bob@10.10.10.10's password:</code></td><td>Contraseña de la <b>cuenta remota</b> (password)</td></tr>
+<tr><td><code>Enter passphrase for key '/home/alice/.ssh/id_rsa':</code></td><td>Clave pública: te pide desbloquear <b>tu fichero local</b></td></tr>
+<tr><td>Entra directamente</td><td>Clave pública sin passphrase</td></tr>
+<tr><td><code>Permission denied (publickey).</code></td><td>Solo se admite clave y la tuya no está en authorized_keys</td></tr>
+</tbody></table>
+<h3>Varios usuarios y revocar</h3>
+<ul><li>authorized_keys admite <b>varias líneas</b>: la de alice y la de dan pueden entrar a bob a la vez.</li><li>Si <code>PasswordAuthentication no</code> ya está puesto, dan no puede usar <code>ssh-copy-id</code> con contraseña. Solución sin reactivarla: que alguien que ya entra (alice) instale la clave de dan: <code>cp ~dan/.ssh/id_rsa.pub /tmp/dan.pub</code> (como dan) y después, como alice, <code>ssh-copy-id -f -i /tmp/dan.pub bob@10.10.10.10</code> o <code>cat /tmp/dan.pub | ssh bob@10.10.10.10 "cat &gt;&gt; ~/.ssh/authorized_keys"</code>. También lo puede añadir el administrador en el servidor.</li><li><b>Revocar</b> a alice = borrar su línea de <code>/home/bob/.ssh/authorized_keys</code>. dan sigue entrando y no se cambia ninguna contraseña.</li></ul>
+<h3>Ventajas frente a usuario/contraseña </h3>
+<ol><li>La clave es mucho más larga y aleatoria que una contraseña memorizada → más fuerte.</li><li>No hay que compartir la contraseña local de la cuenta (que puede ser más débil).</li><li>Una cuenta admite varias claves; se puede quitar una sin cambiar la contraseña ni las otras claves.</li><li>La privada nunca se transmite: un servidor impostor no la obtiene.</li></ol>
+<p>Además, permite desactivar las contraseñas (se acaban los ataques de fuerza bruta) y automatizar scripts/copias sin teclear contraseña.</p>
+</section>
+<section class="tema" data-corto="Túneles" data-n="5" data-resumen="Local, remoto y SSH inverso, con un constructor" id="tuneles">
+<h2>Túneles: SSH port forwarding</h2>
+<div class="clave"><b>Lo esencial.</b> Formato de los dos: <code>-L|-R <i>puerto_que_se_abre</i>:<i>destino</i>:<i>puerto_destino</i></code>. Con <b>-L</b> el puerto se abre en tu máquina (<b>L</b>ocal) y el destino se resuelve desde el servidor SSH. Con <b>-R</b> el puerto se abre en el servidor SSH (<b>R</b>emoto) y el destino se resuelve desde tu máquina. Solo el tramo cliente↔servidor SSH va cifrado. Requiere <code>AllowTcpForwarding yes</code> (por defecto ya es yes).</div>
+<table><thead><tr><th>Opción</th><th>Significado</th></tr></thead><tbody>
+<tr><td><code>-N</code></td><td>No inicia login (no ejecuta shell remota): solo el túnel</td></tr>
+<tr><td><code>-f</code></td><td>Pasa a segundo plano: vuelves al prompt</td></tr>
+<tr><td><code>-L</code></td><td>Redirección de puertos local</td></tr>
+<tr><td><code>-R</code></td><td>Redirección de puertos remota</td></tr>
+<tr><td><code>-p 22</code></td><td>Puerto del servidor SSH al que te conectas</td></tr>
+</tbody></table>
+<h3>Local (-L): llegar a un servidor interno</h3>
+<pre data-lang="bash"><code>ssh -N -f -L 12345:IP_SERVIDOR_INTERNO:80 usuario@IP_PUBLICA -p 22
+# luego, en el cliente:  http://localhost:12345   → llega a IP_SERVIDOR_INTERNO:80</code></pre>
+<ul><li>El servidor interno debe ser accesible <b>desde el servidor SSH</b>, no hace falta desde el cliente.</li><li>Usos: entrar a una máquina de una intranet a través de un SSH accesible; usar una máquina como proxy para saltar un cortafuegos.</li><li>Datos a indicar: puerto local, tercer servidor, su puerto, y credenciales del SSH (usuario, dirección, puerto).</li></ul>
+<p><b>En la práctica P3,</b> el SSH SERVER solo era accesible por el DNAT del router (puerto 222):</p>
+<pre class="terminal"><code>alumno@cliente:~$ ssh -p 222 -L 8080:192.168.0.102:80 alumno@80.0.0.1
+# navegador del CLIENTE → http://localhost:8080 → Apache2 Debian Default Page</code></pre>
+<h3>Remoto (-R) y SSH inverso</h3>
+<pre data-lang="bash"><code># DESDE SSH INTERNO (la máquina detrás del NAT, la que quieres controlar)
+ssh -N -f -R 12345:localhost:22 usuario@IP_SSH_EXTERNO -p 22
+# DESDE SSH EXTERNO
+ssh usuario@localhost -p 12345</code></pre>
+<ul><li>Abre el puerto 12345 en el SSH EXTERNO; lo que entra ahí viaja por el túnel y sale en el INTERNO hacia <code>localhost:22</code> (<code>localhost</code> = el propio INTERNO).</li><li>Para SSH inverso <b>las dos máquinas</b> necesitan servidor SSH.</li><li>La conexión la inicia el destino (el interno, que sí puede salir), y luego se usa en sentido contrario.</li><li>Útil tras NAT/CGNAT/firewall sin abrir puertos: soporte a clientes, IoT, acceso de emergencia. Riesgo: abre una puerta saltándose el cortafuegos → claves, usuario limitado y autorización.</li></ul>
+<p><b>En la práctica P4:</b></p>
+<pre class="terminal"><code>alumno@interna:~$ ssh -R 2222:localhost:22 alumno@80.0.0.101       # INTERNA → EXTERNA
+alumno@externa:~$ ss -tlnp | grep 2222
+LISTEN 0  128   127.0.0.1:2222   0.0.0.0:*
+LISTEN 0  128       [::1]:2222      [::]:*
+alumno@externa:~$ ssh -p 2222 alumno@localhost
+alumno@interna:~$ hostname
+interna</code></pre>
+<p>El puerto se abre solo en 127.0.0.1. Para que otras máquinas puedan usarlo haría falta <code>GatewayPorts yes</code> en el servidor (en -R) o <code>-g</code> (en -L).</p>
+<h3>Constructor de túneles</h3>
+<div class="caja" id="tb">
+<div class="campos">
+<div><label for="tbT">Tipo</label><select id="tbT"><option value="L">-L, local</option><option value="R">-R, remoto</option></select></div>
+<div><label for="tbA">Puerto que se abre</label><input id="tbA" inputmode="numeric" type="text" value="8080"/></div>
+<div><label for="tbH">Destino</label><input id="tbH" spellcheck="false" type="text" value="192.168.0.102"/></div>
+<div><label for="tbP">Puerto de destino</label><input id="tbP" inputmode="numeric" type="text" value="80"/></div>
+<div><label for="tbS">Usuario y servidor SSH</label><input id="tbS" spellcheck="false" type="text" value="alumno@80.0.0.1"/></div>
+<div><label for="tbSP">Puerto SSH</label><input id="tbSP" inputmode="numeric" type="text" value="222"/></div>
+</div>
+<label class="si-no"><input checked="" id="tbN" type="checkbox"/> En segundo plano y sin abrir sesión (<code>-N -f</code>)</label>
+<pre class="nocopy" id="tbCmd"></pre>
+<div class="esquema ancho" id="tbSvg"></div>
+<p id="tbTxt"></p>
+</div>
+<h3>Explicador de comandos ssh</h3>
+<div class="caja">
+<label for="exIn">Pega un comando (ssh, scp, ssh-keygen, ssh-keyscan o ssh-copy-id) y lo verás desmontado pieza a pieza</label>
+<input autocapitalize="off" autocomplete="off" id="exIn" spellcheck="false" type="text" value="ssh -N -f -R 2222:localhost:22 alumno@80.0.0.101 -p 22"/>
+<div id="exOut"></div>
+</div>
+<h3>El escenario de red de las prácticas y el router</h3>
+<figure><div class="esquema ancho"><svg fill="currentColor" font-size="13" viewbox="0 0 760 220">
+<rect fill="none" height="180" rx="10" stroke="currentColor" stroke-dasharray="4 4" width="230" x="10" y="20"></rect><text font-weight="700" x="20" y="40">Red «INTERNET» 80.0.0.0/8</text>
+<rect fill="none" height="180" rx="10" stroke="currentColor" stroke-dasharray="4 4" width="230" x="520" y="20"></rect><text font-weight="700" x="530" y="40">«RED INTERNA» 192.168.0.0/24</text>
+<rect fill="none" height="56" rx="6" stroke="var(--c)" stroke-width="2" width="160" x="40" y="90"></rect><text font-weight="600" text-anchor="middle" x="120" y="114">CLIENTE / EXTERNA</text><text text-anchor="middle" x="120" y="134">80.0.0.101</text>
+<rect fill="none" height="76" rx="6" stroke="currentColor" stroke-width="2" width="160" x="300" y="80"></rect><text font-weight="600" text-anchor="middle" x="380" y="104">ROUTER (NAT)</text><text text-anchor="middle" x="380" y="124">80.0.0.1 | 192.168.0.1</text><text text-anchor="middle" x="380" y="144">DNAT :222 → .101:22</text>
+<rect fill="none" height="50" rx="6" stroke="currentColor" width="160" x="560" y="60"></rect><text font-weight="600" text-anchor="middle" x="640" y="82">SSH SERVER / INTERNA</text><text text-anchor="middle" x="640" y="100">192.168.0.101 :22</text>
+<rect fill="none" height="50" rx="6" stroke="currentColor" width="160" x="560" y="130"></rect><text font-weight="600" text-anchor="middle" x="640" y="152">WEB SERVER</text><text text-anchor="middle" x="640" y="170">192.168.0.102 :80</text>
+<g stroke="currentColor"><line x1="200" x2="300" y1="118" y2="118"></line><line x1="460" x2="560" y1="110" y2="85"></line><line x1="460" x2="560" y1="130" y2="155"></line></g>
+</svg></div></figure>
+<pre data-lang="bash"><code># ROUTER como gateway NAT (como root; «sudo echo 1 &gt; …» falla: la redirección la hace tu shell sin privilegios)
+echo 1 &gt; /proc/sys/net/ipv4/ip_forward          # o: sudo sysctl -w net.ipv4.ip_forward=1
+sudo iptables -t nat -A POSTROUTING ! -d 192.168.0.0/24 -o enp0s3 -j MASQUERADE
+# Lo que llega al 222 por enp0s3 (red 80.x) → SSH SERVER:22
+sudo iptables -A PREROUTING -t nat -i enp0s3 -p tcp --dport 222 -j DNAT --to 192.168.0.101:22</code></pre>
+<table><thead><tr><th>Comprobación</th><th>Resultado</th><th>Por qué</th></tr></thead><tbody>
+<tr><td>CLIENTE → ROUTER (ping 80.0.0.1)</td><td>OK</td><td>Misma red</td></tr>
+<tr><td>WEB/SSH SERVER → ROUTER (ping 192.168.0.1)</td><td>OK</td><td>Misma red</td></tr>
+<tr><td>SSH SERVER → WEB SERVER (curl 192.168.0.102)</td><td>OK</td><td>Misma red interna</td></tr>
+<tr><td>WEB SERVER → CLIENTE (ping 80.0.0.101)</td><td>OK</td><td>El router hace NAT de salida (MASQUERADE)</td></tr>
+<tr><td>CLIENTE → <code>ssh -p 222 alumno@80.0.0.1</code></td><td>Entra en SSH SERVER</td><td>DNAT 222 → 192.168.0.101:22</td></tr>
+<tr><td>CLIENTE → http://80.0.0.1</td><td>Connection refused</td><td>Nadie escucha en el 80 del router</td></tr>
+<tr><td>CLIENTE → http://192.168.0.102</td><td>Inaccesible</td><td>IP privada, no enrutable desde «Internet»</td></tr>
+<tr><td>CLIENTE → http://localhost:8080 (con -L)</td><td>Apache</td><td>Túnel por el SSH SERVER</td></tr>
+</tbody></table>
+</section>
+<section class="tema" data-corto="SSH en Windows" data-n="6" data-resumen="Instalar el servidor, claves, PuTTY y RsyncZilla" id="windows">
+<h2>SSH en Windows</h2>
+<div class="clave"><b>Lo esencial.</b> Windows trae OpenSSH como «característica opcional». El servidor es el servicio <code>sshd</code>. Al conectar a un Windows obtienes <b>CMD</b> por defecto (prompt <code>C:\Users\alumno&gt;</code>); a un Linux, <b>Bash</b>: la shell es siempre la <b>del servidor</b>.</div>
+<h3>Instalar y arrancar el servidor (PowerShell como administrador)</h3>
+<pre class="terminal"><code>PS C:\Windows\system32&gt; Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+PS C:\Windows\system32&gt; Start-Service sshd
+PS C:\Windows\system32&gt; Set-Service -Name sshd -StartupType Automatic
+# Opcional: shell por defecto PowerShell en vez de CMD
+PS C:\&gt; New-ItemProperty -Path "HKLM:\SOFTWARE\OpenSSH" -Name DefaultShell -Value "C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe" -PropertyType String -Force</code></pre>
+<p>Configuración del servidor en Windows: <code>C:\ProgramData\ssh\sshd_config</code>. Cliente: <code>ssh</code> ya viene en PowerShell/CMD.</p>
+<h3>Clave pública en Windows</h3>
+<p>No existe <code>ssh-copy-id</code> → se copia la pública con <code>scp</code> y se añade a mano. Si el usuario de destino es <b>administrador</b>, la clave no va en su carpeta sino en <code>C:\ProgramData\ssh\administrators_authorized_keys</code>, con permisos solo para Administradores y SYSTEM.</p>
+<pre class="terminal"><code># CLIENTE Windows (usuario alumno)
+PS C:\Users\alumno&gt; ssh-keygen -t ed25519
+PS C:\Users\alumno&gt; scp $env:USERPROFILE\.ssh\id_ed25519.pub redes@10.0.2.10:C:/Users/redes/clave.pub
+# SERVIDOR Windows (PowerShell admin)
+PS C:\&gt; Get-Content C:\Users\redes\clave.pub | Add-Content C:\ProgramData\ssh\administrators_authorized_keys
+PS C:\&gt; icacls.exe "C:\ProgramData\ssh\administrators_authorized_keys" /inheritance:r /grant "Administradores:F" /grant "SYSTEM:F"
+PS C:\&gt; Restart-Service sshd
+# CLIENTE: entra sin contraseña
+PS C:\Users\alumno&gt; ssh -i $env:USERPROFILE\.ssh\id_ed25519 redes@10.0.2.10
+redes@DESKTOP-ABC1234 C:\Users\redes&gt;</code></pre>
+<p>Para un usuario normal (no admin) la clave va en <code>C:\Users\usuario\.ssh\authorized_keys</code>, como en Linux.</p>
+<h3>PuTTY y VirtualBox</h3>
+<ul><li>PuTTY: <i>Host Name</i> = IP, <i>Port</i> = 22, tipo SSH → Open → usuario y contraseña.</li><li>Si la VM está en <b>NAT</b> de VirtualBox, el anfitrión no la ve: hay que crear un <b>reenvío de puertos</b> en la VM (p. ej. anfitrión 127.0.0.1:2222 → invitado 22) y conectar a <code>ssh -p 2222 bob@127.0.0.1</code>. Otra opción: adaptador «solo anfitrión» o puente.</li></ul>
+<h3>RsyncZilla</h3>
+<ul><li>Cliente gráfico SSH: terminal interactiva + copia de ficheros en ambos sentidos con el servidor.</li><li>Función <b>MCP</b> para que una IA actúe en el servidor. Permiso por pestaña: <b>Off</b> (por defecto), <b>Confirm</b> (lee, pero cada escritura/ejecución pide confirmación mostrando el comando) y <b>Auto</b> (ejecuta sin confirmar). Pestañas etiquetadas MCP1, MCP2…</li></ul>
+</section>
+<section class="tema" data-corto="Simulador" data-grupo="Practicar" data-resumen="22 misiones en dos escenarios" id="lab">
+<h2>Simulador de terminales</h2>
+<p class="intro">Varias máquinas, una en cada pestaña. Escribe comandos de verdad y mira lo que pasa.</p>
+<p>Todas las contraseñas son <b>1234</b>. Escribe <code>help</code> para ver los comandos que conoce. Las misiones se marcan solas cuando las haces bien.</p>
+<div class="acciones"><label class="ya" for="scSel">Escenario</label><select id="scSel"><option value="basico">Básico: P1 y P2, claves y ficheros</option><option value="redes">Redes: P3 y P4, router y túneles</option></select><button id="scReset" type="button">Empezar de cero</button></div>
+<div class="fichas" id="tabs"></div>
+<div class="term" id="term"></div>
+<p class="ayuda" id="scInfo"></p>
+<p class="ayuda">Flechas arriba y abajo para el historial, <kbd>Tab</kbd> completa el comando, <code>nano</code> y <code>vi</code> abren un editor, <code>clear</code> limpia y <kbd>Ctrl</kbd>+<kbd>C</kbd> cancela una pregunta.</p>
+<h3 id="misT">Misiones</h3>
+<ol class="mis" id="mis"></ol>
+<div aria-labelledby="edT" aria-modal="true" id="ed" role="dialog"><div class="caja"><p><b id="edT">Editor</b></p><textarea aria-label="Contenido del fichero" id="edX" spellcheck="false"></textarea><div class="acciones"><button class="uno" id="edS" type="button">Guardar y salir</button><button id="edC" type="button">Salir sin guardar</button></div></div></div>
+</section>
+<section class="tema" data-corto="Retos" data-resumen="27 situaciones para escribir el comando" id="retos">
+<h2>Retos de comandos</h2>
+<p class="intro">Te describen una situación y escribes el comando exacto.</p>
+<div class="practica" data-ejercicios="retos"></div>
+</section>
+<section class="tema" data-corto="Errores" data-resumen="17 mensajes con su causa y su solución" id="errores">
+<h2>Mensajes de error y su causa</h2>
+<p class="intro">Qué pasa cuando sale cada mensaje y cómo se arregla.</p>
+<p>Filtra escribiendo parte del mensaje: refused, denied, X11…</p>
+<table class="buscable">
+<thead><tr><th>Mensaje</th><th>Causa</th><th>Solución</th></tr></thead>
+<tbody>
+<tr><td><code>ssh: connect to host X port 22: Connection refused</code></td><td>La máquina responde pero nada escucha en ese puerto: sshd parado, no instalado, o escucha en otro puerto (p. ej. 2222).</td><td>systemctl status ssh; usar ssh -p PUERTO; instalar openssh-server</td></tr>
+<tr><td><code>ssh: connect to host X port 22: No route to host / Network is unreachable</code></td><td>No hay camino hasta esa IP: IP mal, máquina apagada o con IP cambiada, red distinta, falta puerta de enlace.</td><td>Comprobar IP (ip a), ping, rutas, adaptador de VirtualBox</td></tr>
+<tr><td><code>Connection timed out</code></td><td>Un cortafuegos descarta los paquetes o la IP no existe en la red.</td><td>Revisar firewall / iptables / IP</td></tr>
+<tr><td><code>The authenticity of host … can't be established</code></td><td>Primera conexión: la clave del servidor no está en known_hosts (ni en el global).</td><td>Verificar la huella y aceptar, o añadirla antes con ssh-keyscan</td></tr>
+<tr><td><code>WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED! … Host key verification failed.</code></td><td>La clave guardada para esa IP no coincide: reinstalación (apt purge), cambio de claves, IP reutilizada por otra máquina o ataque MITM.</td><td>Si es legítimo: ssh-keygen -R IP y reconectar</td></tr>
+<tr><td><code>No ED25519 host key is known for X and you have requested strict checking. Host key verification failed.</code></td><td>StrictHostKeyChecking yes y el servidor no está en known_hosts.</td><td>Añadir la clave con ssh-keyscan (verificada) al known_hosts</td></tr>
+<tr><td><code>Permission denied, please try again.</code></td><td>Contraseña incorrecta, o el usuario está bloqueado por DenyUsers/DenyGroups/AllowUsers o PermitRootLogin (te deja escribir la contraseña pero siempre falla).</td><td>Revisar sshd_config, por ejemplo DenyGroups sudo</td></tr>
+<tr><td><code>Permission denied (publickey).</code></td><td>PasswordAuthentication no y tu clave no está en authorized_keys del usuario remoto (o permisos de ~/.ssh incorrectos).</td><td>Instalar la clave (ssh-copy-id desde quien ya entra / admin), chmod 700 ~/.ssh, 600 authorized_keys</td></tr>
+<tr><td><code>Enter passphrase for key '/home/alice/.ssh/id_rsa':</code></td><td>No es un error: se usa clave pública y el fichero de la privada tiene passphrase.</td><td>Escribir la passphrase (o usar ssh-agent)</td></tr>
+<tr><td><code>X11 forwarding request failed on channel 0 / Error: Can't open display</code></td><td>El servidor tiene X11Forwarding no, o no usaste -X, o el cliente no tiene entorno gráfico.</td><td>X11Forwarding yes + reiniciar; ssh -X</td></tr>
+<tr><td><code>channel 2: open failed: administratively prohibited: open failed</code></td><td>Túnel -L con AllowTcpForwarding no en el servidor.</td><td>AllowTcpForwarding yes + reiniciar ssh</td></tr>
+<tr><td><code>Warning: remote port forwarding failed for listen port 2222</code></td><td>Túnel -R rechazado: AllowTcpForwarding no o el puerto ya está ocupado en el remoto.</td><td>Activar forwarding / usar otro puerto</td></tr>
+<tr><td><code>bind [127.0.0.1]:8080: Address already in use</code></td><td>El puerto local del -L ya lo usa otro proceso (otro túnel anterior con -f).</td><td>Usar otro puerto o matar el ssh anterior (pkill -f "ssh -N")</td></tr>
+<tr><td><code>kex_exchange_identification: Connection closed by remote host</code></td><td>Has conectado a un puerto donde hay otro servicio (p. ej. un web) o el servidor corta (MaxStartups, hosts.deny).</td><td>Revisar puerto y servicio</td></tr>
+<tr><td><code>ERR_CONNECTION_REFUSED en http://80.0.0.1</code></td><td>En el router no hay nada escuchando en el 80; solo hay DNAT para el 222.</td><td>Usar el túnel -L y localhost:8080</td></tr>
+<tr><td>La conexión se denegó porque la cuenta de usuario no está autorizada para el inicio de sesión remoto (RDP)</td><td>Por defecto solo Administradores pueden entrar por RDP.</td><td>Añadir el usuario en Seleccionar usuarios… / grupo Usuarios de escritorio remoto</td></tr>
+<tr><td><code>ssh-copy-id: … ERROR: Permission denied (publickey)</code></td><td>Intentas instalar una clave con contraseña cuando PasswordAuthentication ya es no.</td><td>Que la instale alguien que ya entra con clave, o el administrador</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Prácticas resueltas" data-resumen="De P1 a P5, paso a paso" id="practicas">
+<h2>Las prácticas, resueltas</h2>
+<p class="intro">El enunciado en corto y su respuesta. Piensa la tuya antes de abrirla.</p>
+<h3>P1. Instalación y configuración de SSH</h3>
+<details><summary>1. Paquetes y ficheros</summary><p>Servidor: <code>openssh-server</code> → <code>/etc/ssh/sshd_config</code> (+ claves <code>/etc/ssh/ssh_host_*</code>). Cliente: <code>openssh-client</code> → <code>/etc/ssh/ssh_config</code>. Usuarios: <code>sudo adduser bob</code>, <code>sudo adduser charlie</code>, <code>sudo usermod -aG sudo charlie</code>; en el cliente <code>sudo adduser alice</code>.</p></details>
+<details><summary>2. Aviso en la primera conexión</summary><p>El servidor se autentica con su clave pública y alice aún no la tiene en <code>~/.ssh/known_hosts</code> ni en <code>/etc/ssh/ssh_known_hosts</code>. Mejor solución para un usuario: verificar la clave y copiarla a mano (<code>ssh-keyscan -H</code>) en su known_hosts. Para todos: ponerla en <code>/etc/ssh/ssh_known_hosts</code> + <code>StrictHostKeyChecking yes</code> en <code>/etc/ssh/ssh_config</code>.</p></details>
+<details><summary>3. Puerto 2222</summary><p><code>Port 2222</code> en sshd_config → <code>sudo systemctl restart ssh</code> → <code>ssh -p 2222 bob@10.10.10.10</code>. Restaurar: volver a 22 y reiniciar.</p></details>
+<details><summary>4. StrictHostKeyChecking</summary><p><b>no</b>: añade claves nuevas sin preguntar y conecta (inseguro, MITM). <b>yes</b>: rechaza si la clave no está ya en los ficheros de confianza o ha cambiado. <b>Sin configurar (ask)</b>: pregunta mostrando la huella; si la clave cambió, bloquea.</p></details>
+<details><summary>5. Claves del servidor</summary><p><code>/etc/ssh/ssh_host_*_key</code> (privadas, 600 root) y <code>/etc/ssh/ssh_host_*_key.pub</code>. Ver: <code>ls -l /etc/ssh/ssh_host_*</code>, <code>cat /etc/ssh/ssh_host_ecdsa_key.pub</code>, <code>sudo cat /etc/ssh/ssh_host_ecdsa_key</code>.</p></details>
+<details><summary>6. known_hosts de alice</summary><p>No se leen los hosts porque <code>HashKnownHosts yes</code> los guarda hasheados. <code>ssh-keygen -F 10.10.10.10</code> consulta, <code>ssh-keygen -R 10.10.10.10</code> borra (deja <code>.old</code>), vuelve a salir el aviso; <code>ssh-keyscan -H 10.10.10.10 &gt;&gt; ~/.ssh/known_hosts</code> la añade a mano y se compara con <code>/etc/ssh/ssh_host_*_key.pub</code> del servidor.</p></details>
+<details><summary>7. purge y reinstalar</summary><p>Sale <b>REMOTE HOST IDENTIFICATION HAS CHANGED</b>: purge borró las claves del servidor y al reinstalar se generaron otras que no coinciden con la guardada. Arreglo: <code>ssh-keygen -R 10.10.10.10</code>. Peligro: cuando nadie ha reinstalado ni cambiado las claves (posible MITM).</p></details>
+<details><summary>8. Cambiar la IP del servidor</summary><p>Conectando a la IP vieja: <i>No route to host</i>. <b>Ojo</b> con la <b>IP nueva</b>: como no hay clave guardada para ella, sale otra vez el aviso de primera conexión. Solo saldría el error de clave cambiada si ya tuvieras guardada otra clave distinta para esa IP nueva.</p></details>
+<details><summary>9. root</summary><p>Por defecto no (<code>PermitRootLogin prohibit-password</code>). charlie (sudo) sí entra. Habilitar: <code>sudo passwd root</code> + <code>PermitRootLogin yes</code> + reiniciar → mala práctica. Desde root del cliente a bob: sí.</p></details>
+<details><summary>10. Denegar el grupo sudo</summary><p><code>DenyGroups sudo</code> + reiniciar. charlie: «Permission denied, please try again.»; bob entra.</p></details>
+<details><summary>11. scp</summary><p><code>scp fichero.txt bob@10.10.10.10:/home/bob/</code>, <code>scp bob@10.10.10.10:/home/bob/fichero.txt ./</code>, con <code>-r</code> para directorios.</p></details>
+<details><summary>12. Desde Windows</summary><p>PuTTY o <code>ssh</code> en PowerShell. Con la VM en NAT: reenvío de puertos en VirtualBox (127.0.0.1:2222 → 22) y <code>ssh -p 2222 bob@127.0.0.1</code>.</p></details>
+<h3>P2. Clave pública del cliente</h3>
+<details><summary>1. Generar RSA</summary><p><code>ssh-keygen -t rsa</code>: 3072 bits por defecto (mínimo 1024). La passphrase cifra el fichero de la clave privada; no interviene en generarla.</p></details>
+<details><summary>2. Configurar acceso a bob</summary><p><code>ssh-copy-id bob@10.10.10.10</code> (pide por última vez la contraseña de bob) → <code>ssh bob@10.10.10.10</code> entra sin contraseña.</p></details>
+<details><summary>3. Ficheros</summary><p>Cliente: <code>~/.ssh/id_rsa</code> (privada), <code>~/.ssh/id_rsa.pub</code> (pública), <code>known_hosts</code>. Servidor: <code>/home/bob/.ssh/authorized_keys</code> y <code>/etc/ssh/sshd_config</code>. <b>Ojo</b>: es <code>id_rsa.pub</code> con punto (no <code>id_rsa-pub</code>).</p></details>
+<details><summary>4. Qué claves viajan</summary><p>La pública del servidor y la pública del cliente (más una firma). La privada nunca. Se ve con <code>ssh -v</code>: «Offering public key… Server accepts key… Authenticated using publickey».</p></details>
+<details><summary>5. Solo clave pública</summary><p><code>PasswordAuthentication no</code> + <code>PubkeyAuthentication yes</code> + reiniciar. Un usuario sin clave: «Permission denied (publickey)». Distinguir: «bob@IP's password» = contraseña; «Enter passphrase for key» o entrar directo = clave pública. <b>Ojo</b>: si alguien sin clave puede seguir entrando con contraseña, es que la autenticación por contraseña sigue activa: revisa <code>/etc/ssh/sshd_config.d/</code> y <code>sudo sshd -T</code>.</p></details>
+<details><summary>6. dan también</summary><p><code>ssh-keygen -t rsa</code> como dan. Sin reactivar contraseñas, la clave de dan la instala quien ya entra: como dan <code>cp ~/.ssh/id_rsa.pub /tmp/dan.pub</code>; como alice <code>ssh-copy-id -f -i /tmp/dan.pub bob@10.10.10.10</code>.</p></details>
+<details><summary>7. Revocar a alice</summary><p>Borrar su línea de <code>/home/bob/.ssh/authorized_keys</code>. alice ya no entra, dan sí.</p></details>
+<details><summary>8. Ventajas</summary><p>Clave más larga y aleatoria; no se comparte la contraseña local; varias claves por cuenta revocables por separado; la privada nunca viaja. <b>Ojo</b>: no lo digas al revés, la que <b>nunca</b> viaja es la privada.</p></details>
+<h3>P3. TCP forwarding local</h3>
+<details><summary>1–3. Máquinas y red</summary><p>CLIENTE 80.0.0.101/8 (red INTERNET, sin gateway), ROUTER 80.0.0.1 + 192.168.0.1, SSH SERVER 192.168.0.101, WEB SERVER 192.168.0.102 (Apache :80), en «RED INTERNA».</p></details>
+<details><summary>4. Router NAT + DNAT</summary><p><code>echo 1 &gt; /proc/sys/net/ipv4/ip_forward</code>, <code>iptables -t nat -A POSTROUTING ! -d 192.168.0.0/24 -o enp0s3 -j MASQUERADE</code>, <code>iptables -A PREROUTING -t nat -i enp0s3 -p tcp --dport 222 -j DNAT --to 192.168.0.101:22</code></p></details>
+<details><summary>5. Comprobaciones</summary><p>Pings OK al router; SSH SERVER ve Apache; WEB SERVER llega a CLIENTE por el NAT; <code>ssh -p 222 alumno@80.0.0.1</code> entra en SSH SERVER; CLIENTE no llega a Apache (80.0.0.1 rechaza, 192.168.0.102 es privada).</p></details>
+<details><summary>6. Permitir forwarding</summary><p><code>AllowTcpForwarding yes</code> en sshd_config del SSH SERVER (ya es el valor por defecto) + reiniciar. Si tienes puesto <code>DenyGroups sudo</code>, coméntalo: alumno está en sudo.</p></details>
+<details><summary>7–8. Túnel</summary><p><code>ssh -p 222 -L 8080:192.168.0.102:80 alumno@80.0.0.1</code> y en el navegador del CLIENTE <code>http://localhost:8080</code> → página de Apache. Con <code>-N -f</code> no abre shell y vuelve al prompt.</p></details>
+<h3>P4. Reverse SSH</h3>
+<details><summary>1. Qué es</summary><p>La máquina interna (tras NAT/firewall) inicia una conexión SSH hacia fuera y abre un puerto en la externa; lo que entra por ese puerto viaja por el túnel al 22 de la interna. Se usa cuando no puedes abrir puertos (CGNAT, empresa), soporte técnico, IoT, acceso de emergencia. Riesgo: salta el cortafuegos.</p></details>
+<details><summary>2–5. Red</summary><p>EXTERNA 80.0.0.101, ROUTER, INTERNA 192.168.0.101. Solo MASQUERADE (sin DNAT). EXTERNA no llega a INTERNA («La red es inaccesible»); INTERNA sí llega a EXTERNA.</p></details>
+<details><summary>6. SSH inverso</summary><p>En INTERNA: <code>ssh -R 2222:localhost:22 alumno@80.0.0.101</code> (o con <code>-N -f</code>). En EXTERNA: <code>ss -tlnp | grep 2222</code> muestra 127.0.0.1:2222 → <code>ssh -p 2222 alumno@localhost</code> → <code>hostname</code> dice <i>interna</i>. Ambas necesitan sshd.</p></details>
+<h3>P5. SSH en Windows</h3>
+<details><summary>1. Servidor Windows</summary><p><code>Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0</code>, <code>Start-Service sshd</code>, <code>Set-Service -Name sshd -StartupType Automatic</code>. Al conectar obtienes <b>CMD</b> (prompt <code>C:\Users\usuario&gt;</code>); se puede cambiar a PowerShell con la clave de registro DefaultShell.</p></details>
+<details><summary>2. Mezclando Linux y Windows</summary><p>Linux → servidor Windows: CMD. Windows → servidor Linux: Bash. La shell es la del servidor.</p></details>
+<details><summary>3. Clave asimétrica</summary><p><code>ssh-keygen -t ed25519</code>; no hay ssh-copy-id → <code>scp</code> de la .pub; en el servidor <code>Get-Content … | Add-Content C:\ProgramData\ssh\administrators_authorized_keys</code> (usuario admin) + <code>icacls … /inheritance:r /grant "Administradores:F" /grant "SYSTEM:F"</code> + <code>Restart-Service sshd</code>; probar con <code>ssh -i $env:USERPROFILE\.ssh\id_ed25519 redes@10.0.2.10</code>.</p></details>
+<details><summary>4. RsyncZilla</summary><p>Cliente gráfico: terminal interactiva + transferencia de ficheros en los dos sentidos con el servidor Linux.</p></details>
+<details><summary>5. MCP (opcional)</summary><p>Modos por pestaña Off / Confirm / Auto. Con un cliente de IA (Codex CLI, o gemini-cli instalado con npm) configurado con el JSON de RsyncZilla en <code>$env:USERPROFILE\.gemini\settings.json</code>.</p></details>
+</section>
+<section class="tema" data-corto="Chuleta" data-resumen="Todos los comandos y ficheros juntos" id="chuleta">
+<h2>Chuleta de una página</h2>
+<h3>Cliente</h3><pre data-lang="bash"><code>ssh usu@host                 ssh -p 2222 usu@host
+ssh usu@host 'comando'       ssh -X usu@host
+ssh -v usu@host              ssh -i ~/.ssh/clave usu@host
+scp f usu@h:/ruta/           scp usu@h:/ruta/f ./
+scp -r dir usu@h:            scp -P 2222 f usu@h:
+ssh -o StrictHostKeyChecking=no host</code></pre>
+<h3>known_hosts</h3><pre data-lang="bash"><code>ssh-keygen -F 10.0.2.15             # consultar
+ssh-keygen -F '[10.0.2.15]:2222'    # otro puerto
+ssh-keygen -R 10.0.2.15             # borrar
+ssh-keyscan -H 10.0.2.15 &gt;&gt; ~/.ssh/known_hosts
+/etc/ssh/ssh_known_hosts            # global
+StrictHostKeyChecking yes|no|ask    # ssh_config</code></pre>
+<h3>Claves de usuario</h3><pre data-lang="bash"><code>ssh-keygen -t rsa        # 3072 bits
+ssh-copy-id bob@host
+~/.ssh/id_rsa  id_rsa.pub     # cliente
+~/.ssh/authorized_keys        # servidor
+PubkeyAuthentication yes
+PasswordAuthentication no</code></pre>
+<h3>sshd_config</h3><pre data-lang="bash"><code>Port 22
+PermitRootLogin no|yes|prohibit-password
+# orden: DenyUsers, AllowUsers, DenyGroups, AllowGroups
+X11Forwarding yes
+AllowTcpForwarding yes
+sudo sshd -t ; sudo systemctl restart ssh</code></pre>
+<h3>Túneles</h3><pre data-lang="bash"><code># puerto en MI máquina → destino visto desde el SSH
+ssh -N -f -L 8080:192.168.0.102:80 u@80.0.0.1 -p 222
+# puerto en el SSH externo → destino visto desde mí
+ssh -N -f -R 2222:localhost:22 u@80.0.0.101
+ssh -p 2222 u@localhost        # en el externo
+# -N sin login, -f segundo plano</code></pre>
+<h3>Windows</h3><pre data-lang="bash"><code>Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+Start-Service sshd
+Set-Service -Name sshd -StartupType Automatic
+C:\ProgramData\ssh\sshd_config
+C:\ProgramData\ssh\administrators_authorized_keys
+# shell por defecto: CMD</code></pre>
+</section>
+<section class="tema" data-corto="Remoto y compartido" data-grupo="Escritorio remoto" data-resumen="X por SSH, RDP, VNC y asistencia" id="escritorio">
+<h2>Escritorio remoto y compartido</h2>
+<div class="clave"><b>Lo esencial.</b> <b>Remoto</b> = obtienes un escritorio nuevo, no ligado a la sesión que hay abierta en la máquina (con RDP de Windows además se bloquea la sesión local). <b>Compartido</b> = alguien comparte su escritorio ya iniciado y los remotos lo ven a la vez y pueden tomar el control (asistencia).</div>
+<p>Protocolos de escritorio remoto más usados: <b>RDP</b> (Terminal Services en Windows) y <b>X Window System</b> (sistema de ventanas X en Linux).</p>
+<h3>Escritorio remoto Linux: servidor X por SSH</h3>
+<ul><li>X funciona cliente-servidor (RFC 1013): el <b>servidor X</b> da pantalla, teclado y ratón; los <b>clientes X</b> son las aplicaciones.</li><li>Puertos <b>6000–6063</b>. Puede haber varios servidores X a la vez: <code>:0</code>, <code>:1</code>… (cambias con Ctrl+Alt+F?).</li></ul>
+<pre data-lang="bash"><code># Máquina A (desde la que conectas: servidor X + cliente SSH)
+xinit -- :1                    # nuevo servidor X en :1 (:0 ya ocupado)
+xhost +IP_B                    # en el xterm de ese X: permite conectar a B
+ssh usuario@IP_B
+# ya dentro de B (cliente X + servidor SSH; no necesita X11Forwarding)
+export DISPLAY=IP_A:1
+gnome-session                  # o kde-session / openbox-session</code></pre>
+<ol><li>A inicia un servidor X (<code>xinit</code>)</li><li>A da acceso a B (<code>xhost</code>)</li><li>A conecta por SSH con B; B pone <code>DISPLAY</code> apuntando a A e inicia la sesión del escritorio</li><li>En el X de A aparece el escritorio de B</li></ol>
+<div class="trampa"><b>Error «Can't open display»</b> Hoy X arranca sin escuchar en TCP 6000. Comprueba con <code>ss -tln</code>. Arreglo: en <code>/etc/X11/xinit/xserverrc</code> cambiar <code>-nolisten tcp</code> por <code>-listen tcp</code>, o arrancar a mano: <code>X -listen tcp :1 &amp;</code>, <code>export DISPLAY=:1</code>, <code>xterm &amp;</code></div>
+<h3>RDP en Windows</h3>
+<div class="columnas">
+<div><h4>Características</h4><ul><li>Protocolo <b>propietario</b> de Microsoft; cliente = <i>Terminal Services Client</i> (Servicios de Terminal Server)</li><li>Muchas vulnerabilidades en su historia</li><li>Gratuito, pero <b>no en ediciones básicas (Home)</b> como servidor</li><li>Al conectar se <b>bloquea la pantalla</b> local: el usuario local no puede usar su sesión a la vez</li><li>No permite varias conexiones simultáneas (desde Win 8 hay una herramienta, pero falla con muchas)</li><li>Puerto <b>3389 TCP y UDP</b></li></ul></div>
+<div><h4>Habilitar</h4><ul><li>Deshabilitado por defecto</li><li>Inicio, Propiedades de Equipo, Configuración de Acceso Remoto y <i>Permitir solo las conexiones desde equipos que ejecuten Escritorio Remoto con Autenticación a nivel de red</i> (atajo: <code>SystemPropertiesRemote</code>)</li><li>Por defecto solo entran los <b>Administradores</b>; para otros: <i>Seleccionar usuarios…</i> (los mete en el grupo <b>Usuarios de escritorio remoto</b>)</li><li>Si falla: permitir «Escritorio remoto» en el Firewall de Windows o abrir el 3389</li></ul></div>
+<div><h4>Conectar</h4><ul><li>Herramienta <b>Conexión a Escritorio remoto</b> (<code>mstsc</code>, <code>mstsc /v:IP</code>)</li><li>En <i>Equipo</i>: IP o nombre del host</li><li>La 1.ª vez avisa del certificado si no está en el almacén y deja aceptarlo</li><li>Opciones: recursos locales (unidades, impresoras, portapapeles), programas al inicio, rendimiento</li></ul></div>
+</div>
+<div class="columnas">
+<div><h4>Conexión web a Escritorio remoto</h4><p>RDP desde el navegador (Internet Explorer) en vez de la herramienta. Requiere <b>IIS</b> (Internet Information Server).</p></div>
+<div><h4>Puerta de enlace de Escritorio remoto</h4><p>Permite a usuarios autorizados conectar desde <b>Internet</b>, no solo la LAN. RDP + <b>HTTPS</b> por el <b>443</b>. Se instala el rol <i>Servicios de Escritorio remoto</i>. En el cliente: Opciones → pestaña Avanzadas → <i>Conectarse desde cualquier parte</i>.</p></div>
+<div><h4>RDP en Linux</h4><p>Servidor: <b>xrdp</b>. Cliente: <b>Remmina</b> (en los repositorios; soporta RDP, VNC, NX, XDMCP y SSH).</p></div>
+</div>
+<h3>Escritorio compartido</h3>
+<table><thead><tr><th>Herramienta</th><th>Cómo funciona</th><th>Datos clave</th></tr></thead><tbody>
+<tr><td>Asistencia remota (Windows 7)</td><td>Un usuario de confianza controla tu sesión con chat</td><td>Dos modos: <b>Fichero</b> (archivo + contraseña al operador) y <b>Conexión fácil</b> (solo contraseña, válida mientras la ventana esté abierta; necesita conexión punto a punto, que algunas redes restringen)</td></tr>
+<tr><td>Asistencia rápida (Windows 10)</td><td>Quien ayuda inicia sesión con cuenta Microsoft y obtiene un código</td><td>Código válido <b>10 minutos</b>, lo envía a quien recibe ayuda. Permite reiniciar en remoto y reconectar solo</td></tr>
+<tr><td>VNC (RealVNC)</td><td>Servidor VNC en la máquina a controlar, VNC Viewer para conectar</td><td>Puerto <b>5900</b>+N. Multiplataforma (Linux, Windows, OSX, Solaris, Raspberry Pi). Viewer sin instalación, también Android y Chrome</td></tr>
+<tr><td>TeamViewer</td><td>Comunicación de un grupo con audio, vídeo y escritorio compartido</td><td>Windows, Mac, Linux, Android. En Windows sin instalación. Acceso con una clave que da el administrador</td></tr>
+</tbody></table>
+</section>
+<section class="tema" data-corto="Prácticas P6 y P7" data-resumen="Configurar RDP, NLA, Remmina y asistencia rápida" id="escritorio-practicas">
+<h2>RDP y asistencia, paso a paso</h2>
+<p class="intro">Cómo se resuelven las prácticas P6 y P7.</p>
+<h3>P6. Escritorio remoto mediante RDP</h3>
+<details><summary>1) Configurar Windows para ser controlado</summary><p>En una edición Pro/Enterprise/Server: <code>SystemPropertiesRemote</code> → Acceso remoto → <i>Permitir las conexiones remotas a este equipo</i> (marcando NLA). Comprobar la IP con <code>ipconfig</code> y que el firewall permite «Escritorio remoto». En Windows 10/11: Configuración → Sistema → Escritorio remoto → Activar.</p></details>
+<details><summary>2) ¿Qué usuarios pueden entrar por defecto?</summary><p>Solo los del grupo <b>Administradores</b>. Pruebas: con un administrador entra; con un usuario estándar sale <i>«La conexión se denegó porque la cuenta de usuario no está autorizada para el inicio de sesión remoto»</i>. Añadirlo: <i>Seleccionar usuarios…</i> → Agregar, o <code>net localgroup "Usuarios de escritorio remoto" usuario /add</code>. Repetir: ahora entran los dos. Además el usuario necesita contraseña (las cuentas sin contraseña no pueden entrar por RDP).</p></details>
+<details><summary>3) Compartir una unidad de almacenamiento</summary><p><code>mstsc</code> → <i>Mostrar opciones</i> → pestaña <i>Recursos locales</i> → <i>Más…</i> → marcar <i>Unidades</i> (o una concreta / un USB). Al conectar, en el Explorador remoto aparece en «Este equipo» como <i>C en EQUIPO-CLIENTE</i>; copiar un fichero en ambos sentidos para comprobarlo.</p></details>
+<details><summary>4) ¿Qué es «Autenticación a nivel de red» (NLA)?</summary><p>Obliga a autenticarse <b>antes</b> de que el servidor cree la sesión remota y muestre la pantalla de inicio (usa CredSSP). Ventajas: el servidor no gasta recursos en sesiones de gente no autenticada (menos riesgo de denegación de servicio) y reduce la superficie de ataque a fallos previos al login (como BlueKeep). Inconveniente: el cliente debe soportar NLA (clientes muy antiguos o algunos de Linux mal configurados no conectan).</p></details>
+<details><summary>5) Remmina desde Linux</summary><pre data-lang="bash"><code>sudo apt install remmina remmina-plugin-rdp
+remmina    # Nuevo perfil → Protocolo RDP → Servidor: IP_WINDOWS → usuario/contraseña → Conectar
+           # aceptar el certificado la primera vez</code></pre></details>
+<h3>P7. Herramientas de escritorio compartido</h3>
+<details><summary>1) Asistencia rápida en Windows 10</summary><ol><li>En las dos máquinas: abrir <b>Asistencia rápida</b> (buscar en Inicio o <kbd>Ctrl</kbd>+<kbd>Win</kbd>+<kbd>Q</kbd>).</li><li>Quien ayuda: <i>Ayudar a otra persona</i> → inicia sesión con la cuenta Microsoft → aparece un <b>código de 6 cifras válido 10 minutos</b>.</li><li>Le pasa el código a quien recibe ayuda.</li><li>Quien recibe: escribe el código en <i>Obtener ayuda</i> → Compartir pantalla.</li><li>Quien ayuda elige <i>Tomar el control total</i> o <i>Ver pantalla</i>; quien recibe pulsa <b>Permitir</b>.</li><li>Ya se ve y controla el escritorio; hay opciones de anotar, reiniciar (reconecta solo) y finalizar.</li></ol></details>
+<details><summary>2) TeamViewer o AnyDesk entre Windows y Linux</summary><ol><li>Instalar en ambas (en Linux el .deb: <code>sudo apt install ./anydesk_*.deb</code> o <code>./teamviewer_*.deb</code>).</li><li>En la máquina a controlar se lee su <b>ID</b> (y en TeamViewer la contraseña temporal).</li><li>En la otra se escribe ese ID → Conectar.</li><li>En la controlada se acepta la conexión (AnyDesk) o se introduce la contraseña (TeamViewer).</li><li>Comprobar control de ratón/teclado y, si se quiere, transferencia de ficheros.</li></ol><p>Ojo: en Linux con Wayland a veces solo se ve la pantalla sin poder controlar; iniciar sesión en «Xorg» lo arregla.</p></details>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+retos: [
+  { t: "Retos", html: true, i: "Da igual el orden de las opciones, pero no las mayúsculas de <code>-p<\/code> y <code>-P<\/code>. Intenta cada uno antes de pedir la solución.", cmd: [
+    ["Conéctate como bob al servidor 10.10.10.10, que escucha en el puerto 2222.", ["ssh -p 2222 bob@10.10.10.10"], ""],
+    ["Ejecuta en el servidor 10.10.10.10, como bob, solo el comando <code>uptime<\/code> sin abrir una terminal.", ["ssh bob@10.10.10.10 uptime"], ""],
+    ["Conéctate a bob@10.10.10.10 permitiendo lanzar aplicaciones gráficas.", ["ssh -X bob@10.10.10.10", "ssh -Y bob@10.10.10.10"], ""],
+    ["Copia <code>notas.txt<\/code> (directorio actual) al home de bob en 10.10.10.10.", ["scp notas.txt bob@10.10.10.10:", "scp notas.txt bob@10.10.10.10:~", "scp notas.txt bob@10.10.10.10:/home/bob", "scp notas.txt bob@10.10.10.10:/home/bob/", "scp notas.txt bob@10.10.10.10:~/"], ""],
+    ["Trae el directorio <code>/home/bob/fotos<\/code> del servidor 10.10.10.10 al directorio actual.", ["scp -r bob@10.10.10.10:/home/bob/fotos .", "scp -r bob@10.10.10.10:/home/bob/fotos ./", "scp -r bob@10.10.10.10:fotos .", "scp -r bob@10.10.10.10:fotos ./", "scp -r bob@10.10.10.10:~/fotos ."], ""],
+    ["Copia <code>a.txt<\/code> a bob@10.10.10.10:/tmp sabiendo que el servidor escucha en el 2222.", ["scp -P 2222 a.txt bob@10.10.10.10:/tmp", "scp -P 2222 a.txt bob@10.10.10.10:/tmp/"], ""],
+    ["Consulta si tu known_hosts tiene la clave del servidor 10.0.2.15.", ["ssh-keygen -F 10.0.2.15"], ""],
+    ["Consulta la clave guardada del servidor 10.0.2.15 que escucha en el puerto 2222.", ["ssh-keygen -F [10.0.2.15]:2222"], ""],
+    ["Borra de tu known_hosts la clave del servidor 10.0.2.15.", ["ssh-keygen -R 10.0.2.15"], ""],
+    ["Lee por red la clave pública de 10.0.2.15 y añádela hasheada a tu known_hosts.", ["ssh-keyscan -H 10.0.2.15 >> ~/.ssh/known_hosts"], ""],
+    ["Igual, pero para todos los usuarios del cliente (eres root).", ["ssh-keyscan -H 10.0.2.15 >> /etc/ssh/ssh_known_hosts", "ssh-keyscan -H -t rsa,dsa 10.0.2.15 >> /etc/ssh/ssh_known_hosts", "ssh-keyscan -H -t rsa 10.0.2.15 >> /etc/ssh/ssh_known_hosts"], ""],
+    ["Conéctate a 10.0.2.15 saltándote la comprobación estricta de la clave del servidor.", ["ssh -o StrictHostKeyChecking=no 10.0.2.15"], ""],
+    ["Genera un par de claves RSA para tu usuario.", ["ssh-keygen -t rsa"], ""],
+    ["Genera un par de claves RSA de 4096 bits.", ["ssh-keygen -t rsa -b 4096"], ""],
+    ["Instala tu clave pública en la cuenta bob de 192.168.213.129.", ["ssh-copy-id bob@192.168.213.129"], ""],
+    ["Instala la clave <code>/tmp/dan.pub<\/code> en bob@10.10.10.10 sin que intente comprobarla antes.", ["ssh-copy-id -f -i /tmp/dan.pub bob@10.10.10.10"], ""],
+    ["Conéctate a bob@10.10.10.10 viendo en detalle el proceso de autenticación.", ["ssh -v bob@10.10.10.10"], ""],
+    ["Línea de <code>sshd_config<\/code> para que solo se pueda entrar con clave pública.", ["PasswordAuthentication no"], ""],
+    ["Línea de <code>sshd_config<\/code> que impide entrar a los miembros del grupo sudo.", ["DenyGroups sudo"], ""],
+    ["Reinicia el servidor SSH en Debian.", ["systemctl restart ssh", "service ssh restart", "systemctl restart sshd"], ""],
+    ["Desde el cliente, crea en segundo plano y sin login un túnel: puerto local 12345 → 10.0.0.5:80, pasando por alumno@80.0.0.1 (puerto SSH 22).", ["ssh -N -f -L 12345:10.0.0.5:80 alumno@80.0.0.1"], ""],
+    ["Como en P3: puerto local 8080 → web 192.168.0.102:80 a través de alumno@80.0.0.1, cuyo SSH llega por el puerto 222.", ["ssh -p 222 -L 8080:192.168.0.102:80 alumno@80.0.0.1", "ssh -N -f -p 222 -L 8080:192.168.0.102:80 alumno@80.0.0.1", "ssh -N -p 222 -L 8080:192.168.0.102:80 alumno@80.0.0.1"], ""],
+    ["Desde la máquina INTERNA, abre el puerto 2222 en la EXTERNA (alumno@80.0.0.101) que lleve a tu propio SSH, en segundo plano y sin login.", ["ssh -N -f -R 2222:localhost:22 alumno@80.0.0.101", "ssh -N -f -R 2222:127.0.0.1:22 alumno@80.0.0.101"], ""],
+    ["Ya en la EXTERNA, usa ese túnel para entrar como alumno a la INTERNA.", ["ssh -p 2222 alumno@localhost", "ssh -p 2222 alumno@127.0.0.1"], ""],
+    ["PowerShell: instala el servidor OpenSSH en Windows.", ["Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0"], ""],
+    ["PowerShell: haz que el servicio sshd arranque automáticamente.", ["Set-Service -Name sshd -StartupType Automatic", "Set-Service sshd -StartupType Automatic"], ""],
+    ["En el cliente Linux, ¿qué línea pondrías en /etc/ssh/ssh_config para que no se acepten servidores desconocidos?", ["StrictHostKeyChecking yes"], ""]
+  ] }
+]
+};
+/* Dos comandos son iguales aunque las opciones vayan en otro orden */
+(() => {
+const ARG={ssh:'pLRDiolFbcJEeMmQSW',scp:'PiFclo','ssh-keygen':'tbfFRNCOI','ssh-keyscan':'tpfT','ssh-copy-id':'ipoF'};
+function canon(c){c=c.trim().replace(/\s+/g,' ').replace(/^sudo /,'');const tk=c.match(/'[^']*'|"[^"]*"|\S+/g)||[];if(!tk.length)return'';
+ const prog=tk[0],ar=ARG[prog];if(!ar)return tk.join(' ');const fl=[],pos=[];let red='';
+ for(let i=1;i<tk.length;i++){let t=tk[i];if(t==='>>'||t==='>'){red=t+' '+(tk[i+1]||'').replace(/^\/home\/\w+/,'~');i++;continue}
+  if(/^-[A-Za-z]+$/.test(t)){const cs=t.slice(1).split('');for(let j=0;j<cs.length;j++){const c2=cs[j];if(ar.includes(c2)){let v=cs.slice(j+1).join('');if(!v)v=tk[++i]||'';fl.push('-'+c2+' '+v.replace(/^['"]|['"]$/g,'').replace(/^\/home\/\w+/,'~'));break}else fl.push('-'+c2)}}
+  else pos.push(t.replace(/^['"]|['"]$/g,'').replace(/^\/home\/\w+/,'~'))}
+ if(prog==='ssh'||prog==='ssh-copy-id'){const ix=fl.findIndex(f=>f==='-p 22');if(ix>=0)fl.splice(ix,1)}
+ if(prog==='ssh-keygen'){const ix=fl.findIndex(f=>f==='-f ~/.ssh/known_hosts');if(ix>=0&&fl.some(f=>/^-[FR] /.test(f)))fl.splice(ix,1)}
+ return [prog,...fl.sort(),...pos,red].filter(Boolean).join(' ')}
+const linea = s => s.trim().replace(/\s+/g, ' ').replace(/^sudo /, '').toLowerCase();
+PRACTICA.canon = c => /^(sudo )?(ssh|scp)/.test(c.trim()) ? canon(c) : linea(c);
+})();
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+<script src="ssh-simulador.js"></script>
+<script>
+/* Constructor de túneles y explicador de comandos */
+window.APUNTE.alAbrir('tuneles', () => {
+const { $, esc } = window.APUNTE;
+function tb(){const T=$('#tbT').value,A=$('#tbA').value.trim(),H=$('#tbH').value.trim(),P=$('#tbP').value.trim(),S=$('#tbS').value.trim(),SP=$('#tbSP').value.trim(),N=$('#tbN').checked;
+ const sv=S.split('@'),srv=sv[1]||sv[0];
+ $('#tbCmd').textContent=`ssh ${N?'-N -f ':''}-${T} ${A}:${H}:${P} ${S}${SP&&SP!=='22'?' -p '+SP:''}`;
+ const svg=$('#tbSvg'),W=760;const x=[60,W/2,W-60];
+ const box=(cx,t1,t2,hl)=>`<rect x="${cx-95}" y="60" width="190" height="64" rx="8" fill="none" stroke="${hl?'var(--c)':'currentColor'}" stroke-width="${hl?2.5:1.2}"/><text x="${cx}" y="86" text-anchor="middle" font-weight="700" fill="currentColor">${esc(t1)}</text><text x="${cx}" y="106" text-anchor="middle" fill="currentColor">${esc(t2)}</text>`;
+ const cxA=Math.max(110,x[0]+50),cxB=W/2,cxC=Math.min(W-110,x[2]-50);
+ let out='<defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--c)"/></marker></defs>';
+ const hdest=(H==='localhost'||H==='127.0.0.1');
+ if(T==='L'){
+  out+=box(cxA,'Tu máquina','abre :'+A,1)+box(cxB,'Servidor SSH',srv+':'+(SP||22),0)+box(cxC,hdest?'(el propio SSH)':'Destino',(hdest?'localhost':H)+':'+P,0);
+  out+=`<line x1="${cxA+95}" y1="80" x2="${cxB-95}" y2="80" stroke="var(--c)" stroke-width="5"/><text x="${(cxA+cxB)/2}" y="48" text-anchor="middle" fill="currentColor">túnel CIFRADO</text>`;
+  out+=`<line x1="${cxB+95}" y1="92" x2="${cxC-95}" y2="92" stroke="currentColor" stroke-dasharray="5 4" marker-end="url(#ar2)"/><text x="${(cxB+cxC)/2}" y="82" text-anchor="middle" fill="currentColor">en claro</text>`;
+  out+=`<text x="${cxA}" y="160" text-anchor="middle" fill="currentColor">usas: localhost:${esc(A)}</text><text x="${cxC}" y="160" text-anchor="middle" fill="currentColor">ve la conexión venir del SSH</text>`;
+  $('#tbTxt').innerHTML=`En <b>tu máquina</b> se abre <code>127.0.0.1:${esc(A)}</code>. Lo que mandes ahí viaja cifrado hasta <b>${esc(srv)}</b>, y éste lo entrega a <b>${esc(H)}:${esc(P)}</b> ${hdest?'(él mismo)':''} resolviendo esa dirección <b>desde su red</b>.`;
+ }else{
+  out+=box(cxA,'Tu máquina (interna)','lanza el comando',0)+box(cxB,'Servidor SSH (externo)','abre :'+A,1)+box(cxC,hdest?'(tu propia máquina)':'Destino',(hdest?'localhost':H)+':'+P,0);
+  out+=`<line x1="${cxA+95}" y1="80" x2="${cxB-95}" y2="80" stroke="var(--c)" stroke-width="5"/><text x="${(cxA+cxB)/2}" y="48" text-anchor="middle" fill="currentColor">túnel CIFRADO (lo inicias tú)</text>`;
+  out+=`<text x="${cxB}" y="160" text-anchor="middle" fill="currentColor">en el externo: ssh -p ${esc(A)} usuario@localhost</text>`;
+  out+=hdest?`<path d="M ${cxA} 124 Q ${cxA} 190 ${cxA+40} 190" fill="none" stroke="currentColor" stroke-dasharray="5 4"/><text x="${cxA+46}" y="194" fill="currentColor">sale a localhost:${esc(P)} de tu máquina</text>`:`<line x1="${cxA+40}" y1="124" x2="${cxC-40}" y2="124" stroke="currentColor" stroke-dasharray="5 4" marker-end="url(#ar2)"/><text x="${cxC}" y="194" text-anchor="middle" fill="currentColor">en claro desde tu máquina</text>`;
+  $('#tbTxt').innerHTML=`En <b>${esc(srv)}</b> se abre <code>127.0.0.1:${esc(A)}</code>. Lo que llegue ahí vuelve por el túnel a <b>tu máquina</b>, que lo entrega a <b>${esc(H)}:${esc(P)}</b> ${hdest?'(ella misma: típico SSH inverso)':''}.`;
+ }
+ svg.innerHTML='<svg viewBox="0 32 '+W+' 180" font-size="13">'+out+'</svg>';}
+['tbT','tbA','tbH','tbP','tbS','tbSP','tbN'].forEach(i=>$('#'+i).addEventListener('input',tb));
+$('#tbT').addEventListener('change',()=>{if($('#tbT').value==='R'){$('#tbA').value='2222';$('#tbH').value='localhost';$('#tbP').value='22';$('#tbS').value='alumno@80.0.0.101';$('#tbSP').value='22'}else{$('#tbA').value='8080';$('#tbH').value='192.168.0.102';$('#tbP').value='80';$('#tbS').value='alumno@80.0.0.1';$('#tbSP').value='222'}tb()});
+tb();
+const FL={ssh:{'-p':['puerto','Puerto del servidor SSH'],'-L':['spec','Túnel local'],'-R':['spec','Túnel remoto'],'-D':['puerto','Proxy SOCKS dinámico en ese puerto local'],'-i':['fich','Clave privada a usar'],'-o':['opt','Opción de configuración del cliente'],'-l':['user','Usuario remoto'],'-N':[0,'No ejecuta comando remoto ni abre shell: solo túnel'],'-f':[0,'Se va a segundo plano tras autenticar'],'-X':[0,'X11 forwarding (apps gráficas)'],'-Y':[0,'X11 forwarding de confianza'],'-v':[0,'Modo detallado (debug)'],'-g':[0,'Permite que otras máquinas usen los puertos locales del túnel'],'-C':[0,'Comprime el tráfico'],'-t':[0,'Fuerza una terminal']},
+scp:{'-P':['puerto','Puerto del servidor SSH (P mayúscula en scp)'],'-r':[0,'Copia recursiva de directorios'],'-i':['fich','Clave privada'],'-p':[0,'Conserva fechas y permisos (¡no es el puerto!)'],'-v':[0,'Detallado']},
+'ssh-keygen':{'-t':['tipo','Tipo de clave: rsa, ed25519, ecdsa, dsa'],'-b':['bits','Bits de la clave (RSA: 3072 por defecto, mínimo 1024)'],'-f':['fich','Fichero (de la clave o del known_hosts)'],'-F':['host','Busca ese host en known_hosts'],'-R':['host','Borra ese host de known_hosts'],'-N':['pass','Passphrase nueva'],'-C':['texto','Comentario'],'-l':[0,'Muestra la huella (fingerprint)']},
+'ssh-keyscan':{'-H':[0,'Escribe los nombres de host hasheados'],'-t':['tipos','Tipos de clave a pedir (rsa,ecdsa,ed25519,dsa)'],'-p':['puerto','Puerto']},
+'ssh-copy-id':{'-i':['fich','Clave pública a instalar'],'-p':['puerto','Puerto del servidor'],'-f':[0,'Fuerza: no comprueba si la clave ya funciona']}};
+function explain(cmd){const tk=cmd.trim().match(/'[^']*'|"[^"]*"|\S+/g)||[];if(!tk.length)return'';
+ const prog=tk[0];const fl=FL[prog];if(!fl)return`<p>No reconozco <code>${esc(prog)}</code>. Prueba con ssh, scp, ssh-keygen, ssh-keyscan o ssh-copy-id.</p>`;
+ const rows=[[prog,{ssh:'Cliente SSH',scp:'Copia segura sobre SSH','ssh-keygen':'Gestión de claves y de known_hosts','ssh-keyscan':'Obtiene por red la clave pública de un servidor','ssh-copy-id':'Instala tu clave pública en authorized_keys del remoto'}[prog]]];
+ let pos=[];
+ for(let i=1;i<tk.length;i++){let t=tk[i];
+  if(t==='>>'||t==='>'){rows.push([t+' '+(tk[i+1]||''),(t==='>>'?'Añade':'Sobrescribe')+' la salida en ese fichero']);i++;continue}
+  if(/^-[A-Za-z]{2,}$/.test(t)&&t.slice(1).split('').every(c=>fl['-'+c]&&!fl['-'+c][0])){t.slice(1).split('').forEach(c=>rows.push(['-'+c,fl['-'+c][1]]));continue}
+  const f=fl[t];
+  if(f){if(f[0]){const v=tk[++i]||'';let d=f[1];
+    if((t==='-L'||t==='-R')&&prog==='ssh'){const p=v.split(':');if(p.length===3){d=t==='-L'?`Abre el puerto <b>${esc(p[0])}</b> en TU máquina; se reenvía por el túnel y el servidor SSH conecta a <b>${esc(p[1])}:${esc(p[2])}</b> (visto desde el servidor SSH).`:`Abre el puerto <b>${esc(p[0])}</b> en el SERVIDOR SSH; lo que llegue vuelve por el túnel y TU máquina conecta a <b>${esc(p[1])}:${esc(p[2])}</b>${p[1]==='localhost'?' (es decir, a sí misma → SSH inverso)':''}.`}}
+    if(t==='-o'&&/StrictHostKeyChecking=no/i.test(v))d+=': conecta aceptando claves de host nuevas sin preguntar (inseguro)';
+    rows.push([t+' '+v,d])}else rows.push([t,f[1]]);continue}
+  pos.push(t)}
+ pos.forEach((p,j)=>{let d='Argumento';
+  if(prog==='ssh'){if(j===0)d=p.includes('@')?`Conecta como <b>${esc(p.split('@')[0])}</b> al servidor <b>${esc(p.split('@')[1])}</b>`:`Servidor ${esc(p)} (con tu mismo usuario local)`;else d='Comando que se ejecuta en el remoto en vez de abrir shell'}
+  else if(prog==='scp'){d=(j===pos.length-1?'Destino':'Origen')+': '+(p.includes(':')?`remoto (usuario@host:ruta)`:'local')}
+  else if(prog==='ssh-copy-id')d=`Usuario y servidor donde instalar la clave`;
+  else if(prog==='ssh-keyscan')d='Servidor del que obtener la clave';
+  rows.push([p,d])});
+ return `<table><tbody>${rows.map(r=>`<tr><td><code>${esc(r[0])}</code></td><td>${r[1]}</td></tr>`).join('')}</tbody></table>`}
+$('#exIn').addEventListener('input',()=>$('#exOut').innerHTML=explain($('#exIn').value));$('#exOut').innerHTML=explain($('#exIn').value);
+});
+</script>
+</body>
+</html>

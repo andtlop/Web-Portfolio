@@ -1,0 +1,1203 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="iot">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MicroPython con el ESP32, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Internet de las cosas: los pines del ESP32, MicroPython en el simulador Wokwi, LED, pulsadores, sensor DHT22, pantalla OLED y servomotor, con los proyectos de clase y del examen resueltos.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="python">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>MicroPython con el ESP32</h1>
+    <p class="intro">Primero la placa y lo básico de Python, después cada componente por separado y al final los proyectos de clase y los del examen. Todo se puede probar en Wokwi, un simulador que funciona en el navegador.</p>
+  </header>
+<p>Los programas llevan los pines con los que los monté yo. Si usas otros, cambia solo el número de <code>Pin()</code>.</p>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="La placa y sus pines" data-grupo="Empezar" data-grupo-texto="La placa, el simulador y el primer programa." data-resumen="Cómo se reparten los pines y cuáles conviene usar" id="placa">
+<h2>El ESP32 y sus pines</h2>
+<p class="intro">El ESP32 es un microcontrolador barato y de bajo consumo, con Wi-Fi y Bluetooth dentro. Los componentes se conectan a sus pines, y el programa lee o escribe en ellos.</p>
+<p>Un <b>GPIO</b> es un pin de entrada o salida de propósito general. En el programa decides qué hace:</p>
+<div class="columnas">
+<div><h3>Entrada, <code>Pin.IN</code></h3>
+<p>Lee lo que pasa fuera: si un pulsador está pulsado o lo que manda un sensor digital.</p>
+</div>
+<div><h3>Salida, <code>Pin.OUT</code></h3>
+<p>Actúa sobre algo: enciende un LED o activa un relé.</p>
+</div>
+</div>
+<h3>Dónde está cada uno</h3>
+<pre class="nocopy"><code>                 +---------------------+
+      reinicio   | EN               23 |  MOSI
+      solo lee   | 36               22 |  SCL, reloj de la pantalla
+      solo lee   | 39                1 |  TX0, la consola
+      solo lee   | 34                3 |  RX0, la consola
+      solo lee   | 35               21 |  SDA, datos de la pantalla
+                 | 32      ESP32    19 |  MISO
+                 | 33               18 |  SCK
+          DAC1   | 25                5 |  CS, y arranque
+          DAC2   | 26               17 |  TX2
+                 | 27               16 |  RX2
+                 | 14                4 |
+      arranque   | 12                2 |  LED de la placa, y arranque
+                 | 13               15 |  arranque
+        tierra   | GND             GND |  tierra
+   entrada 5 V   | VIN             3V3 |  salida de 3,3 V
+                 +-------[ USB ]-------+</code></pre>
+<p>La posición cambia de un modelo de placa a otro. Mira siempre el esquema de la tuya.</p>
+<table>
+<thead><tr><th>Pines</th><th>Para qué son</th></tr></thead>
+<tbody>
+<tr><td><code>3V3</code></td><td>Salida de 3,3 V. Alimenta el DHT22 y la pantalla</td></tr>
+<tr><td><code>VIN</code> o <code>5V</code></td><td>Entrada de 5 V, por USB o con una fuente. De ahí sale la alimentación del servo</td></tr>
+<tr><td><code>GND</code></td><td>Tierra. Todos los componentes van también aquí</td></tr>
+<tr><td><code>21</code> y <code>22</code></td><td>I2C: datos (SDA) y reloj (SCL)</td></tr>
+<tr><td><code>23</code>, <code>19</code>, <code>18</code> y <code>5</code></td><td>SPI: MOSI, MISO, SCK y CS</td></tr>
+<tr><td><code>1</code> y <code>3</code></td><td>UART 0, por donde habla la consola. Déjalos libres</td></tr>
+<tr><td><code>17</code> y <code>16</code></td><td>UART 2, libre para lo que quieras</td></tr>
+<tr><td><code>32</code> a <code>36</code> y <code>39</code></td><td>ADC1, entradas analógicas. Son las recomendadas si usas el Wi-Fi</td></tr>
+<tr><td><code>0</code>, <code>2</code>, <code>4</code>, <code>12</code> a <code>15</code> y <code>25</code> a <code>27</code></td><td>ADC2, también analógicas, pero limitadas mientras el Wi-Fi está activo</td></tr>
+<tr><td><code>25</code> y <code>26</code></td><td>DAC, salida con un voltaje real y no solo encendido o apagado</td></tr>
+</tbody>
+</table>
+<div class="trampa"><b>Los pines 34, 35, 36 y 39 solo leen.</b> No sirven para encender un LED y tampoco tienen resistencia interna, así que con ellos <code>Pin.PULL_UP</code> no hace nada. Para un pulsador usa otro.</div>
+<div class="aviso"><b>Los pines 0, 2, 5, 12 y 15 deciden el arranque.</b> La placa mira cómo están al encenderse. Si les pones una resistencia externa de pull-up o de pull-down, puede que no arranque.</div>
+<div class="clave"><b>Para empezar sin problemas:</b> 2, 4, 5, 18, 19, 21, 22, 23, 25, 26, 27, 32 y 33.</div>
+</section>
+<section class="tema" data-corto="Wokwi y el primer programa" data-resumen="Crear el proyecto, qué hay en la pantalla y un LED que parpadea" id="wokwi">
+<h2>Wokwi y el primer programa</h2>
+<p class="intro">Un simulador de electrónica que funciona en el navegador. Montas el circuito, escribes el programa y ves qué pasa sin comprar ni conectar nada.</p>
+<h3>Crear un proyecto</h3>
+<ol class="pasos">
+<li>Entra en Wokwi. La cuenta es opcional y sirve para guardar los proyectos.</li>
+<li>Crea un proyecto nuevo y elige la placa ESP32.</li>
+<li>Entre las plantillas, elige la de MicroPython.</li>
+<li>Añade los componentes, dibuja los cables y escribe el programa en <code>main.py</code>.</li>
+<li>Inicia la simulación.</li>
+</ol>
+<table>
+<thead><tr><th>En la pantalla</th><th>Qué es</th></tr></thead>
+<tbody>
+<tr><td>Área del circuito</td><td>La placa y los componentes conectados</td></tr>
+<tr><td>Editor de código</td><td>Donde se escribe el programa</td></tr>
+<tr><td>Consola serie</td><td>Donde salen los <code>print()</code> y donde se escribe lo que pide <code>input()</code></td></tr>
+<tr><td><code>main.py</code></td><td>El programa</td></tr>
+<tr><td><code>diagram.json</code></td><td>El circuito y sus conexiones</td></tr>
+</tbody>
+</table>
+<h3>Un LED que parpadea</h3>
+<p>La patilla larga del LED va hacia el pin y la corta a tierra. La resistencia puede ir en cualquiera de las dos, porque el circuito está en serie y la corriente es la misma en todos sus puntos.</p>
+<pre class="nocopy"><code>   GPIO 2 ----[ resistencia ]----(+ LED -)---- GND
+                               larga   corta</code></pre>
+<pre class="explicado" data-fichero="main.py" data-lang="python">from machine import Pin          § `Pin` controla los pines de la placa.
+from time import sleep           § `sleep` para el programa los segundos que le digas.
+
+led = Pin(2, Pin.OUT)            § El GPIO 2, como salida. En casi todas las placas es también el LED azul que ya traen.
+
+while True:                      § Un bucle que no acaba nunca: así trabajan casi todos los programas de una placa.
+    led.on()                     § Nivel alto, 3,3 V.
+    sleep(1)
+    led.off()                    § Nivel bajo, 0 V.
+    sleep(1)</pre>
+<p><code>led.on()</code> y <code>led.off()</code> son lo mismo que <code>led.value(1)</code> y <code>led.value(0)</code>. Y para esperas cortas está <code>sleep_ms()</code>, que cuenta en milisegundos.</p>
+<section class="ejercicio" data-nivel="Básico" id="p-1">
+<h4><i>1</i> Cambiar el ritmo</h4>
+<p>Haz que el LED esté encendido 3 segundos y apagado 2.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin
+from time import sleep
+
+led = Pin(2, Pin.OUT)
+
+while True:
+    led.on()
+    sleep(3)
+    led.off()
+    sleep(2)</code></pre>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Variables y operadores" data-grupo="El lenguaje" data-grupo-texto="Lo que hace falta de Python para los proyectos." data-resumen="print, input, variables, operadores y comentarios" id="basico">
+<h2>Consola, variables y operadores</h2>
+<p class="intro">MicroPython es Python adaptado a dispositivos con pocos recursos. Lo básico se escribe igual.</p>
+<h3>Escribir y leer</h3>
+<pre data-lang="python"><code>nombre = "Pepe"
+edad = 30
+print("Nombre:", nombre, "| Edad:", edad)</code></pre>
+<p><code>print()</code> separa con un espacio lo que le des entre comas. En la placa, el texto sale por la consola del puerto serie, y en Wokwi, debajo del circuito.</p>
+<pre data-lang="python"><code>x = int(input("Introduce un número: "))
+print("El cuadrado de", x, "es", x * x)</code></pre>
+<p><code>input()</code> para el programa, espera a que escribas algo y lo devuelve <b>siempre como texto</b>. Para usarlo como número hay que convertirlo.</p>
+<table>
+<thead><tr><th>Función</th><th>Convierte en</th></tr></thead>
+<tbody>
+<tr><td><code>int()</code></td><td>Un número entero</td></tr>
+<tr><td><code>float()</code></td><td>Un número con decimales</td></tr>
+<tr><td><code>str()</code></td><td>Un texto</td></tr>
+</tbody>
+</table>
+<h3>Variables</h3>
+<p>Una variable es un hueco de la memoria con nombre. Se crea al darle un valor, sin decir antes de qué tipo es: entero, decimal, texto o booleano.</p>
+<ul>
+<li>El nombre lleva letras, números y guion bajo, y no puede empezar por un número.</li>
+<li><code>base</code>, <code>Base</code> y <code>BASE</code> son tres variables distintas.</li>
+<li>No vale ninguna palabra del propio lenguaje, como <code>while</code>.</li>
+</ul>
+<p>Al asignar, primero se calcula lo de la derecha y después se guarda en la variable de la izquierda. El valor que tuviera antes se pierde. Por eso funciona <code>contador = contador + 1</code>.</p>
+<h3>Operadores</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué hacen">
+<thead><tr><th>Operador</th><th>Qué hace</th><th>Ejemplo</th></tr></thead>
+<tbody>
+<tr><td><code>+</code> <code>-</code> <code>*</code></td><td>Sumar, restar y multiplicar</td><td><code>2 * 6</code> da <code>12</code></td></tr>
+<tr><td><code>**</code></td><td>Elevar</td><td><code>2 ** 6</code> da <code>64</code></td></tr>
+<tr><td><code>/</code></td><td>Dividir, con decimales</td><td><code>3.5 / 2</code> da <code>1.75</code></td></tr>
+<tr><td><code>//</code></td><td>División entera</td><td><code>7 // 2</code> da <code>3</code></td></tr>
+<tr><td><code>%</code></td><td>El resto de la división</td><td><code>7 % 2</code> da <code>1</code></td></tr>
+<tr><td><code>==</code> <code>!=</code></td><td>Igual y distinto</td><td><code>5 != 3</code> da <code>True</code></td></tr>
+<tr><td><code>&lt;</code> <code>&gt;</code> <code>&lt;=</code> <code>&gt;=</code></td><td>Menor, mayor, menor o igual, mayor o igual</td><td><code>5 &lt;= 5</code> da <code>True</code></td></tr>
+<tr><td><code>and</code></td><td>Verdadero si lo son los dos</td><td><code>5 &gt; 4 and False</code> da <code>False</code></td></tr>
+<tr><td><code>or</code></td><td>Verdadero si lo es alguno</td><td><code>5 &gt; 4 or False</code> da <code>True</code></td></tr>
+<tr><td><code>not</code></td><td>Lo contrario</td><td><code>not False</code> da <code>True</code></td></tr>
+<tr><td><code>+=</code> <code>-=</code> <code>*=</code> <code>/=</code> <code>%=</code></td><td>Operar sobre la propia variable</td><td><code>x *= 3</code> es <code>x = x * 3</code></td></tr>
+</tbody>
+</table>
+<div class="trampa"><b>Uno o dos signos igual.</b> <code>x = 5</code> guarda un 5 en <code>x</code>. <code>x == 5</code> pregunta si <code>x</code> vale 5.</div>
+<h3>Comentarios</h3>
+<pre data-lang="python"><code># un comentario de una línea
+''' uno de
+varias líneas '''</code></pre>
+</section>
+<section class="tema" data-corto="Condiciones y bucles" data-resumen="if, elif, else y while, con tres ejemplos" id="control">
+<h2>Condiciones y bucles</h2>
+<p class="intro">Un programa se puede escribir combinando solo tres estructuras: hacer una cosa detrás de otra, elegir y repetir.</p>
+<p>Es lo que defendía Edsger Dijkstra en 1968 al criticar <code>GOTO</code>, una orden que saltaba a cualquier punto del programa y lo dejaba imposible de seguir, el llamado código espagueti.</p>
+<h3>Elegir</h3>
+<pre data-lang="python"><code>num = int(input("Escribe un número: "))
+
+if num &gt; 0:
+    print("Es positivo")
+elif num &lt; 0:
+    print("Es negativo")
+else:
+    print("Es cero")</code></pre>
+<ul>
+<li>Después de la condición van dos puntos.</li>
+<li>Lo que depende de ella va tabulado. Al quitar la tabulación, se sale del <code>if</code>.</li>
+<li>Con <code>elif</code> se comprueban varias condiciones seguidas y solo se ejecuta la <b>primera</b> que se cumpla. Lo que no encaje en ninguna acaba en <code>else</code>.</li>
+</ul>
+<p>Un <code>if</code> también puede ir dentro de otro, con una tabulación más:</p>
+<pre data-lang="python"><code>esferico = input("¿El balón es esférico? (s/n) ")
+americano = input("¿Es un deporte americano? (s/n) ")
+
+if esferico == "s":
+    if americano == "s":
+        print("Baloncesto")
+    else:
+        print("Fútbol")
+else:
+    if americano == "s":
+        print("Fútbol americano")
+    else:
+        print("Rugby")</code></pre>
+<h3>Repetir</h3>
+<pre data-lang="python"><code>contador = 1
+
+while contador &lt;= 10:
+    print(contador)
+    contador += 1</code></pre>
+<p><code>while</code> repite mientras la condición sea verdadera. Dentro tiene que cambiar algo de esa condición, y si no cambia, no termina nunca. En la placa eso se busca a propósito con <code>while True</code>, porque el programa tiene que estar siempre pendiente de los botones y los sensores.</p>
+<h3>Ejercicios</h3>
+<section class="ejercicio" data-nivel="Básico" id="l-1">
+<h4><i>1</i> Sumar diez números</h4>
+<p>Pide diez números y ve enseñando cuánto suman.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="python"><code>contador = 1
+acum = 0
+
+while contador &lt;= 10:
+    valor = int(input("Escribe un número: "))
+    acum = acum + valor
+    print(acum)
+    contador += 1</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="l-2">
+<h4><i>2</i> Par o impar al azar</h4>
+<p>Saca números al azar entre 0 y 100 y di si cada uno es par o impar. El programa acaba cuando salga un 0.</p>
+<details><summary>Una pista</summary>
+<p><code>random.randint(0, 100)</code> da un número entero al azar. Antes hay que importar <code>random</code>. Un número es par si el resto de dividirlo entre 2 es 0.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-lang="python"><code>import random
+
+num = random.randint(0, 100)
+
+while num &gt; 0:
+    if num % 2 == 0:
+        print("Par", num)
+    else:
+        print("Impar", num)
+    num = random.randint(0, 100)</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="l-3">
+<h4><i>3</i> Un LED según el signo</h4>
+<p>Pide un número y enciende un LED distinto según sea positivo, negativo o cero. Si escriben algo que no es un número, avisa y vuelve a preguntar.</p>
+<details><summary>Una pista</summary>
+<p><code>int()</code> da un error <code>ValueError</code> si el texto no es un número. Con <code>try</code> y <code>except</code> lo recoges sin que el programa se pare, y <code>continue</code> vuelve al principio del bucle.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin
+
+led_positivo = Pin(19, Pin.OUT)
+led_negativo = Pin(5, Pin.OUT)
+led_cero = Pin(16, Pin.OUT)
+
+while True:
+    texto = input("Escribe un número: ").strip()
+    try:
+        x = int(texto)
+    except ValueError:
+        print("Eso no es un número, prueba otra vez")
+        continue
+
+    led_positivo.off()
+    led_negativo.off()
+    led_cero.off()
+
+    if x &gt; 0:
+        print("Es positivo")
+        led_positivo.on()
+    elif x &lt; 0:
+        print("Es negativo")
+        led_negativo.on()
+    else:
+        print("Es cero")
+        led_cero.on()</code></pre>
+<p>Apaga los tres antes de encender el que toca. Si no, se van quedando encendidos los de las respuestas anteriores.</p>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="LED y pulsadores" data-grupo="Los componentes" data-grupo-texto="Cómo se conecta cada uno y lo mínimo para usarlo." data-resumen="Leer un botón, el antirrebote y las tres formas de usarlo" id="pulsador">
+<h2>LED y pulsadores</h2>
+<p class="intro">Con <code>Pin.PULL_UP</code>, un botón sin pulsar da 1 y pulsado da 0. Es lo contrario de lo que se espera, y de ahí salen casi todos los fallos.</p>
+<pre class="nocopy"><code>   GPIO 18 ----[ pulsador ]---- GND
+
+   suelto:   la resistencia interna sube el pin   -&gt;  1
+   pulsado:  el pin queda unido a tierra          -&gt;  0</code></pre>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin
+from time import sleep
+
+boton = Pin(15, Pin.IN, Pin.PULL_UP)
+
+while True:
+    print(boton.value())
+    sleep(1)</code></pre>
+<p><code>Pin.PULL_UP</code> activa una resistencia que la placa ya lleva dentro, así que no hay que añadir ninguna.</p>
+<h3>Tres formas de usarlo</h3>
+<div class="pestanas">
+<section data-titulo="Mientras está pulsado">
+<p>El LED sigue al botón. Como pulsado es 0 y encendido es 1, hay que darle la vuelta con <code>1 - valor</code>.</p>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin
+from time import sleep_ms
+
+led = Pin(2, Pin.OUT)
+boton = Pin(18, Pin.IN, Pin.PULL_UP)
+
+while True:
+    led.value(1 - boton.value())
+    sleep_ms(10)</code></pre>
+</section>
+<section data-titulo="Como un interruptor">
+<p>Una pulsación enciende y la siguiente apaga. Hay que guardar en una variable cómo está el LED y esperar a que se suelte el botón.</p>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin
+from time import sleep_ms
+
+led = Pin(2, Pin.OUT)
+boton = Pin(18, Pin.IN, Pin.PULL_UP)
+
+encendido = 0
+
+while True:
+    if boton.value() == 0:
+        encendido = 1 - encendido
+        led.value(encendido)
+
+        # espera a que se suelte
+        while boton.value() == 0:
+            sleep_ms(10)
+
+        sleep_ms(50)        # antirrebote
+
+    sleep_ms(10)</code></pre>
+</section>
+<section data-titulo="Una acción por pulsación">
+<p>Es la que uso en los proyectos. Compara lo que valía el botón en la vuelta anterior con lo que vale ahora: solo cuenta el momento en que pasa de 1 a 0. Así el programa no se queda parado aunque mantengas el botón pulsado.</p>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin
+from time import sleep_ms
+
+boton = Pin(18, Pin.IN, Pin.PULL_UP)
+
+boton_antes = 1
+pulsaciones = 0
+
+while True:
+    boton_ahora = boton.value()
+
+    if boton_antes == 1 and boton_ahora == 0:
+        pulsaciones += 1
+        print(pulsaciones, "pulsaciones")
+        sleep_ms(50)        # antirrebote
+
+    boton_antes = boton_ahora
+    sleep_ms(10)</code></pre>
+</section>
+</div>
+<div class="clave"><b>El antirrebote.</b> Al pulsar un botón mecánico, el contacto cambia varias veces en muy poco tiempo y la placa puede contar cada cambio como una pulsación. Se evita esperando unos milisegundos.</div>
+<h3>Dos LED que se alternan</h3>
+<p>Basta con darle al segundo el valor contrario al del primero:</p>
+<pre data-lang="python"><code>led.value(encendido)
+led2.value(1 - encendido)</code></pre>
+</section>
+<section class="tema" data-corto="Sensor DHT22" data-resumen="Conexión, lectura cada dos segundos y errores" id="dht22">
+<h2>Temperatura y humedad con el DHT22</h2>
+<p class="intro">Un sensor digital barato que mide las dos cosas y manda los datos por un solo cable.</p>
+<div class="columnas">
+<div><h3>Qué mide</h3>
+<ul>
+<li>Temperatura de -40 a 80 °C, con un error de 0,5 °C.</li>
+<li>Humedad de 0 a 100 %, con un error del 2 %.</li>
+<li>Necesita <b>2 segundos</b> entre una lectura y la siguiente.</li>
+</ul>
+</div>
+<div><h3>Conexión</h3>
+<ul>
+<li><code>VCC</code> a <code>3V3</code></li>
+<li><code>SDA</code> a un pin digital, en mis proyectos el <code>23</code></li>
+<li><code>NC</code> se queda libre</li>
+<li><code>GND</code> a <code>GND</code></li>
+</ul>
+</div>
+</div>
+<pre class="explicado" data-fichero="main.py" data-lang="python">from machine import Pin
+import dht                              § Ya viene con MicroPython, no hay que instalar nada.
+from time import sleep_ms
+
+sensor = dht.DHT22(Pin(23))
+
+while True:
+    sensor.measure()                    § Mide. Sin esto no hay datos nuevos.
+    temp = sensor.temperature()         § En grados, con decimales.
+    humedad = sensor.humidity()         § En tanto por ciento.
+
+    print("Hace", int(temp), "grados")  § `int()` quita los decimales.
+    print("La humedad es", humedad, "%")
+
+    sleep_ms(2000)                      § Los dos segundos que pide el sensor.</pre>
+<div class="trampa"><b><code>OSError: [Errno 110] ETIMEDOUT</code>.</b> El sensor no ha contestado a tiempo. Mira que el cable de datos esté en un pin válido. Y si solo falla alguna lectura suelta, mete <code>sensor.measure()</code> en un <code>try</code> con su <code>except</code> para que el programa no se pare.</div>
+<div class="truco"><b>En Wokwi, haz clic en el sensor con la simulación en marcha.</b> Salen unos deslizadores para cambiar la temperatura y la humedad, y así compruebas qué hace tu programa.</div>
+</section>
+<section class="tema" data-corto="Pantalla OLED" data-resumen="Conexión por I2C, escribir texto y dibujar" id="oled">
+<h2>La pantalla OLED 1306</h2>
+<p class="intro">Una pantalla de 128 por 64 píxeles con dos colores, encendido y apagado. Cada píxel da su propia luz. SSD1306 es el nombre del chip que la controla.</p>
+<table>
+<thead><tr><th>Pantalla</th><th>ESP32</th></tr></thead>
+<tbody>
+<tr><td><code>VCC</code></td><td><code>3V3</code></td></tr>
+<tr><td><code>GND</code></td><td><code>GND</code></td></tr>
+<tr><td><code>SDA</code>, los datos</td><td><code>21</code></td></tr>
+<tr><td><code>SCL</code>, el reloj</td><td><code>22</code></td></tr>
+</tbody>
+</table>
+<pre class="explicado" data-fichero="main.py" data-lang="python">from machine import Pin, I2C
+import ssd1306
+
+i2c = I2C(0, scl=Pin(22), sda=Pin(21))      § El ESP32 tiene dos canales I2C, el 0 y el 1. Los pines 22 y 21 son los habituales del canal 0.
+oled = ssd1306.SSD1306_I2C(128, 64, i2c)    § Ancho, alto y el canal. Prepara la pantalla y reserva 1024 bytes de memoria, un bit por píxel.
+
+oled.text("Hola, mundo", 0, 0, 1)           § Texto, columna, fila y color.
+oled.show()                                 § Hasta aquí no se ve nada.</pre>
+<div class="clave"><b>Se dibuja en la memoria, no en la pantalla.</b> Todo lo que pintas se queda en la memoria del ESP32 hasta que llamas a <code>oled.show()</code>. Si la pantalla cambia todo el rato, empieza cada vuelta con <code>oled.fill(0)</code> para borrar lo anterior.</div>
+<table data-tapa="2" data-tapa-t="Tapar qué hacen">
+<thead><tr><th>Función</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>oled.fill(color)</code></td><td>Pinta toda la pantalla. <code>0</code> es negro y <code>1</code> es blanco</td></tr>
+<tr><td><code>oled.text(texto, x, y, color)</code></td><td>Escribe. Si no pones el color, es <code>1</code></td></tr>
+<tr><td><code>oled.pixel(x, y, color)</code></td><td>Un punto</td></tr>
+<tr><td><code>oled.line(x1, y1, x2, y2, color)</code></td><td>Una línea recta</td></tr>
+<tr><td><code>oled.rect(x, y, ancho, alto, color)</code></td><td>Un rectángulo vacío</td></tr>
+<tr><td><code>oled.fill_rect(x, y, ancho, alto, color)</code></td><td>Un rectángulo relleno</td></tr>
+<tr><td><code>oled.show()</code></td><td>Manda todo a la pantalla</td></tr>
+</tbody>
+</table>
+<pre class="nocopy"><code>   (0,0) ----------------------- x ----&gt; 127
+     |  +--------------------------------+
+     |  | EQUIPO LOCAL                   |     cada letra mide 8 x 8:
+     y  | 2 GOLES                        |     caben 16 por línea
+     |  |                                |     y 8 líneas
+     v  |                                |
+    63  +--------------------------------+</code></pre>
+<ul>
+<li><code>x</code> va de 0 a 127 y <code>y</code> de 0 a 63, empezando arriba a la izquierda.</li>
+<li>El tamaño de la letra no se puede cambiar.</li>
+<li>No salta de línea sola: lo que pase de 16 letras no se ve.</li>
+<li>Solo escribe texto. Un número hay que convertirlo con <code>str()</code>.</li>
+<li>Escribe sin tildes ni símbolos como el de los grados: no los tiene.</li>
+<li>Para centrar algo, resta su medida y divide entre dos: <code>(128 - ancho) / 2</code>.</li>
+</ul>
+</section>
+<section class="tema" data-corto="Servomotor SG90" data-resumen="El PWM y cómo pasar de grados a pulsos" id="servo">
+<h2>El servomotor SG90</h2>
+<p class="intro">Un motor que se coloca en la posición que le pidas, entre 0 y 180 grados.</p>
+<table>
+<thead><tr><th>Servo</th><th>ESP32</th></tr></thead>
+<tbody>
+<tr><td><code>GND</code></td><td><code>GND</code></td></tr>
+<tr><td><code>V+</code></td><td><code>5V</code></td></tr>
+<tr><td><code>PWM</code></td><td>Un pin de salida, por ejemplo el <code>18</code></td></tr>
+</tbody>
+</table>
+<p>Un pin solo sabe estar encendido o apagado. El <b>PWM</b>, modulación por ancho de pulsos, lo enciende y lo apaga muy deprisa para imitar una señal analógica. El servo se fija en cuánto dura cada pulso y según eso se coloca.</p>
+<table>
+<thead><tr><th>Posición</th><th>Pulso</th></tr></thead>
+<tbody>
+<tr><td>0 grados</td><td><code>1638</code></td></tr>
+<tr><td>1 grado más</td><td><code>+35</code></td></tr>
+<tr><td>10 grados más</td><td><code>+350</code></td></tr>
+<tr><td>180 grados</td><td><code>7864</code></td></tr>
+</tbody>
+</table>
+<p>El 35 sale de repartir el recorrido entre los grados: (7864 - 1638) / 180 = 34,6. Como no admite decimales, se redondea.</p>
+<pre class="explicado" data-fichero="main.py" data-lang="python">from machine import Pin, PWM
+from time import sleep_ms
+
+servo = PWM(Pin(18), freq=50)      § Los servos trabajan a 50 Hz, un pulso cada 20 ms.
+
+pulso = 1638                       § Empieza en 0 grados.
+while pulso &lt;= 7864:
+    servo.duty_u16(pulso)          § Le manda la posición, con un valor de 16 bits.
+    pulso += 35                    § Un grado más.
+    sleep_ms(10)                   § Cuanto más corta la espera, más rápido se mueve.</pre>
+<div class="aviso"><b>El servo se mueve porque el valor cambia poco a poco.</b> Si le das directamente <code>7864</code>, salta de golpe al otro extremo.</div>
+</section>
+<section class="tema" data-corto="Pulsadores y LED" data-grupo="Proyectos resueltos" data-grupo-texto="Los de clase y los del examen, con mi solución." data-resumen="El contador, los tres colores y el número en binario" id="ej-botones">
+<h2>Proyectos con pulsadores y LED</h2>
+<p class="intro">Enunciado, una pista y el programa. Intenta montarlo antes de mirar.</p>
+<h3>Tarea 1</h3>
+<section class="ejercicio" data-nivel="Básico" id="t1-1">
+<h4><i>1</i> Segundos desde la última pulsación</h4>
+<p>Enseña por la consola los segundos que van pasando. Al pulsar un botón, el contador vuelve a 0.</p>
+<details><summary>Una pista</summary>
+<p>El bucle tiene que dar muchas vueltas por segundo para enterarse de que pulsas. Cuenta las vueltas y divide.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin
+from time import sleep_ms
+
+boton = Pin(14, Pin.IN, Pin.PULL_UP)
+
+contador = 0
+
+while True:
+    if boton.value() == 0:
+        contador = 0
+
+    print("Han pasado", contador / 100, "segundos")
+    contador += 1
+    sleep_ms(10)</code></pre>
+<p>Cada vuelta dura 10 ms, así que hacen falta 100 para un segundo. La espera por lo que divides tiene que dar siempre 1000.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="t1-2">
+<h4><i>2</i> Rojo, verde, azul</h4>
+<p>Un botón y tres LED. Siempre hay uno encendido, y solo uno. Al pulsar pasa al siguiente: rojo, verde, azul y otra vez rojo.</p>
+<details><summary>Una pista</summary>
+<p>Guarda en una variable qué color toca: 0, 1 o 2. Al llegar a 3, vuelve a 0.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin
+from time import sleep_ms
+
+led_rojo = Pin(19, Pin.OUT)
+led_verde = Pin(5, Pin.OUT)
+led_azul = Pin(16, Pin.OUT)
+boton = Pin(14, Pin.IN, Pin.PULL_UP)
+
+color = 0            # 0 rojo, 1 verde, 2 azul
+boton_antes = 1      # empieza sin pulsar
+led_rojo.value(1)
+
+while True:
+    boton_ahora = boton.value()
+
+    if boton_antes == 1 and boton_ahora == 0:
+        # apaga todos
+        led_rojo.value(0)
+        led_verde.value(0)
+        led_azul.value(0)
+
+        # pasa al siguiente
+        color += 1
+        if color == 3:
+            color = 0
+
+        # enciende el que toca
+        if color == 0:
+            led_rojo.value(1)
+        elif color == 1:
+            led_verde.value(1)
+        else:
+            led_azul.value(1)
+
+        sleep_ms(50)
+
+    boton_antes = boton_ahora
+    sleep_ms(10)</code></pre>
+<p>Las tres líneas del cambio de color se pueden dejar en una con el resto de la división: <code>color = (color + 1) % 3</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="t1-3">
+<h4><i>3</i> Un número con tres interruptores</h4>
+<p>Tres botones y tres LED. Cada botón hace de interruptor de su LED, y entre los tres forman un número binario de tres bits. Enseña por la consola su valor, de 0 a 7, solo cuando cambie. Con el rojo y el verde encendidos, por ejemplo, sale un 6.</p>
+<details><summary>Una pista</summary>
+<p>El rojo vale 4, el verde 2 y el azul 1. Suma los que estén encendidos y compara el resultado con el anterior.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin
+from time import sleep_ms
+
+led_rojo = Pin(19, Pin.OUT)
+led_verde = Pin(5, Pin.OUT)
+led_azul = Pin(16, Pin.OUT)
+
+boton_rojo = Pin(25, Pin.IN, Pin.PULL_UP)
+boton_verde = Pin(26, Pin.IN, Pin.PULL_UP)
+boton_azul = Pin(32, Pin.IN, Pin.PULL_UP)
+
+# cómo está cada LED
+rojo = 0
+verde = 0
+azul = 0
+
+# qué valía cada botón en la vuelta anterior
+rojo_antes = 1
+verde_antes = 1
+azul_antes = 1
+
+numero = 0
+print("El número es", numero)
+
+while True:
+    rojo_ahora = boton_rojo.value()
+    verde_ahora = boton_verde.value()
+    azul_ahora = boton_azul.value()
+
+    if rojo_antes == 1 and rojo_ahora == 0:
+        rojo = not rojo
+        led_rojo.value(rojo)
+        sleep_ms(50)
+
+    if verde_antes == 1 and verde_ahora == 0:
+        verde = not verde
+        led_verde.value(verde)
+        sleep_ms(50)
+
+    if azul_antes == 1 and azul_ahora == 0:
+        azul = not azul
+        led_azul.value(azul)
+        sleep_ms(50)
+
+    # cada LED encendido suma su valor
+    nuevo = 0
+    if rojo:
+        nuevo += 4
+    if verde:
+        nuevo += 2
+    if azul:
+        nuevo += 1
+
+    if nuevo != numero:
+        numero = nuevo
+        print("El número es", numero)
+
+    rojo_antes = rojo_ahora
+    verde_antes = verde_ahora
+    azul_antes = azul_ahora
+    sleep_ms(10)</code></pre>
+<p>Los botones van en 25, 26 y 32. En la primera versión usé el 34 y el 35, que solo son de entrada y no tienen la resistencia que necesita <code>PULL_UP</code>.</p>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Pantalla" data-resumen="Parpadeo, contador y un cuadrado que se mueve" id="ej-pantalla">
+<h2>Proyectos con la pantalla</h2>
+<p class="intro">Los tres empiezan igual, con las dos líneas que preparan la pantalla.</p>
+<h3>Tarea 2</h3>
+<section class="ejercicio" data-nivel="Básico" id="t2-1">
+<h4><i>1</i> Parpadeo</h4>
+<p>Toda la pantalla parpadea entre blanco y negro dos veces por segundo.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin, I2C
+import ssd1306
+from time import sleep_ms
+
+i2c = I2C(0, scl=Pin(22), sda=Pin(21))
+oled = ssd1306.SSD1306_I2C(128, 64, i2c)
+
+while True:
+    oled.fill(1)
+    oled.show()
+    sleep_ms(250)
+    oled.fill(0)
+    oled.show()
+    sleep_ms(250)</code></pre>
+<p>Dos parpadeos por segundo son 500 ms cada uno, la mitad en blanco y la mitad en negro.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="t2-2">
+<h4><i>2</i> El contador, en la pantalla</h4>
+<p>Repite el contador de segundos de la tarea 1, pero en la pantalla y centrado.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin, I2C
+import ssd1306
+from time import sleep_ms
+
+i2c = I2C(0, scl=Pin(22), sda=Pin(21))
+oled = ssd1306.SSD1306_I2C(128, 64, i2c)
+boton = Pin(14, Pin.IN, Pin.PULL_UP)
+
+contador = 0
+
+while True:
+    if boton.value() == 0:
+        contador = 0
+
+    oled.fill(0)
+    oled.text("Han pasado", 24, 0, 1)
+    oled.text(str(contador / 100), 50, 25, 1)
+    oled.text("segundos", 32, 50, 1)
+    oled.show()
+
+    contador += 1
+    sleep_ms(10)</code></pre>
+<p><code>segundos</code> tiene 8 letras de 8 píxeles, 64 en total. Quedan otros 64 libres, la mitad a cada lado, y de ahí sale el 32.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="t2-3">
+<h4><i>3</i> Un cuadrado que se mueve</h4>
+<p>Siempre se ve un cuadrado. Con un botón se desplaza a la izquierda y con el otro a la derecha.</p>
+<details><summary>Una pista</summary>
+<p>Guarda la <code>x</code> en una variable y vuelve a dibujar el cuadrado en cada vuelta.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin, I2C
+import ssd1306
+from time import sleep_ms
+
+i2c = I2C(0, scl=Pin(22), sda=Pin(21))
+oled = ssd1306.SSD1306_I2C(128, 64, i2c)
+
+boton_izq = Pin(32, Pin.IN, Pin.PULL_UP)
+boton_der = Pin(14, Pin.IN, Pin.PULL_UP)
+
+medida = 20
+x = 54          # centrado: (128 - 20) / 2
+y = 22          # centrado: (64 - 20) / 2
+
+while True:
+    if boton_izq.value() == 0:
+        x -= 5
+        sleep_ms(50)
+
+    if boton_der.value() == 0:
+        x += 5
+        sleep_ms(50)
+
+    # que no se salga de la pantalla
+    if x &lt; 0:
+        x = 0
+    if x &gt; 128 - medida:
+        x = 128 - medida
+
+    oled.fill(0)
+    oled.fill_rect(x, y, medida, medida, 1)
+    oled.show()
+    sleep_ms(10)</code></pre>
+<p>Aquí no se compara con la vuelta anterior, porque interesa que siga moviéndose mientras mantienes el botón. El 5 es lo que avanza cada vez.</p>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Sensor y servo" data-resumen="La temperatura en la pantalla, los LED de aviso, la ventana y los dos servos" id="ej-sensor">
+<h2>Proyectos con el sensor y el servo</h2>
+<p class="intro">Los del sensor leen cada dos segundos. Los del servo llevan siempre los límites, para que el pulso no se pase de 1638 ni de 7864.</p>
+<h3>Tarea 3, el sensor</h3>
+<section class="ejercicio" data-nivel="Básico" id="t3-1">
+<h4><i>1</i> Temperatura y humedad en la pantalla</h4>
+<p>Enseña los dos datos en la pantalla OLED.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin, I2C
+import dht, ssd1306
+from time import sleep_ms
+
+i2c = I2C(0, scl=Pin(22), sda=Pin(21))
+oled = ssd1306.SSD1306_I2C(128, 64, i2c)
+sensor = dht.DHT22(Pin(23))
+
+while True:
+    sensor.measure()
+    temp = sensor.temperature()
+    humedad = sensor.humidity()
+
+    oled.fill(0)
+    oled.text("Temp: " + str(temp) + " C", 0, 0, 1)
+    oled.text("Humedad: " + str(humedad) + "%", 0, 25, 1)
+    oled.show()
+
+    sleep_ms(2000)</code></pre>
+<p>Para unir texto y números con <code>+</code>, el número tiene que ir dentro de <code>str()</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="t3-2">
+<h4><i>2</i> Un LED para cada temperatura</h4>
+<p>Rojo por encima de 40 grados, azul por debajo de 8 bajo cero y verde entre los dos.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin
+import dht
+from time import sleep_ms
+
+sensor = dht.DHT22(Pin(23))
+
+led_rojo = Pin(19, Pin.OUT)
+led_verde = Pin(5, Pin.OUT)
+led_azul = Pin(16, Pin.OUT)
+
+while True:
+    sensor.measure()
+    temp = sensor.temperature()
+
+    if temp &gt; 40:
+        led_rojo.value(1)
+        led_verde.value(0)
+        led_azul.value(0)
+    elif temp &lt; -8:
+        led_rojo.value(0)
+        led_verde.value(0)
+        led_azul.value(1)
+    else:
+        led_rojo.value(0)
+        led_verde.value(1)
+        led_azul.value(0)
+
+    sleep_ms(2000)</code></pre>
+</details>
+</section>
+<h3>Tarea 4, el servo</h3>
+<section class="ejercicio" data-nivel="Importante" id="t4-1">
+<h4><i>3</i> Diez grados arriba o abajo</h4>
+<p>Con dos botones, el servo sube o baja 10 grados.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin, PWM
+from time import sleep_ms
+
+servo = PWM(Pin(18), freq=50)
+boton_menos = Pin(32, Pin.IN, Pin.PULL_UP)
+boton_mas = Pin(14, Pin.IN, Pin.PULL_UP)
+
+pulso = 1638
+
+while True:
+    if boton_menos.value() == 0:
+        pulso -= 350            # 10 grados
+        sleep_ms(50)
+
+    if boton_mas.value() == 0:
+        pulso += 350
+        sleep_ms(50)
+
+    # los topes
+    if pulso &lt; 1638:
+        pulso = 1638
+    if pulso &gt; 7864:
+        pulso = 7864
+
+    servo.duty_u16(pulso)
+    sleep_ms(10)</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="t4-2">
+<h4><i>4</i> Una ventana automática</h4>
+<p>El servo abre y cierra una ventana. Con más de 20 grados se pone en lo más alto, a 0 grados de giro, y con menos de 20 en lo más bajo, a 180.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin, PWM
+import dht
+from time import sleep_ms
+
+sensor = dht.DHT22(Pin(23))
+servo = PWM(Pin(18), freq=50)
+
+while True:
+    sensor.measure()
+    temp = sensor.temperature()
+
+    if temp &gt; 20:
+        servo.duty_u16(1638)
+    elif temp &lt; 20:
+        servo.duty_u16(7864)
+
+    sleep_ms(2000)</code></pre>
+<p>Con 20 justos no entra en ninguna de las dos condiciones, así que la ventana se queda como estaba.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="t4-3">
+<h4><i>5</i> Dos servos y un botón</h4>
+<p>Al empezar, el servo 1 va de un extremo a otro sin parar y el 2 está quieto. Con cada pulsación se intercambian: se para el que se movía y arranca el otro desde donde estaba.</p>
+<details><summary>Una pista</summary>
+<p>Guarda en una variable cuál es el servo que se mueve. Antes de cambiar, apunta por dónde iba.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin, PWM
+from time import sleep_ms
+
+servo1 = PWM(Pin(18), freq=50)
+servo2 = PWM(Pin(21), freq=50)
+boton = Pin(14, Pin.IN, Pin.PULL_UP)
+
+# por dónde va cada uno
+pulso1 = 1638
+pulso2 = 1638
+
+boton_antes = 1
+incremento = 35
+
+# el que se mueve ahora
+servo_actual = servo1
+pulso_actual = pulso1
+
+while True:
+    boton_ahora = boton.value()
+
+    if boton_antes == 1 and boton_ahora == 0:
+        if servo_actual == servo1:
+            pulso1 = pulso_actual       # apunta dónde se queda
+            servo_actual = servo2
+            pulso_actual = pulso2       # y sigue con el otro
+        else:
+            pulso2 = pulso_actual
+            servo_actual = servo1
+            pulso_actual = pulso1
+
+    servo_actual.duty_u16(pulso_actual)
+    pulso_actual += incremento
+
+    # al llegar a un extremo, da la vuelta
+    if pulso_actual &gt;= 7864:
+        pulso_actual = 7864
+        incremento = -35
+    elif pulso_actual &lt;= 1638:
+        pulso_actual = 1638
+        incremento = 35
+
+    boton_antes = boton_ahora
+    sleep_ms(20)</code></pre>
+<p>Ir y volver es siempre el mismo truco: <code>incremento</code> cambia de signo al llegar a un extremo.</p>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Examen y proyecto completo" data-resumen="La barrera, el marcador y una estación con sensor, pantalla, LED y servo" id="ej-examen">
+<h2>Los del examen y uno con todo</h2>
+<p class="intro">En el examen hubo que montar primero el circuito y después programarlo.</p>
+<h3>Del examen</h3>
+<section class="ejercicio" data-nivel="Clave" id="ex-1">
+<h4><i>1</i> Una barrera con semáforo</h4>
+<p>El servo sube y baja sin parar y poco a poco: no vale saltar de un extremo a otro. Mientras baja se enciende el LED rojo y mientras sube, el verde.</p>
+<details><summary>Una pista</summary>
+<p>El signo de <code>incremento</code> ya te dice hacia dónde va.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin, PWM
+from time import sleep_ms
+
+led_rojo = Pin(27, Pin.OUT)
+led_verde = Pin(26, Pin.OUT)
+servo = PWM(Pin(13), freq=50)
+
+pulso = 1638
+incremento = 35
+
+print("La barrera está bajando")
+
+while True:
+    servo.duty_u16(pulso)
+    pulso += incremento
+
+    # en los extremos cambia de sentido
+    if pulso &gt;= 7864:
+        pulso = 7864
+        incremento = -35
+        print("La barrera está subiendo")
+    elif pulso &lt;= 1638:
+        pulso = 1638
+        incremento = 35
+        print("La barrera está bajando")
+
+    # el color depende del sentido
+    if incremento == 35:
+        led_rojo.value(1)
+        led_verde.value(0)
+    else:
+        led_rojo.value(0)
+        led_verde.value(1)
+
+    sleep_ms(20)</code></pre>
+<p>La espera del final marca la velocidad: 180 pasos de 20 ms son algo menos de 4 segundos por recorrido.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="ex-2">
+<h4><i>2</i> El marcador de un partido</h4>
+<p>Dos pulsadores y una pantalla. Empieza 0 a 0, y cada pulsación suma un gol al equipo de ese botón.</p>
+<details><summary>Una pista</summary>
+<p>Si usas un <code>if</code> simple, mantener pulsado el botón suma goles sin parar. Compara con el valor de la vuelta anterior.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin, I2C
+import ssd1306
+from time import sleep_ms
+
+i2c = I2C(0, scl=Pin(22), sda=Pin(21))
+oled = ssd1306.SSD1306_I2C(128, 64, i2c)
+
+boton_local = Pin(25, Pin.IN, Pin.PULL_UP)
+boton_visitante = Pin(26, Pin.IN, Pin.PULL_UP)
+
+goles_local = 0
+goles_visitante = 0
+
+local_antes = 1
+visitante_antes = 1
+
+while True:
+    local_ahora = boton_local.value()
+    visitante_ahora = boton_visitante.value()
+
+    if local_antes == 1 and local_ahora == 0:
+        goles_local += 1
+        sleep_ms(10)
+
+    if visitante_antes == 1 and visitante_ahora == 0:
+        goles_visitante += 1
+        sleep_ms(10)
+
+    oled.fill(0)
+    oled.text("EQUIPO LOCAL", 0, 0, 1)
+    oled.text(str(goles_local) + " GOLES", 0, 10, 1)
+    oled.text("================", 0, 25, 1)
+    oled.text("EQUIPO VISITANTE", 0, 40, 1)
+    oled.text(str(goles_visitante) + " GOLES", 0, 50, 1)
+    oled.show()
+
+    local_antes = local_ahora
+    visitante_antes = visitante_ahora
+    sleep_ms(20)</code></pre>
+</details>
+</section>
+<h3>Uno con todo</h3>
+<section class="ejercicio" data-nivel="Extra" id="todo">
+<h4><i>3</i> Estación con dos modos</h4>
+<p>Este lo hice por mi cuenta para juntar todos los componentes. La pantalla enseña la temperatura y la humedad, un LED avisa del estado y, si hace frío, el servo se pone en marcha. Un botón mide una sola vez y el otro deja la medida automática, cada dos segundos.</p>
+<details><summary>Una pista</summary>
+<p>No uses una espera de dos segundos, porque los botones dejarían de responder. Cuenta vueltas: 100 vueltas de 20 ms son 2 segundos.</p>
+</details>
+<details><summary>Ver el programa</summary>
+<pre data-fichero="main.py" data-lang="python"><code>from machine import Pin, I2C, PWM
+import ssd1306, dht
+from time import sleep_ms
+
+# LED
+led_azul = Pin(21, Pin.OUT)
+led_verde = Pin(19, Pin.OUT)
+led_rojo = Pin(5, Pin.OUT)
+
+# pantalla: como el 21 está ocupado, va en otros pines
+i2c = I2C(0, scl=Pin(17), sda=Pin(16))
+oled = ssd1306.SSD1306_I2C(128, 64, i2c)
+
+# sensor, con una primera medida
+sensor = dht.DHT22(Pin(23))
+sensor.measure()
+temp = sensor.temperature()
+humedad = sensor.humidity()
+
+# servo
+servo = PWM(Pin(22), freq=50)
+pulso = 1638
+incremento = 35
+
+# botones
+boton_manual = Pin(14, Pin.IN, Pin.PULL_UP)
+boton_auto = Pin(32, Pin.IN, Pin.PULL_UP)
+manual_antes = 1
+auto_antes = 1
+
+modo = 0          # 0 manual, 1 automático
+contador = 0
+
+while True:
+    manual_ahora = boton_manual.value()
+    auto_ahora = boton_auto.value()
+    medir = False
+
+    if manual_antes == 1 and manual_ahora == 0:
+        modo = 0
+        medir = True
+        print("Modo manual")
+
+    if auto_antes == 1 and auto_ahora == 0:
+        modo = 1
+        contador = 0
+        medir = True
+        print("Modo automático")
+
+    # en automático, una medida cada 100 vueltas
+    if modo == 1:
+        contador += 1
+        if contador &gt;= 100:
+            contador = 0
+            medir = True
+
+    if medir:
+        sensor.measure()
+        temp = sensor.temperature()
+        humedad = sensor.humidity()
+
+    # el motor solo se mueve si hace frío
+    if temp &lt; 20:
+        motor = "ON"
+        servo.duty_u16(pulso)
+        pulso += incremento
+        if pulso &gt;= 7864:
+            pulso = 7864
+            incremento = -35
+        elif pulso &lt;= 1638:
+            pulso = 1638
+            incremento = 35
+    else:
+        motor = "OFF"
+        pulso = 1638
+        servo.duty_u16(pulso)
+
+    # un LED según la temperatura
+    led_azul.off()
+    led_verde.off()
+    led_rojo.off()
+
+    if temp &lt;= -40 or temp &gt;= 80:
+        color = "rojo"
+        clima = "extremo"
+        led_rojo.on()
+    elif temp &lt; 20:
+        color = "azul"
+        clima = "frio"          # sin tilde, que la pantalla no la dibuja
+        led_azul.on()
+    else:
+        color = "verde"
+        clima = "calor"
+        led_verde.on()
+
+    oled.fill(0)
+    oled.text("Temp: " + str(round(temp, 1)) + " C", 0, 0, 1)
+    oled.text("Humedad: " + str(round(humedad, 1)) + "%", 0, 10, 1)
+    oled.text("LED: " + color, 0, 30, 1)
+    oled.text("Motor: " + motor, 0, 40, 1)
+    oled.text("Clima: " + clima, 0, 50, 1)
+    oled.show()
+
+    manual_antes = manual_ahora
+    auto_antes = auto_ahora
+    sleep_ms(20)</code></pre>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Fallos típicos" data-grupo="Repaso" data-grupo-texto="Los fallos más repetidos y un test para comprobar que lo tienes." data-resumen="Lo que pasa, por qué y cómo se arregla" id="fallos">
+<h2>Fallos típicos</h2>
+<p class="intro">Casi todos salen de cuatro cosas: el botón que da 0 al pulsarlo, los pines que solo leen, las esperas y <code>oled.show()</code>.</p>
+<table class="buscable">
+<thead><tr><th>Lo que pasa</th><th>Por qué</th><th>Arreglo</th></tr></thead>
+<tbody>
+<tr><td>El LED no se enciende</td><td>Está al revés, o en el 34, 35, 36 o 39</td><td>Patilla larga hacia el pin y corta a <code>GND</code>, en un pin que sirva de salida</td></tr>
+<tr><td>El botón hace lo contrario</td><td>Con <code>PULL_UP</code>, pulsado es 0</td><td>Compara con <code>0</code> o usa <code>1 - boton.value()</code></td></tr>
+<tr><td>El botón da valores al azar o no responde</td><td>Está en un pin sin resistencia interna</td><td>Cámbialo del 34, 35, 36 o 39 a otro</td></tr>
+<tr><td>Una pulsación cuenta varias</td><td>Rebotes, o el bucle va más rápido que tu dedo</td><td>Compara con el valor anterior y espera 50 ms</td></tr>
+<tr><td>El programa no se entera de los botones</td><td>Hay un <code>sleep</code> largo en el bucle</td><td>Esperas cortas y contar vueltas</td></tr>
+<tr><td>La pantalla no cambia</td><td>Falta <code>oled.show()</code></td><td>Llámalo después de dibujar</td></tr>
+<tr><td>Se ven unas letras encima de otras</td><td>No se borra lo anterior</td><td><code>oled.fill(0)</code> al principio de cada vuelta</td></tr>
+<tr><td>El texto sale cortado</td><td>Pasa de 16 letras</td><td>Repártelo en dos <code>oled.text()</code> con distinta <code>y</code></td></tr>
+<tr><td>Error al escribir un número en la pantalla</td><td>Solo acepta texto</td><td><code>str(numero)</code></td></tr>
+<tr><td><code>[Errno 110] ETIMEDOUT</code></td><td>El DHT22 no contesta</td><td>Revisa el pin de datos y mete <code>measure()</code> en un <code>try</code></td></tr>
+<tr><td>Lecturas nulas del DHT22</td><td>Se le pregunta demasiado seguido</td><td>Dos segundos entre lecturas</td></tr>
+<tr><td>El servo se pasa del tope</td><td>El pulso se sale de 1638 a 7864</td><td>Dos <code>if</code> con los límites</td></tr>
+<tr><td>La placa no arranca</td><td>Hay una resistencia en el 0, 2, 5, 12 o 15</td><td>Usa otro pin</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Test" data-resumen="Preguntas para comprobar que lo tienes claro" id="test">
+<h2>Test</h2>
+<p class="intro">Las primeras son del estilo de las del examen. Las demás salen de los proyectos.</p>
+<div class="practica" data-ejercicios="TEST" data-examen="15"></div>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+TEST: [
+  { t: "La placa y los componentes", i: "Elige una y mira la explicación.", x: [
+    ["¿Qué microcontrolador usamos en los proyectos?", ["ESP32", "Raspberry Pi 5", "Orange Pi 3", "Arduino"], 0, ""],
+    ["¿Cuál de estos componentes necesita una resistencia?", ["El LED", "La pantalla OLED", "El pulsador", "El Wi-Fi"], 0, "El pulsador usa la resistencia interna que activa `Pin.PULL_UP`."],
+    ["¿Cuál de estos manda información hacia el microcontrolador?", ["El sensor de temperatura", "El servomotor", "El LED", "La pantalla OLED"], 0, "También el pulsador y la consola, con `input()`."],
+    ["¿Cuántos colores puede mostrar la pantalla OLED 1306?", ["2", "4", "256", "24 bits de color"], 0, "Cada píxel está encendido o apagado."],
+    ["¿Cuánto puede girar como máximo el servomotor SG90?", ["180 grados", "45 grados", "90 grados", "360 grados"], 0, ""],
+    ["Un botón conectado con `Pin.PULL_UP` está pulsado. ¿Qué da `boton.value()`?", ["0", "1", "`True`", "Nada, hasta que se suelta"], 0, "La resistencia interna mantiene el 1. Al pulsar, el pin queda unido a tierra."],
+    ["¿Qué pines solo sirven como entrada?", ["34, 35, 36 y 39", "0, 2, 5, 12 y 15", "21 y 22", "25 y 26"], 0, "Los 0, 2, 5, 12 y 15 son los que deciden el arranque."],
+    ["¿Qué pines usa la pantalla por defecto?", ["SDA en el 21 y SCL en el 22", "SDA en el 22 y SCL en el 21", "SDA en el 1 y SCL en el 3", "SDA en el 25 y SCL en el 26"], 0, ""],
+    ["¿Cuánto hay que esperar entre dos lecturas del DHT22?", ["2 segundos", "10 milisegundos", "50 milisegundos", "1 minuto"], 0, ""],
+    ["¿A qué frecuencia trabaja el servo?", ["50 Hz", "5 Hz", "240 MHz", "2,4 GHz"], 0, "Un pulso cada 20 milisegundos."],
+    ["¿Qué pulso corresponde a 90 grados, más o menos?", ["4750", "3150", "7864", "1638"], 0, "La mitad del recorrido: 1638 + 90 x 35 = 4788, muy cerca de la mitad exacta, 4751."],
+    ["¿Cuántas letras caben en una línea de la pantalla?", ["16", "8", "64", "128"], 0, "Mide 128 píxeles de ancho y cada letra ocupa 8."]
+  ] },
+  { t: "Qué hace este código", i: "Léelo despacio antes de contestar.", x: [
+    ["`print(7 % 2, 7 // 2)`", ["`1 3`", "`3 1`", "`3.5 3`", "`1 3.5`"], 0, "`%` es el resto y `//`, la división entera."],
+    ["`x = 5; x *= 3; print(x)`", ["`15`", "`5`", "`8`", "`555`"], 0, ""],
+    ["`edad = input(\"Edad: \")` y escribes `20`. ¿Qué guarda?", ["El texto `20`", "El número 20", "Un error", "`True`"], 0, "`input()` devuelve siempre texto. Para calcular con él hace falta `int()`."],
+    ["Un `while` cuya condición no cambia nunca dentro del bucle", ["No termina", "Se ejecuta una vez", "No llega a empezar", "Da un error al escribirlo"], 0, ""],
+    ["`oled.text(\"Hola\", 0, 0)` y la pantalla sigue vacía", ["Falta `oled.show()`", "Falta el color", "El texto es demasiado corto", "Hay que poner antes `oled.fill(1)`"], 0, "El color es optativo y por defecto vale 1."],
+    ["`led.value(1 - boton.value())`, con el botón pulsado", ["El LED se enciende", "El LED se apaga", "El LED parpadea", "Da error"], 0, "Pulsado vale 0, y 1 - 0 es 1."],
+    ["`estado = 1 - estado` en cada pulsación", ["Va cambiando entre 0 y 1", "Se queda siempre en 1", "Va restando de uno en uno", "Se queda siempre en 0"], 0, "Es la forma de convertir un botón en un interruptor."],
+    ["`if antes == 1 and ahora == 0:` con el botón mantenido un minuto", ["Se cumple una sola vez", "Se cumple en todas las vueltas", "No se cumple nunca", "Se cumple al soltarlo"], 0, "Solo hay un paso de 1 a 0, aunque mantengas el botón pulsado."],
+    ["`servo.duty_u16(1638 + 350)`", ["Lo coloca a 10 grados", "Lo coloca a 35 grados", "Lo coloca a 350 grados", "Lo mueve 350 grados más"], 0, "Cada grado son 35, así que 350 son 10 grados."],
+    ["Tres LED valen 4, 2 y 1. Están encendidos el primero y el último", ["Es el número 5", "Es el número 6", "Es el número 3", "Es el número 7"], 0, "4 + 1. En binario, 101."]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>

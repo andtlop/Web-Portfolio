@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apuntes de ASIR, por asignaturas</title>
+<meta name="description" content="Apuntes de ASIR ordenados por curso y asignatura: Bash, PowerShell, SSH, Apache, DNS, DHCP, seguridad, PHP, Docker, MariaDB y MicroPython.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<!-- La lista de asignaturas y temas sale de lista.js: no hace falta tocar este archivo -->
+<main class="hoja" id="contenido">
+  <div class="cab">
+    <h1>Apuntes de ASIR</h1>
+    <div>
+      <p>De momento todos los temas son de segundo, hechos con lo que vamos dando en clase. Los de primero irán debajo. Cada asignatura tiene su planeta y su color.</p>
+      <input id="busca" type="search" placeholder="Buscar un tema" aria-label="Buscar un tema" autocomplete="off">
+    </div>
+  </div>
+  <div id="lista"></div>
+  <noscript><p>La lista de temas necesita JavaScript para mostrarse.</p></noscript>
+</main>
+
+<footer class="fin"><a href="../index.html">Ir al portfolio</a></footer>
+
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js"></script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="sri">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subnetting con VLSM, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Servicios de red: dividir una red en subredes de distinto tamaño con VLSM, paso a paso, con la tabla de máscaras, un ejemplo completo y las tareas resueltas.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>Subnetting con VLSM</h1>
+    <p class="intro">Dividir una red en subredes del tamaño justo para cada aula. Son cuatro pasos y siempre los mismos. En las tareas de DHCP hay que hacerlo antes de tocar el servidor.</p>
+  </header>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="Cómo se hace" data-grupo="VLSM" data-grupo-texto="El método, un ejemplo y las tareas." data-resumen="Qué es VLSM, los cuatro pasos y la tabla de máscaras" id="metodo">
+<h2>Cómo se hace</h2>
+<p class="intro">VLSM es dividir una red en subredes de tamaños diferentes, cada una con su máscara. Con el reparto de siempre, FLSM, todas son iguales y las pequeñas desperdician direcciones.</p>
+<p>Además de aprovechar mejor las direcciones, permite volver a dividir una subred que ya estaba hecha y resumir rutas en los routers.</p>
+<h3>Los cuatro pasos</h3>
+<ol class="pasos">
+<li><b>Ordena</b> las subredes de mayor a menor número de equipos. Si hacen falta 28, 12 y 60, se empieza por la de 60, después la de 28 y al final la de 12.</li>
+<li><b>Calcula los bits de host</b>: el menor número de bits con el que caben todos. Dos direcciones no se pueden usar, la de red y la de difusión, así que con <em>n</em> bits caben 2^n - 2 equipos.</li>
+<li><b>Saca la máscara</b>: el prefijo es 32 menos esos bits.</li>
+<li><b>Asigna las direcciones</b>: la primera red libre, su rango y su difusión. La siguiente subred empieza justo después.</li>
+</ol>
+<h3>La tabla que conviene saberse</h3>
+<table data-tapa="2" data-tapa-t="Tapar los equipos">
+<thead><tr><th>Bits de host</th><th>Equipos</th><th>Prefijo</th><th>Máscara</th><th>Direcciones en total</th></tr></thead>
+<tbody>
+<tr><td>2</td><td>2</td><td><code>/30</code></td><td><code>255.255.255.252</code></td><td>4</td></tr>
+<tr><td>3</td><td>6</td><td><code>/29</code></td><td><code>255.255.255.248</code></td><td>8</td></tr>
+<tr><td>4</td><td>14</td><td><code>/28</code></td><td><code>255.255.255.240</code></td><td>16</td></tr>
+<tr><td>5</td><td>30</td><td><code>/27</code></td><td><code>255.255.255.224</code></td><td>32</td></tr>
+<tr><td>6</td><td>62</td><td><code>/26</code></td><td><code>255.255.255.192</code></td><td>64</td></tr>
+<tr><td>7</td><td>126</td><td><code>/25</code></td><td><code>255.255.255.128</code></td><td>128</td></tr>
+<tr><td>8</td><td>254</td><td><code>/24</code></td><td><code>255.255.255.0</code></td><td>256</td></tr>
+</tbody>
+</table>
+<p>El último número de la máscara es 256 menos el total de direcciones. Y ese total es también lo que hay que sumar para llegar a la subred siguiente.</p>
+<div class="trampa"><b>El servidor y la puerta de enlace también cuentan.</b> Si un aula tiene 15 equipos y además hay que meter en ella el servidor y la puerta de enlace, son 17. Con 4 bits solo caben 14, y hacen falta 5.</div>
+</section>
+<section class="tema" data-corto="Ejemplo paso a paso" data-resumen="Cuatro subredes de 60, 28, 12 y 2 equipos en una /24" id="ejemplo">
+<h2>Un ejemplo paso a paso</h2>
+<p class="intro">La red es la <code>192.168.1.0/24</code> y hacen falta cuatro subredes: A con 60 equipos, B con 28, C con 12 y D con 2, un enlace entre dos routers.</p>
+<p>Ya vienen ordenadas de mayor a menor, así que se empieza por la A.</p>
+<table>
+<thead><tr><th>Subred</th><th>Bits</th><th>Red</th><th>Rango útil</th><th>Difusión</th></tr></thead>
+<tbody>
+<tr><td>A, 60</td><td>6, caben 62</td><td><code>192.168.1.0/26</code></td><td><code>.1</code> a <code>.62</code></td><td><code>192.168.1.63</code></td></tr>
+<tr><td>B, 28</td><td>5, caben 30</td><td><code>192.168.1.64/27</code></td><td><code>.65</code> a <code>.94</code></td><td><code>192.168.1.95</code></td></tr>
+<tr><td>C, 12</td><td>4, caben 14</td><td><code>192.168.1.96/28</code></td><td><code>.97</code> a <code>.110</code></td><td><code>192.168.1.111</code></td></tr>
+<tr><td>D, 2</td><td>2, caben 2</td><td><code>192.168.1.112/30</code></td><td><code>.113</code> a <code>.114</code></td><td><code>192.168.1.115</code></td></tr>
+</tbody>
+</table>
+<p>Se ve mejor dibujado, con la <code>/24</code> entera de izquierda a derecha:</p>
+<pre class="nocopy"><code>   0                    64         96   112  116                     255
+   +--------------------+----------+----+--+---------------------------+
+   |         A          |     B    | C  |D |           libre           |
+   |        /26         |    /27   | /28|  |                           |
+   +--------------------+----------+----+--+---------------------------+</code></pre>
+<p>Dentro de cada subred el orden es siempre el mismo:</p>
+<ul>
+<li>La <b>primera</b> dirección es la de red.</li>
+<li>La <b>última</b>, la de difusión, es la anterior a la red siguiente.</li>
+<li>Todo lo que queda en medio es para equipos.</li>
+</ul>
+<div class="clave"><b>¿Por qué de mayor a menor?</b> Porque así cada subred empieza justo donde acaba la anterior y no quedan huecos. Empezando por las pequeñas, una grande puede no caer en un número válido para su máscara.</div>
+</section>
+<section class="tema" data-corto="Tareas resueltas" data-resumen="Tres aulas dos veces, y las subredes de las tareas de DHCP" id="tareas">
+<h2>Tareas resueltas</h2>
+<p class="intro">Hazlas en papel y compara la tabla.</p>
+<h3>Tres aulas</h3>
+<section class="ejercicio" data-nivel="Básico" id="v-1">
+<h4><i>1</i> 20, 50 y 10 equipos</h4>
+<p>La red es la <code>172.16.5.0/24</code>. Aula 1 con 20 equipos, aula 2 con 50 y aula 3 con 10. Saca la dirección de red, la máscara, el rango útil y la difusión de cada una.</p>
+<details><summary>Una pista</summary>
+<p>El orden es aula 2, aula 1 y aula 3.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<table>
+<thead><tr><th>Aula</th><th>Equipos</th><th>Red</th><th>Máscara</th><th>Rango útil</th><th>Difusión</th></tr></thead>
+<tbody>
+<tr><td>2</td><td>50</td><td><code>172.16.5.0/26</code></td><td><code>255.255.255.192</code></td><td><code>.1</code> a <code>.62</code></td><td><code>172.16.5.63</code></td></tr>
+<tr><td>1</td><td>20</td><td><code>172.16.5.64/27</code></td><td><code>255.255.255.224</code></td><td><code>.65</code> a <code>.94</code></td><td><code>172.16.5.95</code></td></tr>
+<tr><td>3</td><td>10</td><td><code>172.16.5.96/28</code></td><td><code>255.255.255.240</code></td><td><code>.97</code> a <code>.110</code></td><td><code>172.16.5.111</code></td></tr>
+</tbody>
+</table>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="v-2">
+<h4><i>2</i> 5, 100 y 20 equipos</h4>
+<p>La misma red, <code>172.16.5.0/24</code>, pero con 5 equipos en el aula 1, 100 en el aula 2 y 20 en el aula 3.</p>
+<details><summary>Ver la solución</summary>
+<table>
+<thead><tr><th>Aula</th><th>Equipos</th><th>Bits</th><th>Red</th><th>Máscara</th><th>Rango útil</th><th>Difusión</th></tr></thead>
+<tbody>
+<tr><td>2</td><td>100</td><td>7, caben 126</td><td><code>172.16.5.0/25</code></td><td><code>255.255.255.128</code></td><td><code>.1</code> a <code>.126</code></td><td><code>172.16.5.127</code></td></tr>
+<tr><td>3</td><td>20</td><td>5, caben 30</td><td><code>172.16.5.128/27</code></td><td><code>255.255.255.224</code></td><td><code>.129</code> a <code>.158</code></td><td><code>172.16.5.159</code></td></tr>
+<tr><td>1</td><td>5</td><td>3, caben 6</td><td><code>172.16.5.160/29</code></td><td><code>255.255.255.248</code></td><td><code>.161</code> a <code>.166</code></td><td><code>172.16.5.167</code></td></tr>
+</tbody>
+</table>
+</details>
+</section>
+<h3>Las de los servidores DHCP</h3>
+<p>En estas, la primera dirección de cada aula es la del servidor y la segunda, la puerta de enlace.</p>
+<section class="ejercicio" data-nivel="Importante" id="v-3">
+<h4><i>3</i> 20 y 25 equipos</h4>
+<p>Dos aulas en la <code>192.168.1.0/24</code>, con 20 y 25 equipos. ¿Qué subred, qué IP de servidor y qué rango para los clientes tiene cada una?</p>
+<details><summary>Ver la solución</summary>
+<p>Con el servidor y la puerta de enlace son 22 y 27. Las dos necesitan 5 bits, así que da igual por cuál empezar.</p>
+<table>
+<thead><tr><th>Aula</th><th>Red</th><th>Servidor</th><th>Puerta de enlace</th><th>Para los clientes</th><th>Difusión</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>192.168.1.0/27</code></td><td><code>.1</code></td><td><code>.2</code></td><td><code>.3</code> a <code>.30</code></td><td><code>192.168.1.31</code></td></tr>
+<tr><td>2</td><td><code>192.168.1.32/27</code></td><td><code>.33</code></td><td><code>.34</code></td><td><code>.35</code> a <code>.62</code></td><td><code>192.168.1.63</code></td></tr>
+</tbody>
+</table>
+<p>La configuración del servidor está en <a href="dhcp.html#d-7">las tareas de DHCP</a>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="v-4">
+<h4><i>4</i> 10 y 15 equipos</h4>
+<p>Lo mismo con 10 equipos en el aula 1 y 15 en el aula 2.</p>
+<details><summary>Una pista</summary>
+<p>Suma primero el servidor y la puerta de enlace.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<p>Aula 1, 12 direcciones: 4 bits. Aula 2, 17 direcciones: 5 bits. La grande es la 2 y va primero.</p>
+<table>
+<thead><tr><th>Aula</th><th>Red</th><th>Servidor</th><th>Puerta de enlace</th><th>Para los clientes</th><th>Difusión</th></tr></thead>
+<tbody>
+<tr><td>2</td><td><code>192.168.1.0/27</code></td><td><code>.1</code></td><td><code>.2</code></td><td><code>.3</code> a <code>.30</code></td><td><code>192.168.1.31</code></td></tr>
+<tr><td>1</td><td><code>192.168.1.32/28</code></td><td><code>.33</code></td><td><code>.34</code></td><td><code>.35</code> a <code>.46</code></td><td><code>192.168.1.47</code></td></tr>
+</tbody>
+</table>
+</details>
+</section>
+<h3>Rápidas</h3>
+<div class="practica" data-ejercicios="TEST"></div>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+TEST: [
+  { t: "Cálculo rápido", i: "Contesta sin papel, si puedes.", x: [
+    ["¿Cuántos equipos caben en una `/27`?", ["30", "32", "62", "27"], 0, "5 bits de host: 32 direcciones menos la de red y la de difusión."],
+    ["Hacen falta 60 equipos. ¿Qué prefijo?", ["`/26`", "`/27`", "`/25`", "`/60`"], 0, "Con 6 bits caben 62, y 32 menos 6 son 26."],
+    ["¿Qué máscara es una `/28`?", ["`255.255.255.240`", "`255.255.255.224`", "`255.255.255.248`", "`255.255.255.28`"], 0, "16 direcciones, y 256 - 16 = 240."],
+    ["La red es la `192.168.1.64/27`. ¿Cuál es su difusión?", ["`192.168.1.95`", "`192.168.1.96`", "`192.168.1.94`", "`192.168.1.127`"], 0, "64 + 32 = 96 es la red siguiente. La anterior a esa es la difusión."],
+    ["¿Y el rango útil de la `172.16.5.160/29`?", ["De la `.161` a la `.166`", "De la `.160` a la `.167`", "De la `.161` a la `.167`", "De la `.160` a la `.166`"], 0, ""],
+    ["Hay que hacer subredes para 12, 28 y 60 equipos. ¿Por cuál empiezas?", ["Por la de 60", "Por la de 12", "Por la de 28", "Da igual"], 0, ""],
+    ["Un enlace entre dos routers necesita 2 direcciones. ¿Qué prefijo gasta menos?", ["`/30`", "`/29`", "`/32`", "`/28`"], 0, "Con 2 bits hay 4 direcciones: red, dos equipos y difusión."],
+    ["Un aula tiene 30 equipos, y además el servidor y la puerta de enlace. ¿Vale una `/27`?", ["No, hace falta una `/26`", "Sí, caben justos", "Sí, y sobran dos", "No, hace falta una `/28`"], 0, "Son 32 y en una `/27` caben 30."]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>

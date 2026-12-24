@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="sri">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FTP con vsftpd y FileZilla Server, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Servicios de red e Internet: FTP, modo activo y pasivo, vsftpd en Debian, FileZilla Server en Windows, FTPS y SFTP, con ejercicios resueltos y test.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="bash">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>FTP con vsftpd y FileZilla Server</h1>
+    <p class="intro">Transferir ficheros por la red: cómo funciona el protocolo, cómo se monta un servidor en Debian y en Windows y cómo se cifra.</p>
+  </header>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="Fundamentos" data-grupo="Teoría" data-n="1" data-resumen="Conexiones, códigos, modo activo y pasivo, accesos y clientes" id="fundamentos">
+<h2>Fundamentos de FTP</h2>
+<p class="intro">Para qué sirve, qué dos conexiones usa y en qué se diferencian el modo activo y el pasivo.</p>
+<h3>Qué es</h3>
+<p>Protocolo de la <b>capa de aplicación</b> para transferir ficheros entre equipos TCP/IP, con modelo <b>cliente-servidor</b>. Permite listar, subir, bajar, renombrar, borrar, crear carpetas y cambiar permisos. Usa <b>TCP</b>, puerto <b>21</b> (control) y <b>20</b> (datos en modo activo).</p>
+<h3>Las dos conexiones</h3>
+<div class="columnas">
+<div><h4>Control</h4><p>La abre el cliente, envía comandos y recibe respuestas. Dura hasta que el cliente cierra o salta el <em>timeout</em>. Nunca viajan datos.</p></div>
+<div><h4>Datos</h4><p>Se abre para cada transferencia y se cierra al terminar. Nunca viajan comandos.</p></div>
+</div>
+<h3>Códigos de respuesta</h3>
+<p>Las respuestas son un <b>código de 3 dígitos y un texto</b>.</p>
+<table><thead><tr><th>Código</th><th>Significado</th></tr></thead><tbody><tr><td>220</td><td>Bienvenida (banner)</td></tr><tr><td>230 / 331</td><td>Login correcto / pide contraseña</td></tr><tr><td>530</td><td>Login fallido o denegado (p. ej. usuario en user_list)</td></tr><tr><td>550</td><td>Permiso denegado / fallo al abrir o cambiar directorio</td></tr><tr><td>421</td><td>Demasiadas conexiones o timeout de inactividad</td></tr><tr><td>150 / 226</td><td>Empieza / termina la transferencia</td></tr><tr><td>227 / 229</td><td>Entrando en modo pasivo (normal / extendido)</td></tr><tr><td>234</td><td>AUTH TLS aceptado</td></tr><tr><td>250 / 257</td><td>Directorio cambiado / ruta creada o actual</td></tr></tbody></table>
+<h3>Modo activo y modo pasivo</h3>
+<p>La conexión de control es igual en los dos: el cliente abre un puerto mayor que 1023 y conecta al 21 del servidor. Lo que cambia es quién abre la de datos.</p>
+<div class="columnas">
+<div><h4>Activo, el nativo</h4><div class="esquema pasos-red"><svg aria-hidden="true" font-size="13" viewbox="0 0 420 250"><text font-weight="600" text-anchor="middle" x="58" y="16">Cliente</text><path d="M58 26V250" stroke="var(--faint)" stroke-width="1"></path><text font-weight="600" text-anchor="middle" x="362" y="16">Servidor</text><path d="M362 26V250" stroke="var(--faint)" stroke-width="1"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="66">conecta al puerto 21</text><path d="M58 74H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 74l-9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="90">control</text><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="118">PORT 192.168.1.10 3001</text><path d="M58 126H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 126l-9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="142">«mi IP y mi puerto son estos»</text><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="170">conecta desde su 20 al 3001</text><path d="M362 178H65" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M59 178l9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="194">datos</text><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="222">transferencia</text><path d="M362 230H65" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M59 230l9 -4.5v9z" fill="var(--c)"></path></svg></div>
+<p>El <b>servidor</b> conecta con el cliente. Es simple, pero falla si el cliente está detrás de un cortafuegos o de NAT.</p></div>
+<div><h4>Pasivo</h4><div class="esquema pasos-red"><svg aria-hidden="true" font-size="13" viewbox="0 0 420 266"><text font-weight="600" text-anchor="middle" x="58" y="16">Cliente</text><path d="M58 26V266" stroke="var(--faint)" stroke-width="1"></path><text font-weight="600" text-anchor="middle" x="362" y="16">Servidor</text><path d="M362 26V266" stroke="var(--faint)" stroke-width="1"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="66">conecta al puerto 21</text><path d="M58 74H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 74l-9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="90">control</text><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="118">PASV</text><path d="M58 126H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 126l-9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="142">«dime tú el puerto»</text><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="170">puerto 4000</text><path d="M362 178H65" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M59 178l9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="194">un puerto libre del servidor</text><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="222">conecta al 4000</text><path d="M58 230H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 230l-9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="246">datos</text></svg></div>
+<p>El <b>cliente</b> abre las dos conexiones, por eso funciona tras cortafuegos y NAT.</p></div>
+</div>
+<div class="clave"><b>Lo esencial.</b> En pasivo, el servidor necesita un rango de puertos abierto en su cortafuegos: <code>pasv_min_port</code> y <code>pasv_max_port</code>.</div>
+<h3>Tipos de transferencia</h3>
+<div class="columnas">
+<div><h4>ASCII</h4><p>Va <b>byte a byte</b>. Para ficheros de texto: txt, html, java…</p></div>
+<div><h4>Binario</h4><p>Va <b>bit a bit</b>. Para todo lo demás: ejecutables, imágenes, vídeo…</p></div>
+</div>
+<div class="trampa"><b>Trampa.</b> Enviar un binario en modo ASCII lo corrompe.</div>
+<h3>Tipos de acceso</h3>
+<ul><li><b>Anónimo</b>: usuario <code>anonymous</code> o <code>ftp</code>, normalmente solo lectura.</li>
+<li><b>Autorizado</b>: con usuario y clave. Puede ser <b>local</b> del sistema o <b>virtual</b> (creado solo para el FTP y mapeado con PAM a un usuario sin privilegios).</li></ul>
+<h3>Clientes</h3>
+<ul><li><b>Línea de comandos</b>: <code>ftp servidor</code>. Comandos: <code>?</code>, <code>pwd</code>, <code>ls</code> o <code>dir</code>, <code>cd</code>, <code>get</code>, <code>put</code>, <code>mkdir</code>, <code>lcd</code>, <code>passive</code> y <code>bye</code>. Con <code>!</code> delante se ejecuta en el <b>cliente</b> (<code>!ls</code>, <code>!pwd</code>, <code>!mkdir</code>).</li>
+<li><b>Gráficos</b>: FileZilla Client (explorador local, remoto, mensajes del servidor; «Mostrar registro detallado»).</li>
+<li><b>Navegadores</b>: <code>ftp://[usuario][:clave]@servidor</code>. Modo activo, funciones limitadas, en desuso y ya no soportado por los navegadores modernos.</li></ul>
+<h3>Servidores</h3>
+<p>Programa que atiende las conexiones de los clientes y accede al sistema de ficheros del equipo para subir y bajar archivos. Permite configurar privilegios por usuario, límites de subida y bajada, límite de clientes, tiempos de conexión y espera. Los dos que se ven aquí son <b>vsftpd</b> en Debian y <b>FileZilla Server</b> en Windows.</p>
+<h3>Seguridad</h3>
+<p>FTP no cifra nada: usuario, clave y ficheros viajan en <b>texto plano</b> (vulnerable a <b>sniffing</b>) y no autentica a los equipos (<b>spoofing</b>). Se soluciona con <a href="#seguro">FTPS o SFTP</a>.</p>
+</section>
+<section class="tema" data-corto="vsftpd en Debian" data-n="2" data-resumen="Directivas, enjaulado, listas de usuarios y modo pasivo" id="vsftpd">
+<h2>vsftpd en Debian</h2>
+<p class="intro">El servidor FTP de Debian y las directivas con las que se decide quién entra y qué puede hacer.</p>
+<h3>Instalar y comprobar</h3>
+<pre data-lang="bash"><code>sudo apt update
+sudo apt install vsftpd ftp
+sudo ss -tlnp          # o netstat -ltn: tiene que escuchar en el 21</code></pre>
+<p>Al instalarse crea los ficheros de configuración, el usuario <code>ftp</code> (grupo ftp) y <code>/srv/ftp</code> (propietario root, grupo ftp), raíz por defecto del anónimo.</p>
+<h3>El fichero /etc/vsftpd.conf</h3>
+<p>Formato <code>directiva=valor</code>, <b>sin espacios</b> alrededor del <code>=</code>. Tipos: booleanas (YES/NO), numéricas y cadena. Comentarios con <code>#</code>. Lo no indicado usa el valor por defecto. La ayuda está en <code>man vsftpd.conf</code>. Haz copia de seguridad antes de tocar.</p>
+<table class="buscable"><thead><tr><th>Directiva</th><th>Función</th></tr></thead><tbody><tr><td><code>anonymous_enable</code></td><td>Permite acceso anónimo (en Debian viene a NO)</td></tr><tr><td><code>local_enable</code></td><td>Permite login de usuarios locales</td></tr><tr><td><code>write_enable</code></td><td>Permite comandos de escritura (requisito de las siguientes)</td></tr><tr><td><code>anon_upload_enable</code></td><td>Anónimo sube ficheros (necesita write_enable y carpeta con permiso de escritura)</td></tr><tr><td><code>anon_mkdir_write_enable</code></td><td>Anónimo crea directorios</td></tr><tr><td><code>anon_other_write_enable</code></td><td>Anónimo borra y renombra (no recomendado)</td></tr><tr><td><code>download_enable</code></td><td>Permite descargas (YES por defecto)</td></tr><tr><td><code>idle_session_timeout</code></td><td>Inactividad máxima en segundos</td></tr><tr><td><code>max_clients</code></td><td>Clientes simultáneos <b>totales</b></td></tr><tr><td><code>max_per_ip</code></td><td>Conexiones por dirección IP</td></tr><tr><td><code>local_max_rate</code><br/><code>anon_max_rate</code></td><td>Velocidad máxima en bytes/s (0 = sin límite)</td></tr><tr><td><code>local_umask</code></td><td>Con 022, ficheros 644 y directorios 755. Con 077, 600 y 700</td></tr><tr><td><code>anon_root</code><br/><code>local_root</code></td><td>Directorio raíz de los anónimos y de los locales</td></tr><tr><td><code>chroot_local_user</code></td><td>Enjaula a los locales en su home</td></tr><tr><td><code>allow_writeable_chroot</code></td><td>Evita el error cuando la raíz enjaulada es escribible</td></tr><tr><td><code>chroot_list_enable</code><br/><code>chroot_list_file</code></td><td>Activa la lista de enjaulado y dice dónde está</td></tr><tr><td><code>userlist_enable</code><br/><code>userlist_deny</code><br/><code>userlist_file</code></td><td>Lista de acceso, más abajo</td></tr><tr><td><code>user_config_dir</code></td><td>Carpeta con la configuración de cada usuario</td></tr><tr><td><code>ftpd_banner</code><br/><code>banner_file</code></td><td>Bienvenida en una línea o desde un fichero</td></tr><tr><td><code>pasv_enable</code><br/><code>pasv_min_port</code><br/><code>pasv_max_port</code><br/><code>pasv_address</code></td><td>Modo pasivo: rango de puertos (hay que abrirlo en el cortafuegos) e IP que se anuncia tras NAT</td></tr></tbody></table>
+<h3>Enjaular a los usuarios (chroot)</h3>
+<p>La lista es <code>/etc/vsftpd.chroot_list</code>, y significa una cosa u otra según el valor de la primera directiva.</p>
+<table>
+<thead><tr><th><code>chroot_local_user</code></th><th><code>chroot_list_enable</code></th><th>Quién queda enjaulado</th></tr></thead>
+<tbody>
+<tr><td><code>YES</code></td><td><code>YES</code></td><td>Todos, excepto los de la lista</td></tr>
+<tr><td><code>NO</code></td><td><code>YES</code></td><td>Solo los de la lista</td></tr>
+</tbody>
+</table>
+<p>El anónimo siempre va enjaulado en su raíz y no se puede desenjaular.</p>
+<h3>Lista de usuarios (userlist)</h3>
+<p>Con <code>userlist_enable=YES</code> se mira <code>/etc/vsftpd.user_list</code> <b>antes de pedir la contraseña</b>.</p>
+<table>
+<thead><tr><th><code>userlist_deny</code></th><th>Qué hace la lista</th></tr></thead>
+<tbody>
+<tr><td><code>YES</code> (por defecto)</td><td>Es una lista negra: los que están no entran</td></tr>
+<tr><td><code>NO</code></td><td>Es una lista blanca: solo entran los que están</td></tr>
+</tbody>
+</table>
+<p>Aparte, <code>/etc/ftpusers</code> prohíbe siempre el acceso: ahí están root y las cuentas del sistema.</p>
+<h3>Tipos de usuarios</h3>
+<ul><li><b>Anónimos</b>: <code>anonymous_enable=YES</code>, entran como <code>anonymous</code> o <code>ftp</code>, raíz <code>/srv/ftp</code>, siempre enjaulados.</li>
+<li><b>Locales</b>: <code>local_enable=YES</code>. Con <code>chroot_local_user=NO</code> no están enjaulados; con YES quedan en su home y no ven el resto del sistema.</li>
+<li><b>Virtuales</b>: sin cuenta real en Linux; vía PAM se mapean a un único usuario sin privilegios (<code>nobody</code> o uno dedicado como <code>vsftpd</code>). Limitan el riesgo de crear muchas cuentas locales y sus credenciales van en bases de datos o ficheros.</li></ul>
+<h3>Configuración por usuario</h3>
+<pre data-fichero="/etc/vsftpd.conf" data-lang="conf"><code>user_config_dir=/etc/vsftpd/user_conf</code></pre>
+<pre data-lang="bash"><code>sudo mkdir -p /etc/vsftpd/user_conf
+sudo nano /etc/vsftpd/user_conf/usuario1</code></pre>
+<pre data-fichero="/etc/vsftpd/user_conf/usuario1" data-lang="conf"><code>local_root=/var/ftp/usuario1</code></pre>
+<p>El fichero lleva el nombre del usuario y admite cualquier directiva (<code>local_max_rate</code>, <code>write_enable</code>…).</p>
+<h3>Servicio, registro y bienvenida</h3>
+<pre data-lang="bash"><code>sudo systemctl restart vsftpd
+sudo systemctl status vsftpd
+sudo tail -f /var/log/vsftpd.log</code></pre>
+<pre data-fichero="/etc/vsftpd.conf" data-lang="conf"><code>banner_file=/etc/vsftpd.banner</code></pre>
+<div class="trampa"><b>Trampa.</b> El orden correcto es <code>systemctl restart vsftpd</code>, no <code>systemctl vsftpd restart</code>.</div>
+<h3>Modo pasivo</h3>
+<pre data-fichero="/etc/vsftpd.conf" data-lang="conf"><code>pasv_enable=YES
+pasv_min_port=10000
+pasv_max_port=10100
+pasv_address=192.168.1.100</code></pre>
+</section>
+<section class="tema" data-corto="FileZilla Server" data-n="3" data-resumen="Usuarios, grupos, mount points, límites y tiempos" id="filezilla">
+<h2>FileZilla Server en Windows</h2>
+<p class="intro">El mismo servicio en Windows Server, con ventanas en lugar de un fichero.</p>
+<h3>Instalarlo</h3>
+<p>Es un servidor gratuito y de código abierto para FTP y FTPS. Al instalarlo en Windows Server, deja el puerto de administración que propone (<code>14148</code>) y pon una clave que recuerdes. Se configura en <b>Server, Configure</b>.</p>
+<div class="clave"><b>Lo esencial.</b> Por defecto escucha en el <b>21 y exige FTP explícito sobre TLS</b>.</div>
+<h3>Dónde está cada cosa</h3>
+<table>
+<thead><tr><th>Ajuste</th><th>Ruta</th></tr></thead>
+<tbody>
+<tr><td>Mensaje de bienvenida</td><td>FTP and FTP over TLS (FTPS), pestaña Welcome message</td></tr>
+<tr><td>Login timeout y Activity timeout</td><td>Protocols settings, Timeouts (en segundos y en minutos)</td></tr>
+<tr><td>Usuarios y grupos</td><td>Rights management, Users o Groups</td></tr>
+<tr><td>Límites</td><td>Pestaña Limits: velocidad, ficheros y Concurrent sessions limit</td></tr>
+</tbody>
+</table>
+<ul><li><b>Login timeout</b>: tiempo máximo para autenticarse tras conectar.</li><li><b>Activity timeout</b>: inactividad máxima de un cliente ya autenticado.</li></ul>
+<h3>Usuarios</h3>
+<ul><li><b>De sistema</b> (<code>&lt;system user&gt;</code>): usan credenciales de Windows y su home (<code>%&lt;home&gt;</code>).</li>
+<li><b>Locales/nativos</b>: creados dentro de FileZilla, independientes del SO (el anónimo se configura así, solo lectura).</li></ul>
+<p>Pestaña General: User is enabled, Authentication, Member of groups, <b>Mount points</b> (relacionan una Virtual path con una Native path) y Access mode (Read only / Read + Write). Por defecto están <b>enjaulados</b>: para salir hay que añadir más mount points.</p>
+<h3>Grupos</h3>
+<p>Centralizan permisos y límites: misma ruta y permisos para muchos usuarios, límites uniformes y altas más simples (el nuevo usuario hereda al entrar en el grupo).</p>
+<h3>Pestañas del panel</h3>
+<ul><li><b>FTP and FTP over TLS</b>: Connection Security, Welcome message, Passive mode.</li><li><b>Protocols settings</b>: Autoban (bloqueo de IP tras intentos fallidos), Timeouts, Performance, Filters.</li><li><b>Users/Groups</b>: General, Filters, Limits, Protocol policies.</li><li>Otras secciones del árbol: Server listeners, Administration, Logging, Let's Encrypt, PKCS#11, Updates.</li></ul>
+<p>En la ventana principal ves el log de conexiones y de cambios de configuración. Listeners por defecto: <code>0.0.0.0</code> e IPv6 <code>::</code>, puerto 21, «Require explicit FTP over TLS».</p>
+<h3>Límites</h3>
+<p>En la pestaña Limits: velocidad compartida por todas las sesiones o por sesión (bajada y subida, KiB/s), límite de ficheros y directorios por sesión y <b>Concurrent sessions limit</b>.</p>
+<h3>Cortafuegos de Windows</h3>
+<p>Hay que permitir una aplicación a través del cortafuegos y añadir <code>C:\Program Files\FileZilla Server\filezilla-server.exe</code>.</p>
+</section>
+<section class="tema" data-corto="FTPS, SFTP y otros" data-n="4" data-resumen="Explícito, implícito y SFTP, y cómo ponerlo en vsftpd" id="seguro">
+<h2>FTP seguro</h2>
+<p class="intro">SSL y TLS dan confidencialidad, integridad y autenticidad del servidor mediante certificados. TLS es la evolución de SSL.</p>
+<h3>Tres formas de cifrarlo</h3>
+<table><thead><tr><th></th><th>FTPS explícito (FTPES)</th><th>FTPS implícito</th><th>SFTP</th></tr></thead><tbody><tr><td>Puerto</td><td>21</td><td>990</td><td>22</td></tr><tr><td>Cifrado</td><td>Empieza en claro y el cliente envía <code>AUTH TLS</code></td><td>TLS desde el primer instante</td><td>Siempre, por SSH</td></tr><tr><td>Base</td><td>FTP + TLS</td><td>FTP + TLS (obsoleto, RFC 4217)</td><td>Protocolo distinto, servidor SSH</td></tr><tr><td>Certificado</td><td>Sí</td><td>Sí</td><td>No (claves SSH o contraseña)</td></tr><tr><td>Modo activo/pasivo</td><td>Sí</td><td>Sí</td><td>No</td></tr></tbody></table>
+<h3>Qué pasa en cada una</h3>
+<div class="pestanas">
+<section data-titulo="FTPS explícito">
+<div class="esquema pasos-red"><svg aria-hidden="true" font-size="13" viewbox="0 0 420 302"><text font-weight="600" text-anchor="middle" x="58" y="16">Cliente</text><path d="M58 26V302" stroke="var(--faint)" stroke-width="1"></path><text font-weight="600" text-anchor="middle" x="362" y="16">Servidor</text><path d="M362 26V302" stroke="var(--faint)" stroke-width="1"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="66">conecta al puerto 21</text><path d="M58 74H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 74l-9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="90">FTP normal, sin cifrar</text><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="118">AUTH TLS</text><path d="M58 126H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 126l-9 -4.5v9z" fill="var(--c)"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="154">234</text><path d="M362 162H65" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M59 162l9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="178">acepta</text><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="206">negociación TLS</text><path d="M58 214H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 214l-9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="230">certificado y claves</text><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="258">usuario, clave y comandos</text><path d="M58 266H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 266l-9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="282">ya cifrados</text></svg></div>
+<p>Los datos van cifrados si se protege también el canal de datos.</p>
+</section>
+<section data-titulo="FTPS implícito">
+<div class="esquema pasos-red"><svg aria-hidden="true" font-size="13" viewbox="0 0 420 250"><text font-weight="600" text-anchor="middle" x="58" y="16">Cliente</text><path d="M58 26V250" stroke="var(--faint)" stroke-width="1"></path><text font-weight="600" text-anchor="middle" x="362" y="16">Servidor</text><path d="M362 26V250" stroke="var(--faint)" stroke-width="1"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="66">conecta al puerto 990</text><path d="M58 74H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 74l-9 -4.5v9z" fill="var(--c)"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="102">negociación TLS</text><path d="M58 110H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 110l-9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="126">desde el primer instante</text><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="154">empieza FTP</text><path d="M58 162H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 162l-9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="178">por el canal cifrado</text><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="206">usuario, clave, comandos y datos</text><path d="M58 214H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 214l-9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="230">cifrados</text></svg></div>
+<p>Los datos van cifrados si el canal de datos también está protegido.</p>
+</section>
+<section data-titulo="SFTP">
+<div class="esquema pasos-red"><svg aria-hidden="true" font-size="13" viewbox="0 0 420 254"><text font-weight="600" text-anchor="middle" x="58" y="16">Cliente</text><path d="M58 26V254" stroke="var(--faint)" stroke-width="1"></path><text font-weight="600" text-anchor="middle" x="362" y="16">Servidor SSH</text><path d="M362 26V254" stroke="var(--faint)" stroke-width="1"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="66">conexión SSH al puerto 22</text><path d="M58 74H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 74l-9 -4.5v9z" fill="var(--c)"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="102">se negocian los algoritmos</text><path d="M58 110H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 110l-9 -4.5v9z" fill="var(--c)"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="138">usuario y clave, o clave SSH</text><path d="M58 146H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 146l-9 -4.5v9z" fill="var(--c)"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="174">arranca SFTP dentro de SSH</text><path d="M58 182H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 182l-9 -4.5v9z" fill="var(--c)"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="210">subir, bajar, borrar, renombrar…</text><path d="M58 218H355" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M361 218l-9 -4.5v9z" fill="var(--c)"></path><text fill="var(--muted)" font-size="12" paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="210" y="234">todo cifrado</text></svg></div>
+<p>No necesita un servidor FTP, sino un servidor SSH.</p>
+</section>
+</div>
+<h3>FTPS en vsftpd</h3>
+<pre data-lang="bash"><code>sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+  -keyout /etc/ssl/private/vsftpd.pem -out /etc/ssl/private/vsftpd.pem
+sudo chmod 600 /etc/ssl/private/vsftpd.pem</code></pre>
+<pre data-fichero="/etc/vsftpd.conf" data-lang="conf"><code># Explícito
+ssl_enable=YES
+rsa_cert_file=/etc/ssl/private/vsftpd.pem
+rsa_private_key_file=/etc/ssl/private/vsftpd.pem
+force_local_data_ssl=YES
+force_local_logins_ssl=YES
+ssl_tlsv1=YES
+ssl_sslv2=NO
+ssl_sslv3=NO
+require_ssl_reuse=NO
+ssl_ciphers=HIGH
+# Implícito: en vez de las de forzar, añadir
+implicit_ssl=YES
+listen_port=990</code></pre>
+<h4>Probarlo</h4>
+<pre data-lang="bash"><code>sudo apt install lftp
+lftp -d -u usuario -e "set ssl:verify-certificate no; set ftp:ssl-force true;" ftp://IP</code></pre>
+<p>En FileZilla Client: Archivo, Gestor de sitios y, en Cifrado, «Usar FTP explícito sobre TLS si está disponible». Avisará de que el certificado es autofirmado.</p>
+<h3>Otros protocolos</h3>
+<div class="columnas">
+<div><h4>FXP</h4><p>Un cliente FTP ordena transferir ficheros <b>directamente entre dos servidores</b>: los coordina, pero los datos no pasan por él y así ahorra su ancho de banda. Los dos servidores tienen que permitirlo y hay que vigilar la seguridad. Se usa en copias y migraciones.</p></div>
+<div><h4>TFTP</h4><p>Transferencia trivial, sin usuarios ni permisos. Se usa para configuraciones y copias de seguridad de routers y switches, firmware, arranque PXE e imágenes de arranque en la LAN.</p></div>
+</div>
+</section>
+<section class="tema" data-corto="Ejercicios resueltos" data-grupo="Práctica" data-resumen="Ocho prácticas con su configuración" id="ejercicios">
+<h2>Ejercicios resueltos</h2>
+<p class="intro">Ocho prácticas con vsftpd, FileZilla Server y el cliente de consola. La solución está debajo de cada una.</p>
+<h3>vsftpd</h3>
+<section class="ejercicio" id="ej-1">
+<h4><i>1</i> Anónimo que sube ficheros y crea carpetas</h4>
+<p>Permite que el usuario anónimo suba ficheros y cree carpetas. Después, quítaselo.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="/etc/vsftpd.conf" data-lang="conf"><code>anonymous_enable=YES
+write_enable=YES
+anon_upload_enable=YES
+anon_mkdir_write_enable=YES</code></pre>
+<pre data-lang="bash"><code>sudo mkdir -p /srv/ftp/subidas
+sudo chown ftp:ftp /srv/ftp/subidas
+sudo systemctl restart vsftpd</code></pre>
+<p>Se sube en la subcarpeta, no en la raíz. Para quitarlo, las dos directivas <code>anon_…</code> a NO: sigue pudiendo <b>descargar</b> (<code>download_enable=YES</code> por defecto) y recibe un 550 al subir o crear.</p>
+</details>
+</section>
+<section class="ejercicio" id="ej-2">
+<h4><i>2</i> Usuarios locales enjaulados en su home</h4>
+<p>Los usuarios del sistema entran y suben ficheros, pero no pueden salir de su carpeta.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="/etc/vsftpd.conf" data-lang="conf"><code>local_enable=YES
+write_enable=YES
+chroot_local_user=YES
+allow_writeable_chroot=YES</code></pre>
+<p>Sin chroot, el usuario puede hacer <code>cd /</code> y listar <code>/etc</code>. Con <code>write_enable=NO</code> solo descarga.</p>
+</details>
+</section>
+<section class="ejercicio" id="ej-3">
+<h4><i>3</i> Límites de conexiones</h4>
+<p>Como mucho tres clientes a la vez, y dos desde la misma dirección.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="/etc/vsftpd.conf" data-lang="conf"><code>max_clients=3
+max_per_ip=2</code></pre>
+<p>Los rechazos son <code>421 There are too many connected users</code> (por <code>max_clients</code>) y <code>421 There are too many connections from your internet address</code> (por <code>max_per_ip</code>). Desde localhost todas las conexiones comparten IP.</p>
+</details>
+</section>
+<section class="ejercicio" id="ej-4">
+<h4><i>4</i> Tiempo de espera y bienvenida</h4>
+<p>Desconecta a quien lleve tres minutos sin hacer nada y enseña un mensaje de bienvenida que esté en un fichero.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="/etc/vsftpd.conf" data-lang="conf"><code>idle_session_timeout=180
+banner_file=/etc/vsftpd.banner</code></pre>
+<p>Tras 180 segundos de inactividad: <code>421 Timeout.</code> Cuidado con escribir mal la directiva: <code>idle_session_timeout</code> lleva «ss».</p>
+</details>
+</section>
+<section class="ejercicio" id="ej-5">
+<h4><i>5</i> Listas de acceso y de enjaulado</h4>
+<p>Todos entran menos <code>usuario3</code>. <code>usuario1</code> y <code>usuario2</code> están enjaulados y el resto se mueve libremente.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="/etc/vsftpd.conf" data-lang="conf"><code>userlist_enable=YES
+userlist_deny=YES
+userlist_file=/etc/vsftpd.user_list       # contiene: usuario3
+chroot_local_user=NO
+chroot_list_enable=YES
+chroot_list_file=/etc/vsftpd.chroot_list  # usuario1 y usuario2</code></pre>
+<p><code>usuario3</code> recibe <code>530 Permission denied</code>; <code>usuario4</code> hace <code>cd /etc</code> sin problema; <code>usuario1</code> y <code>usuario2</code> ven <code>/</code> como raíz y reciben un 550 al intentar salir.</p>
+</details>
+</section>
+<section class="ejercicio" id="ej-6">
+<h4><i>6</i> FTP explícito sobre TLS</h4>
+<p>Cifra el servidor con un certificado propio y demuestra que funciona.</p>
+<details><summary>Ver la solución</summary>
+<p>Genera el certificado, dale <code>chmod 600</code> y añade las directivas <code>ssl_…</code> de <a href="#seguro">FTP seguro</a>. Reinicia y prueba con <code>lftp</code> y con el Gestor de sitios de FileZilla Client. En su registro verás <code>AUTH TLS</code>, <code>234</code> y «Conexión TLS establecida».</p>
+</details>
+</section>
+<h3>FileZilla Server</h3>
+<section class="ejercicio" id="ej-7">
+<h4><i>7</i> FileZilla Server: usuarios, tiempos y grupo</h4>
+<p>Un usuario de Windows, un usuario local con su carpeta, un tiempo de espera de tres minutos y un grupo restringido con una sola sesión a la vez.</p>
+<details><summary>Ver la solución</summary>
+<ul>
+<li>Cortafuegos: permitir <code>filezilla-server.exe</code>.</li>
+<li>Users, <code>&lt;system user&gt;</code>, marcar User is enabled. Monta <code>/</code> en <code>%&lt;home&gt;</code> y se entra con el usuario de Windows.</li>
+<li>Welcome message y Activity timeout de 3 minutos.</li>
+<li><code>usuario1</code> (local): <code>/</code> montado en <code>C:\web</code>, con Read + Write.</li>
+<li>Grupo «restringido»: <code>/</code> montado en <code>C:\Program Files</code>, con Read only, y en Limits, Concurrent sessions limit a 1. <code>usuario2</code> y <code>usuario3</code> son miembros y no tienen un mount propio.</li>
+<li>Con <code>usuario2</code> conectado, <code>usuario3</code> recibe <code>421 Too many active connections</code>. En FileZilla Client, «Establish connection in a new tab».</li>
+</ul>
+</details>
+</section>
+<h3>El cliente de consola</h3>
+<section class="ejercicio" id="ej-8">
+<h4><i>8</i> Cliente de línea de comandos</h4>
+<p>Entra como anónimo en <code>ftp.rediris.es</code>, descarga un fichero, muévete por los dos lados e intenta subir algo.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>ftp ftp.rediris.es      # usuario: anonymous
+?                       # ayuda
+pwd                     # ruta en el servidor
+!pwd                    # ruta en el cliente
+ls                      # lista el servidor
+!ls                     # lista el cliente
+get welcome.msg
+!mkdir prueba           # crea la carpeta en el cliente
+lcd prueba
+lcd ..
+put fichero             # falla: 550, solo lectura
+cd mirror
+ls
+bye</code></pre>
+<p>En Windows (CMD), <code>lcd</code> consulta el directorio local y <code>dir</code> en otra ventana lista el cliente.</p>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Practicar" data-resumen="Test, códigos de respuesta y directivas de memoria" id="practica">
+<h2>Practicar</h2>
+<p class="intro">Test, códigos de respuesta y directivas para escribir de memoria.</p>
+<div class="practica" data-ejercicios="ftp" data-examen="20"></div>
+</section>
+<section class="tema" data-corto="Chuleta práctica" data-grupo="Para repasar" data-resumen="Recetas, directivas según lo que quieras y comandos del cliente" id="chuleta">
+<h2>Chuleta práctica</h2>
+<p class="intro">El orden de trabajo y la directiva de cada cosa.</p>
+<h3>Receta para vsftpd</h3>
+<pre data-lang="bash"><code>sudo cp /etc/vsftpd.conf /etc/vsftpd.conf.bak   # copia antes de tocar
+sudo nano /etc/vsftpd.conf    # busca la directiva con Ctrl+W: puede estar comentada
+sudo systemctl restart vsftpd # sin reiniciar no se aplica nada
+sudo systemctl status vsftpd
+ftp localhost                 # o ftp usuario1@IP
+sudo tail -f /var/log/vsftpd.log</code></pre>
+<p>Los usuarios de prueba se crean con <code>sudo adduser usuario1</code>, con ficheros y carpetas en su home. Sin espacios en <code>directiva=valor</code>.</p>
+<h3>Qué directiva pongo para…</h3>
+<table data-tapa="2" data-tapa-t="Tapar las directivas"><thead><tr><th>Objetivo</th><th>Directivas</th></tr></thead><tbody><tr><td>Anónimo solo lectura</td><td>anonymous_enable=YES (sin <code>anon_upload</code>)</td></tr><tr><td>Anónimo sube y crea carpetas</td><td>write_enable=YES, <code>anon_upload_enable=YES</code> y <code>anon_mkdir_write_enable=YES</code>, y una carpeta con dueño ftp</td></tr><tr><td>Los locales entran y suben</td><td>local_enable=YES, y <code>write_enable=YES</code> para subir</td></tr><tr><td>Solo descargar</td><td>write_enable=NO</td></tr><tr><td>Enjaular a todos</td><td>chroot_local_user=YES y <code>allow_writeable_chroot=YES</code></td></tr><tr><td>Enjaular solo a X</td><td>chroot_local_user=NO, <code>chroot_list_enable=YES</code>, <code>chroot_list_file</code>, X en la lista</td></tr><tr><td>Enjaular a todos menos X</td><td>chroot_local_user=YES, <code>chroot_list_enable=YES</code>, X en la lista</td></tr><tr><td>Prohibir a X</td><td>userlist_enable=YES, <code>userlist_deny=YES</code>, X en <code>user_list</code></td></tr><tr><td>Permitir solo a X</td><td>userlist_enable=YES, <code>userlist_deny=NO</code>, X en <code>user_list</code></td></tr><tr><td>Límite de clientes o por IP</td><td>max_clients o <code>max_per_ip</code></td></tr><tr><td>Timeout</td><td>idle_session_timeout=segundos</td></tr><tr><td>Bienvenida</td><td>ftpd_banner=texto o <code>banner_file=ruta</code></td></tr><tr><td>Limitar velocidad</td><td>local_max_rate o <code>anon_max_rate</code>, en bytes por segundo</td></tr><tr><td>Raíz distinta para un usuario</td><td>user_config_dir y un fichero con su nombre que tenga <code>local_root=ruta</code></td></tr><tr><td>Cifrar</td><td>ssl_enable, <code>rsa_cert_file</code>, <code>rsa_private_key_file</code>, <code>force_local_*_ssl</code></td></tr></tbody></table>
+<h3>Receta para FileZilla Server</h3>
+<ol class="pasos">
+<li>Instalar sin cambiar el puerto (<code>14148</code>) y permitir <code>filezilla-server.exe</code> en el cortafuegos.</li>
+<li>Crear un usuario de Windows si hace falta y abrir Server, Configure.</li>
+<li>En Users: marcar User is enabled, Authentication, grupo, <b>mount points</b> (virtual y nativo) y Access mode.</li>
+<li>En los grupos: mount point, permisos y Limits compartidos; después, añadir los usuarios al grupo.</li>
+<li>Probar con FileZilla Client desde otro Windows: servidor, la IP; usuario, clave y puerto vacío. En el registro se ven los mensajes y los 421 o 530.</li>
+</ol>
+<h3>Comandos del cliente ftp</h3>
+<table>
+<thead><tr><th>Comando</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>?</code></td><td>Lista las opciones</td></tr>
+<tr><td><code>pwd</code> y <code>!pwd</code></td><td>Ruta en el servidor y en el cliente</td></tr>
+<tr><td><code>ls</code> o <code>dir</code>, y <code>!ls</code> o <code>!dir</code></td><td>Listar el servidor y el cliente</td></tr>
+<tr><td><code>cd</code> y <code>lcd</code></td><td>Cambiar de directorio en el servidor y en el cliente (<code>lcd ..</code> sube)</td></tr>
+<tr><td><code>get</code> y <code>put</code></td><td>Descargar y subir</td></tr>
+<tr><td><code>mkdir</code> y <code>!mkdir</code></td><td>Crear en el servidor y en el cliente</td></tr>
+<tr><td><code>passive</code></td><td>Alterna el modo pasivo del cliente</td></tr>
+<tr><td><code>bye</code> o <code>quit</code></td><td>Cerrar</td></tr>
+</tbody>
+</table>
+<p>En FileZilla Client, clic derecho en el panel de mensajes y «Mostrar registro detallado»; para ver la bienvenida y la traza, activa Depuración (nivel 4). En el CMD de Windows 10 se usa <code>ftp servidor</code>; <code>lcd</code> sin argumentos enseña el directorio local.</p>
+</section>
+<section class="tema" data-corto="Errores típicos" data-resumen="El mensaje y la causa más probable" id="errores">
+<h2>Errores típicos</h2>
+<p class="intro">Lo que ves y por qué suele pasar.</p>
+<table data-tapa="2" data-tapa-t="Tapar las causas">
+<thead><tr><th>Síntoma</th><th>Causa probable</th></tr></thead>
+<tbody>
+<tr><td><code>530 Permission denied</code> al loguear</td><td>Usuario en <code>user_list</code> (<code>deny=YES</code>) o en <code>/etc/ftpusers</code>; con anónimo desactivado, Login incorrect</td></tr>
+<tr><td><code>550 Permission denied</code> al subir/crear</td><td><code>write_enable</code> o <code>anon_*</code> en NO, o la carpeta no es escribible para ese usuario</td></tr>
+<tr><td><code>500 OOPS: refusing to run with writable root inside chroot()</code></td><td>Falta <code>allow_writeable_chroot=YES</code></td></tr>
+<tr><td><code>421 Too many…</code></td><td><code>max_clients</code> o <code>max_per_ip</code> superado</td></tr>
+<tr><td><code>421 Timeout</code></td><td><code>idle_session_timeout</code> agotado</td></tr>
+<tr><td>El servicio no arranca tras editar</td><td>Directiva mal escrita o con espacios; mira <code>systemctl status</code></td></tr>
+<tr><td>Se conecta pero <code>ls</code> o <code>get</code> se cuelgan</td><td>Modo pasivo o cortafuegos: prueba <code>passive</code> o configura <code>pasv_*</code></td></tr>
+<tr><td>No conecta a FileZilla Server</td><td>Firewall de Windows sin permitir <code>filezilla-server.exe</code></td></tr>
+</tbody>
+</table>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+ftp: [
+  { t: "Test", x: [
+    ["¿Qué puertos usa FTP en modo activo?", ["21 control y 20 datos", "22 y 21", "990 y 20", "20 control y 21 datos"], 0, "Control por el 21; en activo el servidor abre los datos desde el 20."],
+    ["¿Quién inicia la conexión de datos en modo pasivo?", ["El servidor", "El cliente", "Ninguno", "El cortafuegos"], 1, "El cliente conecta al puerto que le devuelve el servidor tras PASV."],
+    ["¿Qué comando de cliente ejecuta algo en la máquina local?", ["lcd solo", "local", "!comando", "~comando"], 2, "Con ! delante (!`ls`, !pwd, !mkdir). lcd cambia el directorio local, pero la forma general es !."],
+    ["¿Qué directiva limita las conexiones desde una misma IP?", ["`max_clients`", "`max_per_ip`", "`local_max_rate`", "`idle_session_timeout`"], 1, "`max_clients` es el total de clientes; `max_per_ip`, por IP."],
+    ["Con `chroot_local_user=NO` y `chroot_list_enable=YES`, ¿quién queda enjaulado?", ["Nadie", "Todos", "Solo los de la lista", "Todos menos los de la lista"], 2, "Con NO, la lista indica los únicos enjaulados; con YES, los exentos."],
+    ["Con `userlist_enable=YES` y `userlist_deny=NO`…", ["Los de la lista no entran", "Solo los de la lista entran", "Se ignora la lista", "Entra solo el anónimo"], 1, "deny=NO convierte la lista en lista blanca."],
+    ["Un usuario de `user_list` recibe…", ["550", "421", "530 Permission denied", "226"], 2, "Se rechaza antes de pedir la contraseña, con 530."],
+    ["¿Qué código indica demasiadas conexiones o timeout?", ["421", "230", "150", "257"], 0, "421 cubre ambos casos."],
+    ["¿Cuál es el puerto habitual del FTPS implícito?", ["21", "22", "990", "443"], 2, "Explícito 21, implícito 990, SFTP 22."],
+    ["¿Qué comando solicita el cifrado en FTPS explícito?", ["STARTSSL", "AUTH TLS", "SECURE ON", "PASV TLS"], 1, "El servidor responde 234."],
+    ["SFTP es…", ["FTP con TLS", "FTP sobre SSH", "Un FTP anónimo", "TFTP seguro"], 1, "Es otro protocolo, sobre SSH (puerto 22), sin certificados ni modos activo/pasivo."],
+    ["¿Qué es FXP?", ["Transferencia directa entre dos servidores FTP", "FTP con compresión", "FTP sin autenticación", "Cliente web"], 0, "Un cliente coordina y los datos no pasan por él."],
+    ["En FileZilla Server, un usuario nuevo por defecto…", ["Está enjaulado en sus mount points", "Ve todo el disco", "No puede subir", "Es anónimo"], 0, "Para salir hay que añadir más mount points."],
+    ["¿Dónde se limita la inactividad en FileZilla Server?", ["Users → General", "Protocols settings → Timeouts", "Logging", "PKCS#11"], 1, "Activity timeout (minutos); Login timeout es para autenticarse."],
+    ["Para que el anónimo suba ficheros en vsftpd hace falta…", ["Solo `anon_upload_enable=YES`", "`write_enable=YES`, `anon_upload_enable=YES` y una carpeta escribible", "Solo chmod 777", "`local_enable=YES`"], 1, "`write_enable` es requisito y la raíz del anónimo no debe ser escribible."],
+    ["¿Qué directiva evita el error al enjaular con la raíz escribible?", ["`allow_writeable_chroot`", "`chroot_list_file`", "`local_umask`", "`pasv_enable`"], 0, "`allow_writeable_chroot=YES`."],
+    ["¿Qué conexión nunca transporta ficheros?", ["Datos", "Control", "Pasiva", "Ninguna"], 1, "Por control solo van comandos y respuestas; los datos van por la conexión de datos."],
+    ["¿Cuándo se cierra la conexión de datos?", ["Al cerrar el cliente", "Con el timeout", "Al terminar la transferencia", "Nunca"], 2, "Se abre por cada transferencia y se cierra al acabar; la de control dura más."],
+    ["En modo activo, el comando que envía el cliente con su IP y puerto es…", ["PASV", "PORT", "AUTH", "USER"], 1, "PORT en activo; PASV en pasivo."],
+    ["Modo recomendado si el cliente está tras NAT o firewall:", ["Activo", "Pasivo", "Indiferente", "Anónimo"], 1, "En pasivo el cliente inicia ambas conexiones."],
+    ["Los ficheros de texto se transfieren en modo…", ["Binario", "ASCII", "PASV", "Cifrado"], 1, "ASCII byte a byte; binario para todo lo demás."],
+    ["Los navegadores como clientes FTP usan…", ["Modo pasivo siempre", "Modo activo", "SFTP", "FTPS implícito"], 1, "Además tienen funciones limitadas y están en desuso."],
+    ["Las credenciales FTP sin cifrar son vulnerables a…", ["Sniffing", "Phishing solo", "Ransomware", "DNS spoofing"], 0, "Todo viaja en texto plano: sniffing; y sin autenticar equipos: spoofing."],
+    ["El directorio por defecto del usuario anónimo en vsftpd es…", ["/home/ftp", "/srv/ftp", "/var/ftp", "/etc/ftp"], 1, "Propietario root y grupo ftp."],
+    ["¿En qué fichero se configura vsftpd?", ["/etc/vsftpd.conf", "/etc/ftp.conf", "/var/log/vsftpd.log", "`/etc/ftpusers`"], 0, "ftpusers es lista de prohibidos y vsftpd.log es el log."],
+    ["¿Qué hace `/etc/ftpusers`?", ["Lista usuarios enjaulados", "Prohíbe el acceso (root, cuentas del sistema)", "Guarda contraseñas", "Define banners"], 1, "Prohíbe explícitamente el acceso por seguridad."],
+    ["Con `chroot_local_user=YES` y usuario en `chroot_list`…", ["Está enjaulado", "Puede salir de su directorio", "No puede entrar", "Solo descarga"], 1, "Con YES la lista contiene las excepciones."],
+    ["¿Qué usuarios virtuales se mapean mediante PAM?", ["A root", "A un usuario sin privilegios", "Al anónimo", "A cada home"], 1, "Por ejemplo nobody o vsftpd."],
+    ["¿Qué directiva da la ruta a un banner multilínea?", ["`ftpd_banner`", "`banner_file`", "`welcome_file`", "motd"], 1, "`ftpd_banner` es un texto breve en línea."],
+    ["¿Qué directiva pone el puerto de control del FTPS implícito en vsftpd?", ["`implicit_ssl`", "`listen_port`=990", "`ssl_port`", "`pasv_port`"], 1, "Junto a `implicit_ssl=YES` se cambia `listen_port` a 990."],
+    ["¿Qué permisos debe tener el .pem del certificado?", ["777", "644", "600", "755"], 2, "chmod 600 por seguridad."],
+    ["¿Qué usuario de FileZilla Server usa las credenciales de Windows?", ["Local", "System user", "Anonymous", "Virtual"], 1, "Puede usar %<home> como ruta nativa."],
+    ["¿Qué limita el Login timeout de FileZilla Server?", ["Inactividad del autenticado", "El tiempo para completar el login", "La transferencia", "La velocidad"], 1, "Activity timeout es la inactividad."],
+    ["¿Qué ventaja tiene un grupo en FileZilla Server?", ["Más velocidad", "Centralizar permisos y límites", "Cifrar", "Quitar el firewall"], 1, "Los nuevos usuarios heredan al entrar en el grupo."],
+    ["Para que un usuario salga de su raíz en FileZilla Server hay que…", ["Desmarcar enjaulado", "Añadir más mount points", "Activar `passive`", "Usar FTPS"], 1, "Por defecto están enjaulados en sus mount points."],
+    ["¿Qué puerto usa el panel de administración de FileZilla Server por defecto?", ["21", "990", "14148", "2121"], 2, "El que se propone al instalar."],
+    ["El comando `ls` sin ! en el cliente ftp lista…", ["El cliente", "El servidor", "Ambos", "El log"], 1, "Con ! (!`ls`) lista el cliente."]
+  ] },
+  { t: "Qué código sale", i: "¿Con qué responde el servidor?", g: [["220", "226", "230", "331", "421", "530", "550"]], x: [
+    ["Nada más conectar, el mensaje de bienvenida.", 0, ""],
+    ["Has escrito el usuario y te pide la contraseña.", 3, ""],
+    ["Usuario y clave correctos.", 2, ""],
+    ["La clave está mal, o el usuario está en `user_list`.", 5, ""],
+    ["Intentas subir un fichero con `write_enable=NO`.", 6, ""],
+    ["Terminó de descargarse el fichero.", 1, ""],
+    ["Llevas más segundos parado de lo que dice `idle_session_timeout`.", 4, ""],
+    ["Ya hay tantos clientes como dice `max_clients`.", 4, ""],
+    ["Un usuario enjaulado intenta hacer `cd /etc`.", 6, ""]
+  ] },
+  { t: "Escribe la directiva", i: "Tal y como iría en <code>/etc/vsftpd.conf<\/code>, sin espacios.", html: true, cmd: [
+    ["Permitir que entren los usuarios del sistema", ["local_enable=YES"], ""],
+    ["Permitir los comandos de escritura", ["write_enable=YES"], ""],
+    ["Dejar que el anónimo suba ficheros", ["anon_upload_enable=YES"], "También hace falta <code>write_enable=YES<\/code> y una carpeta en la que pueda escribir."],
+    ["Enjaular a todos los usuarios locales", ["chroot_local_user=YES"], ""],
+    ["Evitar el error de la raíz enjaulada escribible", ["allow_writeable_chroot=YES"], ""],
+    ["Cinco clientes como máximo", ["max_clients=5"], ""],
+    ["Dos conexiones por dirección IP", ["max_per_ip=2"], ""],
+    ["Cortar a los 300 segundos de inactividad", ["idle_session_timeout=300"], ""],
+    ["Que la lista de usuarios sea una lista blanca", ["userlist_deny=NO"], "Con <code>userlist_enable=YES<\/code>."],
+    ["Primer puerto del rango pasivo, el 10000", ["pasv_min_port=10000"], ""],
+    ["Activar el cifrado", ["ssl_enable=YES"], ""]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>

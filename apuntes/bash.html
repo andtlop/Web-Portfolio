@@ -1,0 +1,3122 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="aso">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell script en Bash, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Administración de sistemas operativos: Bash desde cero, con variables, condiciones, bucles, arrays y funciones, ejercicios resueltos, ocho scripts completos y test.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="bash">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>Shell script en Bash</h1>
+    <p class="intro">Del repaso de la consola a los scripts con funciones. Primero la teoría con ejemplos cortos que puedes copiar y ejecutar, y después las prácticas del tema resueltas, de menor a mayor.</p>
+  </header>
+<div class="clave"><b>Cómo aprovecharla.</b> Intenta cada ejercicio antes de abrir la solución y ejecútalo con casos raros: sin parámetros, con un nombre que lleve espacios y con letras donde esperas un número. Casi todos los fallos de un script salen ahí.</div>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="Repaso de la consola" data-grupo="Empezar" data-grupo-texto="Lo que hay que tener a mano antes de escribir el primer script." data-resumen="Los comandos que luego se encadenan en los scripts, las redirecciones y los códigos de salida" id="consola">
+<h2>Repaso de la consola</h2>
+<p class="intro">Un script no es más que una lista de comandos. Si dominas estos, lo demás es ponerles alrededor condiciones y bucles.</p>
+<h3>Buscar ayuda</h3>
+<pre data-lang="bash"><code>man passwd        # el comando, que está en la sección 1
+man 5 passwd      # el fichero /etc/passwd, que está en la sección 5
+apropos zip       # páginas del manual que hablan de «zip»
+help cd           # los comandos internos de Bash no tienen página propia</code></pre>
+<p>Dentro de <code>man</code> se busca con <code>/texto</code>, y con <code>n</code> se salta a la siguiente coincidencia. Si pones <code>/^EXAMPLES</code> solo busca esa palabra al principio de una línea, que es donde están los títulos.</p>
+<p>En la sinopsis, lo que va entre corchetes es opcional y los puntos suspensivos significan «uno o varios». Por eso <code>mkdir [OPTION]... DIRECTORY...</code> obliga a poner al menos un directorio, pero admite varios.</p>
+<h3>Recortar y cambiar texto</h3>
+<table>
+<thead><tr><th>Comando</th><th>Para qué</th><th>Ejemplo</th></tr></thead>
+<tbody>
+<tr><td><code>grep</code></td><td>Quedarse con las líneas que contienen algo. <code>-i</code> no distingue mayúsculas, <code>-v</code> da la vuelta, <code>-c</code> cuenta, <code>-q</code> no escribe nada y solo deja el código de salida</td><td><code>grep -v '^#' /etc/fstab</code></td></tr>
+<tr><td><code>cut</code></td><td>Sacar campos separados por <b>un</b> carácter</td><td><code>cut -d: -f1,7 /etc/passwd</code></td></tr>
+<tr><td><code>awk</code></td><td>Sacar columnas separadas por cualquier cantidad de espacios</td><td><code>df -h | awk '{print $5}'</code></td></tr>
+<tr><td><code>tr</code></td><td>Cambiar o borrar caracteres, uno a uno</td><td><code>echo "$PATH" | tr ':' '\n'</code></td></tr>
+<tr><td><code>sed</code></td><td>Sustituir texto. Con <code>-i</code> modifica el fichero</td><td><code>sed -i 's/^file=.*/file=fondo.png/' bg.cfg</code></td></tr>
+<tr><td><code>sort</code> y <code>uniq</code></td><td>Ordenar y quitar repetidos. <code>uniq</code> solo ve los que están seguidos, por eso van juntos</td><td><code>sort nombres.txt | uniq -c</code></td></tr>
+<tr><td><code>head</code> y <code>tail</code></td><td>Las primeras o las últimas líneas. <code>tail -n +2</code> se salta la cabecera</td><td><code>ss -tn | tail -n +2</code></td></tr>
+<tr><td><code>wc</code></td><td>Contar. Con <code>-l</code>, líneas</td><td><code>ls /home | wc -l</code></td></tr>
+<tr><td><code>find</code></td><td>Buscar ficheros por nombre, tipo, tamaño o fecha</td><td><code>find /etc -type f -name '*.conf'</code></td></tr>
+</tbody>
+</table>
+<div class="trampa"><b>¿<code>cut</code> o <code>awk</code>?</b> Si hay varios espacios seguidos, <code>cut -d' '</code> cuenta un campo por cada espacio y te devuelve vacíos. Para salidas alineadas con espacios (<code>ls -l</code>, <code>df</code>, <code>ps</code>) usa <code>awk</code>. Para ficheros con un separador fijo, como <code>/etc/passwd</code>, usa <code>cut</code>.</div>
+<h3>Redirigir</h3>
+<table>
+<thead><tr><th>Se escribe</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>orden &gt; f</code></td><td>Guarda la salida en <code>f</code>, borrando lo que hubiera</td></tr>
+<tr><td><code>orden &gt;&gt; f</code></td><td>La añade al final</td></tr>
+<tr><td><code>orden 2&gt; f</code></td><td>Guarda solo los errores</td></tr>
+<tr><td><code>orden &amp;&gt; /dev/null</code></td><td>No enseña ni la salida ni los errores</td></tr>
+<tr><td><code>orden &gt;&amp;2</code></td><td>Manda la salida al canal de errores</td></tr>
+<tr><td><code>orden &lt; f</code></td><td>Lee de <code>f</code> en lugar del teclado</td></tr>
+<tr><td><code>orden &lt;&lt;&lt; "texto"</code></td><td>Lee de ese texto</td></tr>
+<tr><td><code>a | b</code></td><td>La salida de <code>a</code> es la entrada de <code>b</code></td></tr>
+</tbody>
+</table>
+<h3>Códigos de salida</h3>
+<p>Todo comando termina con un número entre 0 y 255 que se queda en <code>$?</code>. <b>0 es que ha ido bien</b> y cualquier otro es que no. Con él se decide qué hacer después.</p>
+<pre data-lang="bash"><code>mkdir copia &amp;&amp; cp *.txt copia/     # el cp solo se ejecuta si el mkdir fue bien
+mkdir prueba3 || mkdir prueba4     # el segundo solo se ejecuta si el primero falla</code></pre>
+<pre class="explicado" data-lang="bash">grep -q home /etc/passwd ; echo $?    § 0: ha encontrado el texto.
+grep -q patata /etc/passwd ; echo $?  § 1: el fichero está bien, pero el texto no aparece. No es un error.
+grep -q home /etc/noexiste ; echo $?  § 2: esto sí es un error, el fichero no existe.</pre>
+<div class="trampa"><b><code>$?</code> dura un comando.</b> Si después de lo que te interesa ejecutas otra cosa, aunque sea un <code>echo</code>, <code>$?</code> pasa a ser el de ese <code>echo</code>. Si lo vas a mirar más de una vez, guárdalo: <code>res=$?</code>.</div>
+</section>
+<section class="tema" data-corto="El primer script" data-resumen="La primera línea, los permisos y las maneras de ejecutarlo" id="primero">
+<h2>El primer script</h2>
+<p class="intro">Un fichero de texto con comandos, una primera línea que dice quién lo interpreta y permiso para ejecutarlo.</p>
+<pre data-fichero="hola.sh" data-lang="bash"><code>#!/bin/bash
+# Saluda y dice cuántas carpetas hay en /home
+
+usuarios=$(ls /home | wc -l)     # la salida de los comandos se guarda en la variable
+echo "Hola, $USER"
+echo "En /home hay $usuarios carpetas"</code></pre>
+<pre class="terminal"><code>alumno@debian:~$ chmod +x hola.sh
+alumno@debian:~$ ./hola.sh
+Hola, alumno
+En /home hay 2 carpetas</code></pre>
+<h3>La primera línea</h3>
+<p><code>#!/bin/bash</code> se llama <em>shebang</em> e indica qué programa va a leer el fichero. También se ve <code>#!/usr/bin/env bash</code>, que busca Bash en el <code>PATH</code> y sirve en sistemas donde no está en <code>/bin</code>. La extensión <code>.sh</code> es solo una costumbre: a Linux le da igual.</p>
+<p>Un script en Python funciona de la misma forma. Si su primera línea es <code>#!/usr/bin/env python</code> y en tu equipo solo existe <code>python3</code>, fallará al ejecutarlo directamente, pero <code>python3 programa.py</code> irá bien.</p>
+<h3>Maneras de ejecutarlo</h3>
+<table>
+<thead><tr><th>Cómo</th><th>Quién lo interpreta</th><th>¿Permiso <code>x</code>?</th><th>¿Proceso nuevo?</th></tr></thead>
+<tbody>
+<tr><td><code>./script.sh</code></td><td>El de la primera línea</td><td>Sí</td><td>Sí</td></tr>
+<tr><td><code>bash script.sh</code></td><td>Bash, diga lo que diga la primera línea</td><td>No, basta con poder leerlo</td><td>Sí</td></tr>
+<tr><td><code>sh script.sh</code></td><td>Lo que sea <code>/bin/sh</code>, que en Debian y Ubuntu es <code>dash</code></td><td>No</td><td>Sí</td></tr>
+<tr><td><code>source script.sh</code> o <code>. script.sh</code></td><td>El Bash en el que estás</td><td>No</td><td>No</td></tr>
+</tbody>
+</table>
+<div class="trampa"><b><code>sh</code> no es <code>bash</code>.</b> En Debian, <code>/bin/sh</code> es un enlace a <code>dash</code>, un intérprete más pequeño que no tiene arrays, ni <code>[[ ]]</code>, ni <code>$RANDOM</code>. Un script de Bash lanzado con <code>sh</code> puede fallar en líneas que están bien. Se comprueba con <code>ls -l /bin/sh</code>.</div>
+<div class="nota"><b>Para qué sirve <code>source</code>.</b> Como no abre un proceso nuevo, las variables y las funciones que defina el script se quedan en tu terminal. Se usa para cargar configuración (<code>source ~/.bashrc</code>) o un fichero con funciones. Cuidado: si el script hace <code>exit</code>, cierra tu terminal.</div>
+<h3>Comentarios y estilo</h3>
+<ul>
+<li>Al principio, dos líneas que digan qué hace y cómo se usa.</li>
+<li>Un comentario antes de cada función: qué recibe y qué devuelve.</li>
+<li>Comenta el <b>porqué</b>, no lo que ya se lee en el código.</li>
+<li>Sangra lo que va dentro de un <code>if</code>, de un bucle o de una función.</li>
+<li>No le pongas el nombre de un comando que ya existe. Un script llamado <code>test</code> te dará más de un dolor de cabeza.</li>
+</ul>
+</section>
+<section class="tema" data-corto="Variables y comillas" data-grupo="Teoría" data-grupo-texto="Cada apartado trae ejemplos cortos. Cópialos en una terminal y cámbialos." data-resumen="Asignar, leer, proteger con comillas y exportar" id="variables">
+<h2>Variables y comillas</h2>
+<p class="intro">En Bash todo es texto. Una variable se crea al darle un valor, sin decir de qué tipo es.</p>
+<pre data-lang="bash"><code>nombre="Ana López"       # sin espacios alrededor del =
+echo "Hola, $nombre"     # con $ se lee el valor
+hoy=$(date +%Y-%m-%d)    # guarda la salida de un comando
+unset nombre             # la borra</code></pre>
+<div class="trampa"><b>Los espacios importan.</b> <code>nombre = "Ana"</code> no asigna nada: Bash cree que <code>nombre</code> es un comando y que <code>=</code> y <code>Ana</code> son sus parámetros. Y al asignar no se pone <code>$</code>.</div>
+<p>El nombre puede llevar letras, números y <code>_</code>, pero no puede empezar por un número. Las propias se suelen escribir en minúsculas, para no pisar las del sistema, que van en mayúsculas.</p>
+<h3>Las comillas</h3>
+<table>
+<thead><tr><th>Se escribe</th><th>Qué pasa</th></tr></thead>
+<tbody>
+<tr><td><code>"$v"</code></td><td>Se cambia por su valor y se queda como <b>una sola</b> palabra, con sus espacios</td></tr>
+<tr><td><code>$v</code></td><td>Se cambia por su valor y se parte por los espacios. Además, si lleva <code>*</code>, se expande</td></tr>
+<tr><td><code>'$v'</code></td><td>No se toca nada: es el texto <code>$v</code></td></tr>
+<tr><td><code>\$v</code></td><td>La barra le quita su significado al <code>$</code></td></tr>
+<tr><td><code>${v}copia</code></td><td>Las llaves marcan dónde acaba el nombre</td></tr>
+</tbody>
+</table>
+<pre data-lang="bash"><code>fichero="informe final.txt"
+a="uno     dos"
+echo $a
+echo "$a"
+echo '$a'
+echo "La variable \$a vale: $a"
+echo "${fichero}_copia"</code></pre>
+<pre class="salida"><code>uno dos
+uno     dos
+$a
+La variable $a vale: uno     dos
+informe final.txt_copia</code></pre>
+<div class="clave"><b>Pon comillas siempre.</b> <code>rm $fichero</code> intenta borrar <code>informe</code> y <code>final.txt</code>. <code>rm "$fichero"</code> borra <code>informe final.txt</code>. Quítalas solo cuando quieras a propósito que el valor se parta en palabras.</div>
+<h3>Exportar</h3>
+<p>Una variable normal solo existe en tu shell. Con <code>export</code> la heredan los programas que lances desde él, pero es una copia: si un hijo la cambia, el padre no se entera.</p>
+<pre data-lang="bash"><code>hola="aquí estoy"
+adios="yo no estoy"
+export hola
+bash -c 'echo "hola: $hola"; echo "adios: $adios"; hola="cambiada"'
+echo "De vuelta: $hola"</code></pre>
+<pre class="salida"><code>hola: aquí estoy
+adios: 
+De vuelta: aquí estoy</code></pre>
+<h3>Las que ya vienen puestas</h3>
+<table data-tapa="2" data-tapa-t="Tapar lo que guardan">
+<thead><tr><th>Variable</th><th>Qué guarda</th></tr></thead>
+<tbody>
+<tr><td><code>$HOME</code></td><td>La carpeta personal</td></tr>
+<tr><td><code>$USER</code></td><td>El nombre del usuario</td></tr>
+<tr><td><code>$PWD</code></td><td>El directorio en el que estás</td></tr>
+<tr><td><code>$PATH</code></td><td>Los directorios en los que se buscan los comandos, separados por <code>:</code></td></tr>
+<tr><td><code>$$</code></td><td>El PID del propio script</td></tr>
+<tr><td><code>$PPID</code></td><td>El PID de quien lo ha lanzado</td></tr>
+<tr><td><code>$RANDOM</code></td><td>Un número al azar entre 0 y 32767, distinto cada vez</td></tr>
+<tr><td><code>$SECONDS</code></td><td>Los segundos que lleva abierto el shell</td></tr>
+<tr><td><code>$EUID</code></td><td>El número del usuario que ejecuta. En root es 0</td></tr>
+<tr><td><code>$IFS</code></td><td>Los caracteres por los que se separan las palabras: espacio, tabulador y salto de línea</td></tr>
+<tr><td><code>$?</code></td><td>El código de salida del último comando</td></tr>
+</tbody>
+</table>
+<p><code>env</code> enseña las que están exportadas. Y <code>readonly pi=3</code> crea una que ya no se puede cambiar.</p>
+</section>
+<section class="tema" data-corto="Parámetros y teclado" data-resumen="Lo que se le pasa al script, lo que se pregunta y cómo termina" id="parametros">
+<h2>Parámetros y teclado</h2>
+<p class="intro">Los datos le llegan de dos maneras: en la propia orden, que es lo más cómodo para automatizar, o preguntando con <code>read</code>.</p>
+<h3>Parámetros</h3>
+<table>
+<thead><tr><th>Variable</th><th>Qué es</th></tr></thead>
+<tbody>
+<tr><td><code>$0</code></td><td>El script, tal y como se ha llamado</td></tr>
+<tr><td><code>$1</code>, <code>$2</code>…</td><td>El primero, el segundo… A partir del diez hacen falta llaves: <code>${10}</code></td></tr>
+<tr><td><code>$#</code></td><td>Cuántos hay</td></tr>
+<tr><td><code>"$@"</code></td><td>Todos, <b>cada uno por separado</b> aunque lleven espacios</td></tr>
+<tr><td><code>"$*"</code></td><td>Todos, pegados en un solo texto</td></tr>
+</tbody>
+</table>
+<pre data-fichero="p.sh" data-lang="bash"><code>#!/bin/bash
+echo "Me llamo $(basename "$0") y tengo $# parámetros"
+for p in "$@"; do echo "con \$@: $p"; done
+for p in "$*"; do echo "con \$*: $p"; done</code></pre>
+<pre class="salida"><code>Me llamo p.sh y tengo 2 parámetros
+con $@: ana maría
+con $@: luis
+con $*: ana maría luis</code></pre>
+<p><code>shift</code> tira el primero y mueve los demás un puesto: el que era <code>$2</code> pasa a ser <code>$1</code>. Sirve para ir gastando opciones una a una.</p>
+<div class="trampa"><b><code>$10</code> no es el décimo.</b> Bash lee <code>$1</code> y le pega un <code>0</code> detrás. Hay que escribir <code>${10}</code>.</div>
+<h3>Preguntar con read</h3>
+<pre class="explicado" data-lang="bash">read -p "Nombre y apellidos: " nombre apellidos  § Cada palabra va a una variable, y la última se queda con todo lo que sobre.
+read -s -p "Contraseña: " clave                  § No enseña lo que se escribe.
+read -t 5 -p "Tienes 5 segundos: " r             § Si se acaba el tiempo, termina con un código distinto de 0.
+read -n 1 -p "¿Seguimos? (s/n) " r               § Lee una sola tecla, sin esperar al intro.
+read -r linea                                    § Con -r no interpreta las barras invertidas. Ponlo siempre que leas ficheros.
+read                                             § Sin variable, lo guarda en $REPLY.</pre>
+<div class="nota"><b>Solo en Bash.</b> <code>-p</code>, <code>-s</code>, <code>-t</code> y <code>-n</code> no existen en <code>dash</code>. En él, además, <code>read</code> sin ninguna variable es un error.</div>
+<h3>Salir con un código</h3>
+<p><code>exit 0</code> si todo ha ido bien y otro número si no. Conviene que cada fallo tenga el suyo, para que quien use el script sepa qué ha pasado. Si no pones <code>exit</code>, el código es el del último comando.</p>
+<h3>El principio de casi cualquier script</h3>
+<pre class="memoria" data-lang="bash"><code>if [ $# -ne 2 ]; then
+    echo "Uso: $0 fichero directorio" &gt;&amp;2
+    exit 1
+fi
+fichero="$1"
+directorio="$2"</code></pre>
+<p>Comprobar, avisar por el canal de errores (<code>&gt;&amp;2</code>), salir con un código distinto de 0 y dar a cada parámetro un nombre que se entienda. Con eso el resto del script se lee solo.</p>
+</section>
+<section class="tema" data-corto="Cuentas y azar" data-resumen="Operaciones con enteros, restos, números aleatorios y decimales" id="calculos">
+<h2>Cuentas y números al azar</h2>
+<p class="intro">Bash solo sabe de números enteros, y las cuentas van dentro de dobles paréntesis.</p>
+<pre data-lang="bash"><code>a=17; b=5
+echo $((a + b)) $((a - b)) $((a * b))
+echo "división: $((a / b)), resto: $((a % b)), potencia: $((b ** 3))"
+((a++))              # suma uno, sin escribir nada
+((a += 10))          # a = a + 10
+echo "$a"</code></pre>
+<pre class="salida"><code>22 12 85
+división: 3, resto: 2, potencia: 125
+28</code></pre>
+<p>Dentro de <code>$(( ))</code> no hace falta el <code>$</code> en las variables, y los espacios dan igual. Con <code>$</code> delante devuelve el resultado, y sin él solo hace la cuenta. También se ve <code>let a=a+1</code>, que hace lo mismo.</p>
+<h3>El resto sirve para todo</h3>
+<ul>
+<li><code>((n % 2 == 0))</code> dice si es par.</li>
+<li><code>((n % 7 == 0))</code>, si se puede dividir entre 7.</li>
+<li><code>$((n % 23))</code> da la posición de la letra del DNI.</li>
+</ul>
+<h3>Un número al azar entre dos</h3>
+<pre data-lang="bash"><code>echo $((RANDOM % 101))                      # de 0 a 100
+echo $((RANDOM % 10 + 1))                   # de 1 a 10
+min=300; max=350
+echo $((RANDOM % (max - min + 1) + min))    # de min a max, los dos incluidos</code></pre>
+<p><code>RANDOM % n</code> da de 0 a <b>n-1</b>. Por eso se suma 1: para que el último también pueda salir.</p>
+<h3>Decimales</h3>
+<pre data-lang="bash"><code>awk 'BEGIN { printf "%.2f\n", 7 / 2 }'
+printf "%.1f\n" "$(echo '10 / 4' | bc -l)"</code></pre>
+<pre class="salida"><code>3.50
+2.5</code></pre>
+<div class="trampa"><b>Los ceros a la izquierda.</b> Un número que empieza por 0 se lee en octal, así que <code>$((08 + 1))</code> da error. Se arregla diciendo que es base diez: <code>$((10#$n + 1))</code>.</div>
+</section>
+<section class="tema" data-corto="Condiciones" data-resumen="Preguntar por ficheros, números y textos, y combinarlas" id="condiciones">
+<h2>Condiciones</h2>
+<p class="intro">Una condición es un comando que no escribe nada y termina con 0 si se cumple. Por eso cualquier comando puede hacer de condición.</p>
+<h3>Los tres corchetes</h3>
+<table>
+<thead><tr><th>Forma</th><th>Cuándo usarla</th></tr></thead>
+<tbody>
+<tr><td><code>[ … ]</code></td><td>La de siempre: funciona en cualquier shell. Es el comando <code>test</code>, así que necesita espacios dentro y comillas en las variables</td></tr>
+<tr><td><code>[[ … ]]</code></td><td>Solo en Bash. Entiende <code>&amp;&amp;</code>, <code>||</code>, patrones con <code>*</code> y expresiones regulares con <code>=~</code></td></tr>
+<tr><td><code>(( … ))</code></td><td>Para números, con los símbolos de siempre: <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>==</code>, <code>!=</code></td></tr>
+</tbody>
+</table>
+<div class="pestanas sueltas">
+<section data-titulo="Ficheros">
+<table>
+<thead><tr><th>Opción</th><th>Es cierta si…</th></tr></thead>
+<tbody>
+<tr><td><code>-e f</code></td><td>Existe, sea lo que sea</td></tr>
+<tr><td><code>-f f</code></td><td>Existe y es un fichero normal</td></tr>
+<tr><td><code>-d f</code></td><td>Existe y es un directorio</td></tr>
+<tr><td><code>-s f</code></td><td>Existe y no está vacío</td></tr>
+<tr><td><code>-r f</code>, <code>-w f</code>, <code>-x f</code></td><td>Puedes leerlo, escribir en él, ejecutarlo</td></tr>
+<tr><td><code>-L f</code></td><td>Es un enlace simbólico</td></tr>
+<tr><td><code>a -nt b</code></td><td><code>a</code> es más nuevo que <code>b</code></td></tr>
+</tbody>
+</table>
+</section>
+<section data-titulo="Números">
+<table>
+<thead><tr><th>Opción</th><th>Significa</th><th>Viene de</th></tr></thead>
+<tbody>
+<tr><td><code>-eq</code></td><td>Igual</td><td><em>equal</em></td></tr>
+<tr><td><code>-ne</code></td><td>Distinto</td><td><em>not equal</em></td></tr>
+<tr><td><code>-gt</code></td><td>Mayor</td><td><em>greater than</em></td></tr>
+<tr><td><code>-ge</code></td><td>Mayor o igual</td><td><em>greater or equal</em></td></tr>
+<tr><td><code>-lt</code></td><td>Menor</td><td><em>less than</em></td></tr>
+<tr><td><code>-le</code></td><td>Menor o igual</td><td><em>less or equal</em></td></tr>
+</tbody>
+</table>
+</section>
+<section data-titulo="Textos">
+<table>
+<thead><tr><th>Opción</th><th>Es cierta si…</th></tr></thead>
+<tbody>
+<tr><td><code>"$a" = "$b"</code></td><td>Son iguales</td></tr>
+<tr><td><code>"$a" != "$b"</code></td><td>Son distintos</td></tr>
+<tr><td><code>-z "$a"</code></td><td>Está vacío o no existe</td></tr>
+<tr><td><code>-n "$a"</code></td><td>Tiene algo</td></tr>
+<tr><td><code>[[ $f == *.jpg ]]</code></td><td>Encaja con el patrón. A la derecha, sin comillas</td></tr>
+<tr><td><code>[[ $n =~ ^[0-9]+$ ]]</code></td><td>Encaja con la expresión regular. Esta es «solo cifras»</td></tr>
+</tbody>
+</table>
+</section>
+</div>
+<div class="trampa"><b>Textos y números no se comparan igual.</b> <code>=</code> compara letra a letra y <code>-eq</code> compara cantidades. Y dentro de <code>[ ]</code>, el <code>&gt;</code> no es «mayor que», sino una redirección: <code>[ 5 &gt; 3 ]</code> crea un fichero llamado <code>3</code>.</div>
+<h3>Combinarlas</h3>
+<pre data-lang="bash"><code>[ -d "$1" ] &amp;&amp; [ -w "$1" ]                 # las dos
+[ "$ext" = jpg ] || [ "$ext" = png ]       # cualquiera de las dos
+[ ! -f "$1" ]                              # lo contrario
+[[ -f $1 &amp;&amp; $1 == *.txt ]]                 # todo junto, solo en Bash</code></pre>
+<h3>Con comillas o se rompe</h3>
+<pre data-lang="bash"><code>ext=""
+[ $ext = ".jpg" ] ; echo "sin comillas: $?"
+[ "$ext" = ".jpg" ] ; echo "con comillas: $?"</code></pre>
+<pre class="salida"><code>bash: [: =: se esperaba un operador unario
+sin comillas: 2
+con comillas: 1</code></pre>
+<p>Sin comillas la variable vacía desaparece, y a <code>[</code> le llega solo <code>= .jpg</code>. Con <code>[[ ]]</code> esto no pasa.</p>
+</section>
+<section class="tema" data-corto="if y case" data-resumen="Elegir qué se ejecuta según una condición o un valor" id="decidir">
+<h2>if y case</h2>
+<p class="intro"><code>if</code> mira si un comando ha ido bien. <code>case</code> compara un valor con varios patrones.</p>
+<pre class="explicado" data-lang="bash">if [ "$nota" -ge 9 ]; then      § Se mira de arriba abajo y solo se entra en la primera que se cumple.
+    echo "Sobresaliente"
+elif [ "$nota" -ge 7 ]; then    § Aquí ya se sabe que es menor de 9, no hay que volver a comprobarlo.
+    echo "Notable"
+elif [ "$nota" -ge 5 ]; then
+    echo "Aprobado"
+else                            § Lo que no ha entrado en ninguna. Es opcional.
+    echo "Suspenso"
+fi                              § Se cierra con if al revés.</pre>
+<h3>La condición puede ser un comando</h3>
+<pre data-lang="bash"><code>if ping -c 1 -W 1 "$ip" &amp;&gt; /dev/null; then echo "$ip responde"; fi
+if ! cp "$origen" "$destino"; then echo "La copia ha fallado" &gt;&amp;2; exit 1; fi
+if grep -q "^$usuario:" /etc/passwd; then echo "Ya existe"; fi</code></pre>
+<p>No hacen falta corchetes: <code>if</code> ejecuta el comando y mira su código de salida.</p>
+<h3>En una línea</h3>
+<pre data-lang="bash"><code>[ -d "$dir" ] || mkdir "$dir"                                   # si no existe, lo crea
+cd "$dir" || { echo "No puedo entrar en $dir" &gt;&amp;2; exit 1; }    # varias órdenes, entre llaves</code></pre>
+<div class="trampa"><b><code>a &amp;&amp; b || c</code> no es un if.</b> Si <code>a</code> va bien pero falla <code>b</code>, también se ejecuta <code>c</code>. Para «esto o lo otro» usa un <code>if</code> de verdad.</div>
+<h3>case</h3>
+<pre data-fichero="tipo.sh" data-lang="bash"><code>#!/bin/bash
+case "$1" in
+    *.[jJ][pP][gG] | *.png)  echo "imagen" ;;
+    *.txt | *.md)            echo "texto" ;;
+    backup_*)                echo "copia de seguridad" ;;
+    "")                      echo "no has puesto nada" ;;
+    *)                       echo "otra cosa" ;;
+esac</code></pre>
+<pre class="salida"><code>imagen</code></pre>
+<p>Los patrones son los mismos que con los ficheros: <code>*</code> es cualquier cosa, <code>?</code> es un carácter y <code>[sS]</code> es uno de esos. La barra <code>|</code> separa alternativas, cada caso acaba en <code>;;</code> y <code>*)</code> va al final y recoge lo que no ha encajado antes.</p>
+</section>
+<section class="tema" data-corto="Bucles" data-resumen="for, while, until, leer ficheros línea a línea y salir antes de tiempo" id="bucles">
+<h2>Bucles</h2>
+<p class="intro"><code>for</code> cuando tienes una lista. <code>while</code> cuando no sabes cuántas veces.</p>
+<h3>for con una lista</h3>
+<pre data-lang="bash"><code>for dia in lun mar mié jue vie; do echo "$dia"; done     # valores a mano
+for f in /etc/*.conf; do echo "$f"; done                 # ficheros
+for i in {1..10}; do echo "$i"; done                     # números fijos
+for i in $(seq 1 "$n"); do echo "$i"; done               # hasta una variable
+for p in "$@"; do echo "$p"; done                        # los parámetros
+for ((i = 10; i &gt;= 0; i -= 2)); do echo "$i"; done       # como en otros lenguajes</code></pre>
+<div class="trampa"><b><code>{1..$n}</code> no funciona.</b> Las llaves se resuelven antes que las variables, así que saldría el texto <code>{1..5}</code>. Usa <code>seq</code> o el <code>for (( ))</code>.</div>
+<div class="trampa"><b>No recorras la salida de <code>ls</code>.</b> <code>for f in $(ls)</code> parte los nombres con espacios en trozos. <code>for f in *</code> da un nombre por vuelta, tal y como es.</div>
+<h3>while y until</h3>
+<pre data-lang="bash"><code>while true; do date +%T; sleep 1; done                    # para siempre: se para con Ctrl+C
+until ping -c 1 -W 1 "$ip" &amp;&gt; /dev/null; do sleep 5; done  # hasta que responda</code></pre>
+<p><code>while</code> repite mientras la condición se cumpla y <code>until</code> mientras <b>no</b> se cumpla.</p>
+<h3>Leer un fichero línea a línea</h3>
+<pre data-lang="bash"><code>printf 'ana:1001\nluis:1002\n' &gt; lista.txt
+while IFS=: read -r nombre uid; do
+    echo "$nombre tiene el $uid"
+done &lt; lista.txt</code></pre>
+<pre class="salida"><code>ana tiene el 1001
+luis tiene el 1002</code></pre>
+<p><code>IFS=:</code> cambia el separador solo para ese <code>read</code>. Si quieres la línea entera, con sus espacios del principio, pon <code>while IFS= read -r linea</code>.</p>
+<div class="trampa"><b>Tubería y variables.</b> En <code>orden | while read …</code> el bucle corre en otro proceso, y lo que cambies dentro se pierde al terminar. Para conservarlo, dale la vuelta: <code>while read …; do … done &lt; &lt;(orden)</code>.</div>
+<pre data-lang="bash"><code>n=0; printf 'a\nb\nc\n' | while read -r x; do ((n++)); done; echo "con tubería: $n"
+n=0; while read -r x; do ((n++)); done &lt; &lt;(printf 'a\nb\nc\n'); echo "con &lt; &lt;( ): $n"</code></pre>
+<pre class="salida"><code>con tubería: 0
+con &lt; &lt;( ): 3</code></pre>
+<h3>Salir o saltar</h3>
+<ul>
+<li><code>break</code> sale del bucle. <code>break 2</code> sale de dos a la vez, cuando hay uno dentro de otro.</li>
+<li><code>continue</code> se salta lo que queda de esta vuelta y pasa a la siguiente.</li>
+<li><code>exit</code> termina el script entero.</li>
+</ul>
+<h3>Un menú con select</h3>
+<pre data-lang="bash"><code>PS3="Elige una opción: "
+select op in "Ver espacio" "Ver usuarios" "Salir"; do
+    case "$op" in
+        "Ver espacio")  df -h / ;;
+        "Ver usuarios") who ;;
+        "Salir")        break ;;
+        *)              echo "Esa opción no existe" ;;
+    esac
+done</code></pre>
+<p>Numera las opciones, pregunta con el texto de <code>PS3</code> y deja en <code>$op</code> el texto elegido, que queda vacío si el número no vale. Lo que se ha escrito está en <code>$REPLY</code>.</p>
+</section>
+<section class="tema" data-corto="Arrays" data-resumen="Listas numeradas y listas con nombre" id="arrays">
+<h2>Arrays</h2>
+<p class="intro">Una variable que guarda varios valores. Se cuenta desde 0.</p>
+<pre data-lang="bash"><code>a=(bob alice eve)
+a[5]=chuck                   # los huecos están permitidos
+a+=(dan)                     # añade al final
+echo "${a[1]}"               # un valor
+echo "${a[@]}"               # todos
+echo "${!a[@]}"              # los índices que se usan
+echo "${#a[@]}"              # cuántos hay
+echo "${a[@]:0:2}"           # dos valores desde la posición 0
+echo "${a[-1]}"              # el último</code></pre>
+<pre class="salida"><code>alice
+bob alice eve chuck dan
+0 1 2 5 6
+5
+bob alice
+dan</code></pre>
+<div class="trampa"><b>Las llaves son obligatorias.</b> <code>$a[1]</code> es el primer valor seguido del texto <code>[1]</code>. Para leer una posición hay que escribir <code>${a[1]}</code>.</div>
+<h3>Recorrerlo</h3>
+<pre data-lang="bash"><code>for v in "${a[@]}"; do echo "$v"; done              # los valores
+for i in "${!a[@]}"; do echo "$i: ${a[$i]}"; done   # el índice y el valor</code></pre>
+<p>Las comillas en <code>"${a[@]}"</code> son lo que hace que un valor con espacios siga siendo uno solo.</p>
+<h3>Con nombres en lugar de números</h3>
+<pre data-lang="bash"><code>declare -A mac
+mac[aula1]="02:00:00:00:00:11"
+mac[aula2]="02:00:00:00:00:12"
+mac[servidor]="02:00:00:00:00:01"
+echo "${mac[servidor]}"
+echo "Hay ${#mac[@]} equipos"</code></pre>
+<pre class="salida"><code>02:00:00:00:00:01
+Hay 3 equipos</code></pre>
+<p>Hay que declararlo antes con <code>declare -A</code>. Al recorrerlo, el orden no es el de llegada.</p>
+<h3>Llenarlo con un comando</h3>
+<pre data-lang="bash"><code>mapfile -t usuarios &lt; &lt;(cut -d: -f1 /etc/passwd)     # una línea por posición, con sus espacios
+campos=($(getent passwd alumno | tr ':' ' '))        # una palabra por posición</code></pre>
+<p>La segunda forma vale para datos sin espacios. Con <code>getent passwd</code>, si el nombre completo lleva espacios, los campos se descolocan.</p>
+</section>
+<section class="tema" data-corto="Expansiones" data-resumen="Patrones, sucesiones y recortes de variables sin llamar a otros comandos" id="expansiones">
+<h2>Expansiones</h2>
+<p class="intro">Antes de ejecutar una línea, Bash cambia ciertos signos por texto. Conocerlos ahorra muchos <code>cut</code> y <code>sed</code>.</p>
+<h3>Nombres de ficheros</h3>
+<table>
+<thead><tr><th>Patrón</th><th>Encaja con</th></tr></thead>
+<tbody>
+<tr><td><code>*</code></td><td>Cualquier cosa, también nada</td></tr>
+<tr><td><code>?</code></td><td>Un carácter</td></tr>
+<tr><td><code>[abc]</code>, <code>[0-9]</code></td><td>Uno de esos</td></tr>
+<tr><td><code>[!0-9]</code></td><td>Uno que no sea de esos</td></tr>
+<tr><td><code>+([0-9])</code></td><td>Una o más cifras</td></tr>
+<tr><td><code>@(yes|y|s)</code></td><td>Una de esas palabras</td></tr>
+<tr><td><code>{jpg,png}</code></td><td>No busca nada, solo escribe las dos opciones: <code>*.{jpg,png}</code> es <code>*.jpg *.png</code></td></tr>
+</tbody>
+</table>
+<p>Los dos con paréntesis funcionan dentro de <code>[[ ]]</code>. Para usarlos con nombres de ficheros hay que activarlos con <code>shopt -s extglob</code>.</p>
+<p>Si nada encaja, el patrón se queda escrito tal cual. En un <code>for f in *.jpg</code> sin ninguna foto habrá una vuelta con el texto <code>*.jpg</code>, así que dentro conviene un <code>[ -e "$f" ] || continue</code>.</p>
+<h3>Sucesiones</h3>
+<pre data-lang="bash"><code>echo a{b,c,d}e
+echo {01..05}
+echo {10..0..5}
+echo copia_{ene,feb}_{1,2}.tgz</code></pre>
+<pre class="salida"><code>abe ace ade
+01 02 03 04 05
+10 5 0
+copia_ene_1.tgz copia_ene_2.tgz copia_feb_1.tgz copia_feb_2.tgz</code></pre>
+<h3>Recortar una variable</h3>
+<pre data-lang="bash"><code>ruta="/home/ana/fotos/playa.tar.gz"
+echo "${ruta##*/}"       # quita lo más largo por delante hasta la última /
+echo "${ruta%/*}"        # quita lo más corto por detrás desde la última /
+echo "${ruta##*.}"       # la extensión
+echo "${ruta%%.*}"       # sin ninguna extensión
+echo "${ruta/ana/luis}"  # cambia la primera vez que aparece
+echo "${ruta//a/A}"      # cambia todas
+echo "${ruta:0:5}"       # cinco caracteres desde el principio
+echo "${ruta: -2}"       # los dos últimos, con un espacio antes del menos
+echo "${#ruta}"          # cuántos caracteres tiene</code></pre>
+<pre class="salida"><code>playa.tar.gz
+/home/ana/fotos
+gz
+/home/ana/fotos/playa
+/home/luis/fotos/playa.tar.gz
+/home/AnA/fotos/plAyA.tAr.gz
+/home
+gz
+28</code></pre>
+<p><code>#</code> recorta por delante y <code>%</code> por detrás. Uno solo recorta lo mínimo y dos, lo máximo.</p>
+<p>Con <code>${v^^}</code> se pasa a mayúsculas y con <code>${v,,}</code> a minúsculas.</p>
+<h3>Valores por defecto</h3>
+<table>
+<thead><tr><th>Se escribe</th><th>Si <code>v</code> está vacía</th></tr></thead>
+<tbody>
+<tr><td><code>${v:-valor}</code></td><td>Usa <code>valor</code>, sin guardarlo</td></tr>
+<tr><td><code>${v:=valor}</code></td><td>Usa <code>valor</code> y además lo guarda en <code>v</code></td></tr>
+<tr><td><code>${v:+valor}</code></td><td>Al revés: solo usa <code>valor</code> si <code>v</code> <b>tiene</b> algo</td></tr>
+<tr><td><code>${v:?mensaje}</code></td><td>Enseña el mensaje y termina el script</td></tr>
+</tbody>
+</table>
+<p>La primera es perfecta para parámetros opcionales: <code>segundos="${1:-30}"</code>.</p>
+</section>
+<section class="tema" data-corto="Funciones" data-resumen="Partir el script en piezas con sus parámetros y sus variables" id="funciones">
+<h2>Funciones</h2>
+<p class="intro">Una función es un trozo de script con nombre. Recibe parámetros igual que un script.</p>
+<pre data-fichero="f.sh" data-lang="bash"><code>#!/bin/bash
+# es_numero valor: termina con 0 si solo tiene cifras
+es_numero() {
+    [[ "$1" =~ ^[0-9]+$ ]]
+}
+# doble número: escribe el doble por pantalla
+doble() {
+    local n="$1"
+    if ! es_numero "$n"; then
+        echo "«$n» no es un número" &gt;&amp;2
+        return 1
+    fi
+    echo $((n * 2))
+}
+
+d=$(doble 21)          # se guarda lo que escribe
+echo "El doble es $d"
+doble patata 2&gt; /dev/null || echo "Ha fallado con código $?"</code></pre>
+<pre class="salida"><code>El doble es 42
+Ha fallado con código 1</code></pre>
+<div class="columnas">
+<div><h3>Devolver un resultado</h3>
+<p>Con <code>echo</code> dentro y <code>$(…)</code> fuera. Sirve para textos y para números de cualquier tamaño.</p>
+</div>
+<div><h3>Devolver si ha ido bien</h3>
+<p>Con <code>return 0</code> o <code>return 1</code>, y fuera se mira con <code>if</code> o con <code>$?</code>. Solo admite de 0 a 255.</p>
+</div>
+</div>
+<h3>Tres cosas que se olvidan</h3>
+<ul>
+<li><b>Se definen antes de usarlas</b>, porque Bash lee de arriba abajo.</li>
+<li><b>Las variables son de todo el script</b> si no pones <code>local</code>. Una función sin <code>local</code> puede pisar la <code>i</code> del bucle que la llama.</li>
+<li><code>return</code> termina la función. <code>exit</code> termina el script entero, aunque esté dentro de una función.</li>
+</ul>
+<p>Dentro de una función, <code>$1</code> y <code>$#</code> son los suyos, no los del script. Si necesita los del script, pásaselos: <code>mifuncion "$@"</code>.</p>
+<h3>Un fichero de funciones</h3>
+<pre data-fichero="comunes.sh" data-lang="bash"><code>error() { echo "Error: $*" &gt;&amp;2; exit 1; }
+soy_root() { [ "$EUID" -eq 0 ]; }</code></pre>
+<pre data-fichero="instala.sh" data-lang="bash"><code>#!/bin/bash
+source "$(dirname "$0")/comunes.sh"      # junto al propio script, estés donde estés
+soy_root || error "hay que ejecutarlo como root"</code></pre>
+</section>
+<section class="tema" data-corto="Colores y pantalla" data-resumen="Colorear, alinear columnas y mover el cursor" id="pantalla">
+<h2>Colores y pantalla</h2>
+<p class="intro">No cambia lo que hace el script, pero sí lo cómodo que es leerlo.</p>
+<h3>Colores</h3>
+<pre data-lang="bash"><code>echo -e "Esto es \e[31mrojo\e[0m y esto ya no"</code></pre>
+<p><code>\e[31m</code> cambia el color y <code>\e[0m</code> lo deja como estaba. Si se te olvida el segundo, la terminal se queda de ese color.</p>
+<table>
+<thead><tr><th>Código</th><th>Color de letra</th><th>Código</th><th>Fondo</th></tr></thead>
+<tbody>
+<tr><td><code>31</code></td><td>rojo</td><td><code>41</code></td><td>rojo</td></tr>
+<tr><td><code>32</code></td><td>verde</td><td><code>42</code></td><td>verde</td></tr>
+<tr><td><code>33</code></td><td>amarillo</td><td><code>43</code></td><td>amarillo</td></tr>
+<tr><td><code>34</code></td><td>azul</td><td><code>44</code></td><td>azul</td></tr>
+<tr><td><code>35</code></td><td>morado</td><td><code>45</code></td><td>morado</td></tr>
+<tr><td><code>36</code></td><td>cian</td><td><code>46</code></td><td>cian</td></tr>
+</tbody>
+</table>
+<h3>Alinear con printf</h3>
+<pre data-lang="bash"><code>printf "%-10s %5s\n" "Equipo" "Uso"
+printf "%-10s %4d%%\n" "servidor" 73 "router" 8</code></pre>
+<pre class="salida"><code>Equipo       Uso
+servidor     73%
+router        8%</code></pre>
+<p><code>%-10s</code> es texto en diez columnas pegado a la izquierda, <code>%4d</code> un número en cuatro columnas y <code>%%</code> el signo de porcentaje. Si sobran datos, repite el formato. Con tildes las columnas se mueven un hueco, porque <code>printf</code> cuenta bytes y una <code>á</code> ocupa dos.</p>
+<h3>Mover el cursor</h3>
+<table>
+<thead><tr><th>Orden</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>tput cup 3 10</code></td><td>Va a la fila 3, columna 10</td></tr>
+<tr><td><code>tput cuu 1</code></td><td>Sube una línea: sirve para escribir encima de la anterior</td></tr>
+<tr><td><code>tput el</code></td><td>Borra hasta el final de la línea</td></tr>
+<tr><td><code>tput sc</code> y <code>tput rc</code></td><td>Guarda la posición y vuelve a ella</td></tr>
+<tr><td><code>tput cols</code> y <code>tput lines</code></td><td>El tamaño de la terminal</td></tr>
+<tr><td><code>tput civis</code> y <code>tput cnorm</code></td><td>Esconde y enseña el cursor</td></tr>
+</tbody>
+</table>
+<p>Con <code>whiptail</code> se hacen ventanas de diálogo en la terminal, como las del instalador de Debian: <code>whiptail --yesno "¿Continuar?" 8 40</code> termina con 0 si eliges «sí».</p>
+</section>
+<section class="tema" data-corto="A prueba de fallos" data-resumen="Depurar, limpiar al salir y aceptar opciones con guion" id="solido">
+<h2>Scripts a prueba de fallos</h2>
+<p class="intro">Que funcione en tu equipo es la mitad. La otra mitad es que falle bien.</p>
+<h3>Ver qué hace por dentro</h3>
+<pre data-lang="bash"><code>set -x      # desde aquí enseña cada orden antes de ejecutarla, con las variables ya cambiadas
+set +x      # y aquí deja de hacerlo</code></pre>
+<p>Sirve para rodear solo la parte que falla. Y <a href="https://www.shellcheck.net" rel="noopener">ShellCheck</a>, que se puede instalar o usar en su página, señala los errores típicos, como las comillas que faltan.</p>
+<h3>El modo estricto</h3>
+<pre class="explicado" data-lang="bash">set -e           § Si un comando falla, el script termina en vez de seguir como si nada.
+set -u           § Usar una variable que no existe es un error, y no un texto vacío.
+set -o pipefail  § Una tubería falla si falla cualquiera de sus partes, no solo la última.</pre>
+<p>Se suele escribir junto: <code>set -euo pipefail</code>. Si esperas que un comando pueda fallar, ponle <code>|| true</code>.</p>
+<h3>Limpiar siempre</h3>
+<pre data-lang="bash"><code>tmp=$(mktemp)                          # un fichero temporal con un nombre que no existe
+trap 'rm -f "$tmp"' EXIT               # se ejecuta al terminar, pase lo que pase
+trap 'echo "Cancelado"; exit 1' INT    # al pulsar Ctrl+C</code></pre>
+<p><code>trap</code> engancha una orden a una señal. <code>INT</code> es Ctrl+C y <code>TERM</code> la que manda <code>kill</code>. <code>KILL</code> (la 9) no se puede capturar.</p>
+<h3>Opciones con guion</h3>
+<pre data-fichero="o.sh" data-lang="bash"><code>#!/bin/bash
+veces=1; hablar=no
+while getopts ":n:v" op; do          # n lleva un valor detrás (por los dos puntos), v no
+    case "$op" in
+        n)  veces="$OPTARG" ;;
+        v)  hablar=sí ;;
+        *)  echo "Uso: $0 [-v] [-n veces] fichero" &gt;&amp;2; exit 2 ;;
+    esac
+done
+shift $((OPTIND - 1))                # quita las opciones ya leídas
+echo "veces=$veces hablar=$hablar fichero=$1"</code></pre>
+<pre class="salida"><code>veces=3 hablar=sí fichero=datos.txt</code></pre>
+<p><code>getopts</code> solo entiende opciones de una letra. Para las largas, como <code>--simular</code>, se usa un <code>case "$1"</code> con <code>shift</code>.</p>
+<h3>Una lista rápida antes de darlo por bueno</h3>
+<ul class="repaso">
+<li>¿Qué hace sin parámetros? ¿Y con uno de más?</li>
+<li>¿Y si el nombre lleva espacios?</li>
+<li>¿Y si el fichero no existe, o existe pero no puedes leerlo?</li>
+<li>¿Y si esperas un número y llega <code>-5</code>, <code>0</code> o <code>patata</code>?</li>
+<li>¿Funciona si lo lanzas desde otro directorio?</li>
+<li>¿Termina con un código distinto de 0 cuando algo falla?</li>
+</ul>
+</section>
+<section class="tema" data-corto="Consola" data-grupo="Ejercicios" data-grupo-texto="Las prácticas del tema, en el mismo orden, con mis soluciones. La tuya puede ser distinta y estar igual de bien." data-resumen="Diez para calentar, sin escribir ningún script" id="ej-consola">
+<h2>Ejercicios de consola</h2>
+<p class="intro">El repaso de comandos con el que empieza el tema. Todos se resuelven con una línea o dos.</p>
+<h3>Texto y carpetas</h3>
+<section class="ejercicio" data-nivel="Básico" id="c-1">
+<h4><i>1</i> Espacios, tabuladores y saltos</h4>
+<p>Con tres <code>echo</code> muestra <code>hola</code> y <code>adios</code> separados por tres espacios, luego separados por un tabulador, y por último dos líneas, <code>Hola Don Pepito</code> y <code>Hola Don José</code>, con un tabulador en medio.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>echo "hola   adios"
+echo -e "hola\tadios"
+echo -e "Hola\tDon Pepito\nHola\tDon José"</code></pre>
+<pre class="salida"><code>hola   adios
+hola	adios
+Hola	Don Pepito
+Hola	Don José</code></pre>
+<p>Sin comillas, los tres espacios se quedarían en uno. Y sin <code>-e</code>, <code>echo</code> escribe <code>\t</code> tal cual.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="c-2">
+<h4><i>2</i> Una carpeta con espacios</h4>
+<p>Con un único comando crea en tu carpeta personal <code>dir2</code>, <code>dir3</code> y <code>dir4</code>. Después crea una que se llame <code>documentos y fotos</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>mkdir ~/dir{2..4}
+mkdir ~/"documentos y fotos"</code></pre>
+<p>La <code>~</code> tiene que quedar <b>fuera</b> de las comillas. Dentro no se cambia por tu carpeta.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="c-3">
+<h4><i>3</i> El MD5 de una palabra</h4>
+<p>Calcula el MD5 del texto <code>patata</code> sin guardarlo en ningún fichero y compáralo con el que da un generador de la web. ¿Por qué puede no coincidir?</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>echo -n "patata" | md5sum</code></pre>
+<p>Sin <code>-n</code>, <code>echo</code> añade un salto de línea al final. Ese carácter también cuenta, así que el resultado es otro totalmente distinto.</p>
+</details>
+</section>
+<h3>Red y ficheros</h3>
+<section class="ejercicio" data-nivel="Básico" id="c-4">
+<h4><i>4</i> La puerta de enlace</h4>
+<p><code>ip -c=never r</code> enseña la tabla de enrutamiento. Saca solo la IP de la puerta de enlace, guárdala en la variable <code>ip_gw</code> y hazle un ping.</p>
+<details><summary>Una pista</summary>
+<p>Está en la línea que empieza por <code>default via</code>.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>ip_gw=$(ip -c=never r | grep default | awk '{print $3}')
+ping -c 3 "$ip_gw"</code></pre>
+<p><code>grep</code> se queda con la línea y <code>awk</code> con su tercera columna.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="c-5">
+<h4><i>5</i> Cambiar el separador</h4>
+<p><code>groups</code> enseña tus grupos separados por espacios. Sácalos separados por comas y luego uno por línea.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>groups | tr ' ' ','
+groups | tr ' ' '\n'</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="c-6">
+<h4><i>6</i> Con quién estás conectado</h4>
+<p>Con el navegador abierto, <code>ss -tnp</code> enseña todas las conexiones. Quédate solo con las direcciones IP del otro extremo, sin la cabecera y sin los puertos.</p>
+<details><summary>Una pista</summary>
+<p>El otro extremo está en la quinta columna.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>ss -tnp | tail -n +2 | awk '{print $5}' | cut -d: -f1</code></pre>
+<p><code>tail -n +2</code> empieza en la segunda línea y así quita la cabecera. <code>cut</code> corta por los dos puntos y deja fuera el puerto.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="c-7">
+<h4><i>7</i> De Windows a Linux</h4>
+<p>En la variable <code>mac</code> tienes <code>02-1a-2b-3c-4d-5e</code>, como la escribe Windows. Conviértela al formato de Linux, en mayúsculas y con dos puntos.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>mac="02-1a-2b-3c-4d-5e"
+echo "$mac" | tr '[:lower:]' '[:upper:]' | tr '-' ':'</code></pre>
+<pre class="salida"><code>02:1A:2B:3C:4D:5E</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="c-8">
+<h4><i>8</i> Cambiar una línea de un fichero</h4>
+<p>El fondo de pantalla está en un fichero de configuración, en la línea que empieza por <code>file=</code>. Cámbiala con un comando para que apunte a otra imagen, tenga lo que tenga ahora.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>printf '[fondo]\nfile=/home/alumno/viejo.png\nmode=5\n' &gt; bg-saved.cfg      # uno de prueba
+sed -i 's|^file=.*|file=/usr/share/backgrounds/otro.png|' bg-saved.cfg
+cat bg-saved.cfg</code></pre>
+<pre class="salida"><code>[fondo]
+file=/usr/share/backgrounds/otro.png
+mode=5</code></pre>
+<p><code>-i</code> guarda el cambio en el fichero en lugar de enseñarlo por pantalla. Como la ruta está llena de <code>/</code>, las partes de <code>sed</code> se separan con <code>|</code>.</p>
+</details>
+</section>
+<h3>Fechas y usuarios</h3>
+<section class="ejercicio" data-nivel="Básico" id="c-9">
+<h4><i>9</i> Una carpeta con la fecha</h4>
+<p>Crea en tu carpeta personal un directorio que se llame <code>prueba4_</code> y la fecha y la hora de este momento, con el formato <code>YYYY-MM-DD_hh.mm.ss</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>mkdir ~/"prueba4_$(date +%Y-%m-%d_%H.%M.%S)"</code></pre>
+<p>Con ese formato, al ordenar por nombre quedan también ordenados por fecha.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="c-10">
+<h4><i>10</i> Un usuario sin que pregunte nada</h4>
+<p>Crea el usuario <code>prueba02</code> con la contraseña que hay en la variable <code>password</code>, sin que ningún comando la pida por teclado.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="bash"><code>sudo useradd prueba02
+echo -e "$password\n$password" | sudo passwd prueba02</code></pre>
+<p><code>passwd</code> pide la contraseña dos veces, y por eso se le manda repetida con un salto de línea en medio. También se puede tener escrita dos veces en un fichero y dárselo con <code>&lt;</code>: <code>sudo passwd prueba01 &lt; password</code>.</p>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Los primeros scripts" data-resumen="Trece scripts cortos: fichas, copias con fecha, la letra del DNI y comprobaciones" id="ej-basicos">
+<h2>Variables, arrays y condiciones</h2>
+<p class="intro">Scripts de menos de quince líneas. Casi todo está en leer bien los parámetros y en poner las comillas.</p>
+<h3>Parámetros y copias</h3>
+<section class="ejercicio" data-nivel="Básico" id="b-1">
+<h4><i>1</i> Ficha del sistema</h4>
+<p>Un script que enseñe el usuario actual, su directorio personal, su PID y su PPID, un número aleatorio, la fecha, el nombre del sistema y del procesador, el tiempo que lleva en funcionamiento y los usuarios conectados.</p>
+<details><summary>Una pista</summary>
+<p><code>date +%D</code>, <code>uname -s -m -p</code>, <code>uptime</code> y <code>w -h</code> dan los cuatro últimos.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="info.sh" data-lang="bash"><code>#!/bin/bash
+echo "-Usuario actual: $(whoami)"
+echo "-Directorio personal: $HOME"
+echo "-PID: $$"
+echo "-PPID: $PPID"
+echo "-Número aleatorio: $RANDOM"
+echo "-Fecha actual: $(date +%D)"
+echo "-Nombre del sistema y procesador: $(uname -s -m -p)"
+echo "-Tiempo en funcionamiento: $(uptime | cut -f1 -d ",")"
+echo "-Usuarios conectados: $(w -h | cut -f1 -d" " | uniq | tr "\n" " ")"</code></pre>
+<p><code>uptime</code> separa los datos con comas, así que <code>cut</code> se queda con lo de antes de la primera. En la lista de conectados, <code>uniq</code> quita los repetidos y <code>tr</code> los pone todos en una línea.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="b-2">
+<h4><i>2</i> Saludo con apellidos</h4>
+<p>Pide en una única línea el nombre y los apellidos y saluda.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="saludito.sh" data-lang="bash"><code>#!/bin/bash
+# Pide nombre y apellido(s) en una sola línea y saluda
+read -p "Introduzca su nombre y apellidos: " nombre apellidos
+echo "Bienvenido Sr. $apellidos, de nombre $nombre"</code></pre>
+<p>La última variable se queda con todo lo que sobra, por eso funciona con uno o con varios apellidos. Con un nombre compuesto no sirve: la segunda palabra se va a los apellidos.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="b-3">
+<h4><i>3</i> Doce parámetros</h4>
+<p>Recibe doce parámetros y enseña el nombre del script con y sin la ruta, todos los parámetros en una línea, el 2 y el 4, y el 10, el 11 y el 12, uno por línea. Termina con el código 5.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="parametros.sh" data-lang="bash"><code>#!/bin/bash
+echo "-El nombre del script: $0"
+echo "-El nombre del script sin la ruta: $(basename "$0")"
+echo "-El valor de todos los parámetros en una sola línea: $*"
+echo "-El valor de los parámetros 2 y 4 en la misma línea: $2 $4"
+echo -e "-El valor del parámetro 10, 11 y 12, uno por línea:\n-${10}\n-${11}\n-${12}"
+exit 5</code></pre>
+<p>El código se consulta con <code>echo $?</code> justo después de ejecutarlo.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="b-4">
+<h4><i>4</i> Ficha de un usuario</h4>
+<p>Recibe el nombre de un usuario y enseña su UID, su GID, sus grupos, su directorio personal y su intérprete por defecto.</p>
+<details><summary>Una pista</summary>
+<p><code>getent passwd usuario</code> da su línea de <code>/etc/passwd</code>, con los campos separados por <code>:</code>.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="usuario.sh" data-lang="bash"><code>#!/bin/bash
+# El usuario es $1, si no existe el id dará error
+echo "-Nombre de usuario: $1"
+echo "-ID del usuario: $(id -u "$1")"
+echo "-GID del usuario: $(id -g "$1")"
+echo "-Grupos del usuario: $(id -Gn "$1")"
+echo "-Directorio personal del usuario: $(getent passwd "$1" | cut -d: -f6)"
+echo "-Intérprete por defecto del usuario: $(getent passwd "$1" | cut -d: -f7)"</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="b-5">
+<h4><i>5</i> Copiar y sacar los MD5</h4>
+<p>Recibe un fichero y un directorio, copia uno en el otro y enseña el MD5 del original y el de la copia. Si la copia da error, no tiene que calcular nada.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="copiacheck.sh" data-lang="bash"><code>#!/bin/bash
+# $1 = fichero origen, $2 = directorio destino
+# Los hashes sólo se calculan si la copia (cp) no ha dado error (&amp;&amp;)
+echo "Se está copiando el fichero \"$1\" al directorio \"$2\""
+cp "$1" "$2" &amp;&amp; \
+echo "El hash del fichero original es este: $(md5sum "$1")" &amp;&amp; \
+echo "El hash del fichero copiado es este: $(md5sum "$2/$(basename "$1")")"</code></pre>
+<p>El <code>&amp;&amp;</code> hace el trabajo: si <code>cp</code> da error, lo que viene detrás ni se ejecuta.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="b-6">
+<h4><i>6</i> Copia comprimida con fecha</h4>
+<p>Recibe un directorio y otro donde guardar la copia. Crea ahí un <code>.tgz</code> con el nombre del primero y la fecha: <code>datos_backup_2016-10-13_12-33-12.tgz</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="compresor.sh" data-lang="bash"><code>#!/bin/bash
+# $1 = directorio a comprimir, $2 = directorio donde guardar el .tgz
+directorio="$1"
+ubi_fichero="$2"
+fecha=$(date +"%Y-%m-%d_%H-%M-%S")
+
+# Sacamos el nombre del directorio (sin ruta) para nombrar el .tgz igual
+directorio_nombre=$(basename "$directorio")
+acomprimir="${ubi_fichero%/}/${directorio_nombre}_backup_${fecha}.tgz"
+
+echo ":: El directorio \"$directorio\" se va a comprimir a continuación."
+echo ":: Comprimiendo ....................."
+tar -czf "$acomprimir" "$directorio"
+echo ":: Fichero comprimido creado: \"$acomprimir\""</code></pre>
+<p><code>basename</code> saca el nombre del directorio, y <code>${ubi_fichero%/}</code> le quita la barra del final al destino por si la trae.</p>
+</details>
+</section>
+<h3>Arrays y cuentas</h3>
+<section class="ejercicio" data-nivel="Básico" id="b-7">
+<h4><i>7</i> Guardar en una posición</h4>
+<p>Pide cuatro veces un número y un texto, y guarda cada texto en la posición que diga su número. Enséñalos todos, pide un índice y enseña su valor. El texto puede llevar espacios.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="array_indice.sh" data-lang="bash"><code>#!/bin/bash
+# Pide 4 veces "indice valor" y guarda cada valor en esa posición del array
+for i in 1 2 3 4; do
+    read -p "- Introduzca un índice y un valor: " indice valor
+    valores[$indice]="$valor"
+done
+
+echo "- Los valores introducidos son: ${valores[@]}"
+read -p "- Introduzca un índice: " indice
+echo "- El valor del índice $indice es: ${valores[$indice]}"</code></pre>
+<p>Como <code>read</code> tiene dos variables, el número va a la primera y todo lo demás a la segunda. Al ser un array con números, los valores salen ordenados por su posición.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="b-8">
+<h4><i>8</i> Del número de equipo a su IP</h4>
+<p>Tienes un array con la dirección MAC de cada equipo del aula. Pide un número de máquina, averigua qué IP tiene y hazle un ping.</p>
+<details><summary>Una pista</summary>
+<p><code>arp-scan -l</code> recorre la red y enseña en cada línea la IP y la MAC. Necesita permisos de root.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="pings.sh" data-lang="bash"><code>#!/bin/bash
+# El script tiene que ejecutarse con sudo porque arp-scan necesita permisos
+declare -A mac
+mac[11]="02:00:00:00:00:11"
+mac[12]="02:00:00:00:00:12"
+mac[21]="02:00:00:00:00:21"
+mac[22]="02:00:00:00:00:22"        # y así con todos
+
+read -p "- Introduzca el número de máquina: " num_maquina
+num_mac="${mac[$num_maquina]}"
+echo "- Dirección MAC: $num_mac"
+
+arp_scan=$(arp-scan -l | grep "$num_mac")
+num_ip=$(echo "$arp_scan" | awk '{print $1}')
+echo -e "- Dirección IP: $num_ip\n"
+ping -c 4 "$num_ip"</code></pre>
+<p>Las direcciones de esta página son inventadas. Pon ahí las de tus equipos.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="b-9">
+<h4><i>9</i> Tres números y sus cuentas</h4>
+<p>Pide tres enteros <code>a</code>, <code>b</code> y <code>c</code> y enseña <code>(a+b)*c</code>, <code>a</code> módulo <code>c</code>, <code>c</code> módulo <code>a</code>, <code>(a*b*c)/(a+b)</code> y <code>(a+b)</code> elevado a <code>c</code>. Luego guarda en <code>a</code> la suma <code>a+b</code>, súmale 1, y termina con un número aleatorio entre 0 y 100 y otro entre 1 y 10.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="calculos.sh" data-lang="bash"><code>#!/bin/bash
+read -p "- Introduzca aquí tres valores enteros (separados): " a b c
+
+echo "(a+b)*c = $(((a+b)*c))"
+echo "a módulo c = $((a%c))"
+echo "c módulo a = $((c%a))"
+echo "(a*b*c)/(a+b) = $(((a*b*c)/(a+b)))"
+echo "(a+b)^c = $(((a+b)**c))"
+
+a=$((a+b))
+echo "a=a+b --&gt; a = $a"
+a=$((a+1))
+echo "a=a+1 --&gt; a = $a"
+
+echo "Número aleatorio entre 0 y 100 = $((RANDOM%101))"
+echo "Número aleatorio entre 1 y 10 = $(((RANDOM%10)+1))"</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="b-10">
+<h4><i>10</i> La letra del DNI</h4>
+<p>Pide el número de un DNI y dice la letra que le toca. Se divide entre 23 y el resto es la posición de la letra en esta lista: <code>T R W A G M Y F P D X B N J Z S Q V H L C K E</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="dni.sh" data-lang="bash"><code>#!/bin/bash
+read -p "- Introduce tu DNI para averiguar la letra: " dni
+resto=$((dni % 23))
+
+letras=(T R W A G M Y F P D X B N J Z S Q V H L C K E)
+
+echo "Tu letra es esta: ${letras[resto]}"</code></pre>
+<p>Dentro de los corchetes del array no hace falta el <code>$</code>, igual que en <code>$(( ))</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="b-11">
+<h4><i>11</i> Un color al azar</h4>
+<p>Consigue un número aleatorio que esté entre 31 y 36 o entre 41 y 46, y úsalo para escribir un texto con ese color.</p>
+<details><summary>Una pista</summary>
+<p>Los dos grupos son el mismo, con 10 más.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="color.sh" data-lang="bash"><code>#!/bin/bash
+# Primero aleatoriamente elige entre 0 y 5 un número
+# Luego ese número se le suma a 31 (resultado: 31..36)
+# Después se suma 0 o 10 (RANDOM%2 * 10) para pasar al rango 41..46 o quedarse en 31..36
+color=$((RANDOM%6+31 + ((RANDOM%2) * 10)))
+
+echo -e "\e[${color}mHOLA HUMANO\e[0m"</code></pre>
+</details>
+</section>
+<h3>Condiciones</h3>
+<section class="ejercicio" data-nivel="Básico" id="b-12">
+<h4><i>12</i> Comparar dos números</h4>
+<p>Pide dos números y enseña el resultado de estas comparaciones: si el primero es mayor, si son iguales, si el segundo es mayor o igual, si es negativo cada uno, si el primero es par y si suman más de 100.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="comparaciones.sh" data-lang="bash"><code>#!/bin/bash
+read -p "Escribe un número: " n1
+read -p "Escribe otro número: " n2
+echo -e "\nComprobaciones:\n"
+[ "$n1" -gt "$n2" ]; echo "n1 mayor a n2: $?"
+[ "$n1" -eq "$n2" ]; echo "n1 igual a n2: $?"
+[ "$n2" -ge "$n1" ]; echo "n2 mayor o igual a n1: $?"
+[ "$n1" -lt 0 ]; echo "n1 negativo: $?"
+[ "$n2" -lt 0 ]; echo "n2 negativo: $?"
+[ $((n1 % 2)) -eq 0 ]; echo "n1 es par: $?"
+[ $((n1 + n2)) -gt 100 ]; echo "n1+n2 es &gt; 100: $?"</code></pre>
+<p>Recuerda que aquí <b>0 es que sí</b>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="b-13">
+<h4><i>13</i> Comprobar antes de copiar</h4>
+<p>El mismo script de copiar y sacar los MD5, pero que termine antes de intentarlo con 1 si el fichero no existe, con 2 si el directorio no existe, con 3 si no se puede leer el fichero y con 4 si no se puede escribir en el directorio.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="copyhash.sh" data-lang="bash"><code>#!/bin/bash
+# $1 = fichero, $2 = directorio
+# Sale con distinto código de error antes de intentar la copia según el fallo
+echo "Se está copiando el fichero \"$1\" al directorio \"$2\""
+
+[ -f "$1" ] || exit 1   # el fichero no existe o no es fichero
+[ -d "$2" ] || exit 2   # el directorio no existe o no es directorio
+[ -r "$1" ] || exit 3   # no hay permiso de lectura sobre el fichero
+[ -w "$2" ] || exit 4   # no hay permiso de escritura sobre el directorio
+
+cp "$1" "$2"
+
+echo "El hash del fichero original es este: $(md5sum "$1")"
+echo "El hash del fichero copiado es este: $(md5sum "$2/$(basename "$1")")"</code></pre>
+<p>Primero se mira que exista y luego los permisos.</p>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Con if y case" data-resumen="Ordenar, comprobar usuarios, validar números y una calculadora" id="ej-decidir">
+<h2>Ejercicios de if y case</h2>
+<p class="intro">Aquí un script empieza a llamar a otro. Guárdalos todos en la misma carpeta.</p>
+<h3>Ordenar números</h3>
+<section class="ejercicio" data-nivel="Básico" id="d-1">
+<h4><i>1</i> Dos números en orden</h4>
+<p>Recibe dos números y los enseña de menor a mayor.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="orden2.sh" data-lang="bash"><code>#!/bin/bash
+n1="$1"
+n2="$2"
+
+if [ "$n1" -gt "$n2" ]; then
+    echo "$n2 $n1"
+else
+    echo "$n1 $n2"
+fi</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="d-2">
+<h4><i>2</i> El menor de tres</h4>
+<p>Recibe tres números y enseña el menor.</p>
+<details><summary>Una pista</summary>
+<p>Supón que el menor es el primero y corrígelo si encuentras uno más pequeño.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="menor3.sh" data-lang="bash"><code>#!/bin/bash
+menor=$1
+
+if [ "$2" -lt "$menor" ]; then
+    menor=$2
+fi
+
+if [ "$3" -lt "$menor" ]; then
+    menor=$3
+fi
+
+echo "$menor"</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="d-3">
+<h4><i>3</i> Tres números en orden</h4>
+<p>Recibe tres números y los enseña de menor a mayor. Si el cuarto parámetro es <code>desc</code>, de mayor a menor. Compruébalo con los seis órdenes posibles.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="orden3.sh" data-lang="bash"><code>#!/bin/bash
+# Si el cuarto parámetro es "desc", ordena de mayor a menor
+n1="$1"
+n2="$2"
+n3="$3"
+orden="$4"
+
+[ "$orden" = "desc" ] &amp;&amp; op="-ge" || op="-le"
+
+if [ "$n1" "$op" "$n2" ] &amp;&amp; [ "$n1" "$op" "$n3" ]; then
+    if [ "$n2" "$op" "$n3" ]; then
+        echo "$n1 $n2 $n3"
+    else
+        echo "$n1 $n3 $n2"
+    fi
+elif [ "$n2" "$op" "$n1" ] &amp;&amp; [ "$n2" "$op" "$n3" ]; then
+    if [ "$n1" "$op" "$n3" ]; then
+        echo "$n2 $n1 $n3"
+    else
+        echo "$n2 $n3 $n1"
+    fi
+else
+    if [ "$n1" "$op" "$n2" ]; then
+        echo "$n3 $n1 $n2"
+    else
+        echo "$n3 $n2 $n1"
+    fi
+fi</code></pre>
+<p>La comparación está guardada en la variable <code>op</code>. Al cambiar <code>-le</code> por <code>-ge</code>, el mismo código ordena al revés.</p>
+</details>
+</section>
+<h3>Ficheros y usuarios</h3>
+<section class="ejercicio" data-nivel="Importante" id="d-4">
+<h4><i>4</i> Ficha de un fichero</h4>
+<p>Recibe un fichero o un directorio y enseña su tipo, su tamaño en bytes y en un formato cómodo, su número de inodo y la partición en la que está. Sin parámetros termina con 1, y si no existe, con 2.</p>
+<details><summary>Una pista</summary>
+<p><code>df fichero</code> dice en qué partición está.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="infodir.sh" data-lang="bash"><code>#!/bin/bash
+obj="$1"
+
+if [ "$obj" = "" ]; then
+    echo "No has puesto nada"
+    exit 1
+elif [ -e "$obj" ] || [ -L "$obj" ]; then
+    echo "Es de tipo: \"$(ls -ld "$obj" | cut -c 1)\""
+    echo "Tiene un tamaño de: \"$(ls -ld "$obj" | awk '{print $5}')\" bytes"
+    echo "Tiene un tamaño de: \"$(ls -ldh "$obj" | awk '{print $5}')\""
+    echo "Su número de inodo es: \"$(ls -id "$obj" | awk '{print $1}')\""
+    echo "Esta montado en: \"$(df "$obj" | awk 'NR==2{print $1}')\""
+else
+    echo "No has introducido un fichero o directorio que exista, compruébalo"
+    exit 2
+fi</code></pre>
+<p>Se mira también <code>-L</code> porque un enlace simbólico roto existe, pero <code>-e</code> dice que no. Pruébalo con un nombre que lleve espacios: si falla, te falta alguna comilla.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="d-5">
+<h4><i>5</i> ¿Es root?</h4>
+<p>Un script que termina con 1 si lo ejecuta root y con 0 si es cualquier otro usuario.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="comprobar_root.sh" data-lang="bash"><code>#!/bin/bash
+user=$(whoami)
+
+if [ "$user" = "root" ]; then
+    exit 1
+else
+    exit 0
+fi</code></pre>
+<p>Cuidado con el orden, que aquí el 1 es para root.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="d-6">
+<h4><i>6</i> ¿Tiene contraseña?</h4>
+<p>Recibe un usuario y dice si tiene contraseña. Termina con 5 si no lo ejecuta root, con 2 si el usuario no existe, con 0 si tiene contraseña y con 1 si no.</p>
+<details><summary>Una pista</summary>
+<p>En <code>/etc/shadow</code>, el segundo campo es <code>*</code> o <code>!</code> cuando no tiene. También lo dice <code>passwd -S</code>.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="tiene_contra.sh" data-lang="bash"><code>#!/bin/bash
+# Uso: sudo ./tiene_contra.sh usuario
+if [ "$(whoami)" != "root" ]; then
+    echo "No tiene permisos para ejecutar esta acción"
+    exit 5
+fi
+
+usuario="$1"
+if ! id "$usuario" &amp;&gt;/dev/null; then
+    echo "Usuario \"$usuario\" no encontrado"
+    exit 2
+fi
+
+contra=$(grep "^$usuario:" /etc/shadow | cut -d: -f2)
+
+if [ "$contra" != "!" ] &amp;&amp; [ "$contra" != "*" ]; then
+    echo "Usuario con contraseña"
+    exit 0
+else
+    echo "Usuario sin contraseña"
+    exit 1
+fi</code></pre>
+<p><code>grep "^$usuario:"</code> busca el nombre al principio de la línea y con los dos puntos detrás. Sin eso, <code>ana</code> encajaría también con <code>mariana</code>.</p>
+</details>
+</section>
+<h3>Validar y calcular</h3>
+<section class="ejercicio" data-nivel="Clave" id="d-7">
+<h4><i>7</i> ¿Es un número?</h4>
+<p>Termina con 0 si el parámetro es numérico y con 1 si no lo es, sin mostrar nada por pantalla.</p>
+<details><summary>Una pista</summary>
+<p>Compáralo con <code>-eq</code> y mira el código de salida de la comparación.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="es_num.sh" data-lang="bash"><code>#!/bin/bash
+# No muestra nada, solo usa el código de salida
+num="$1"
+[ "$num" -eq "$num" ] &amp;&gt;/dev/null
+if [ $? -eq 2 ]; then
+    exit 1
+else
+    exit 0
+fi</code></pre>
+<p>Un número siempre es igual a sí mismo. Si no lo es, <code>[</code> no sabe compararlo y termina con 2, que es lo que se mira.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="d-8">
+<h4><i>8</i> Un número al azar entre dos</h4>
+<p>Recibe dos números y enseña uno aleatorio entre ellos. Con uno solo, va de 0 a ese número. Si falta algo, si no son números o si el primero es mayor que el segundo, avisa y termina con 1.</p>
+<details><summary>Una pista</summary>
+<p>Para un número entre 300 y 350: <code>(número % (350-300+1)) + 300</code>.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="aleatorio.sh" data-lang="bash"><code>#!/bin/bash
+# Con un solo parámetro, entre 0 y ese número
+DIR="$(dirname "$0")"
+num1="$1"
+num2="$2"
+
+if [ $# -ne 1 ] &amp;&amp; [ $# -ne 2 ]; then
+    echo "Te faltan números, úsalo así: $0 numero1 numero2(opcional)"
+    exit 1
+fi
+
+if [ $# -eq 1 ]; then
+    num2="$1"
+    num1=0
+fi
+
+if ! "$DIR/es_num.sh" "$num1" &amp;&gt;/dev/null || ! "$DIR/es_num.sh" "$num2" &amp;&gt;/dev/null; then
+    echo "Tienen que ser números"
+    exit 1
+elif [ "$num1" -gt "$num2" ]; then
+    echo "El primer número es mayor que el segundo, revísalo"
+    exit 1
+else
+    echo $((RANDOM % (num2 - num1 + 1) + num1))
+fi</code></pre>
+<p><code>$(dirname "$0")</code> es la carpeta en la que está el script. Así encuentra al otro aunque lo lances desde otro sitio.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="d-9">
+<h4><i>9</i> Una calculadora</h4>
+<p><code>opera.sh multiplica 5 6</code> enseña <code>30</code>. Tiene que saber <code>suma</code>, <code>resta</code>, <code>multiplica</code> y <code>divide</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="opera.sh" data-lang="bash"><code>#!/bin/bash
+# Uso: ./opera.sh suma|resta|multiplica|divide num1 num2
+ope="$1"
+n1="$2"
+n2="$3"
+
+if [ "$ope" = "suma" ]; then
+    echo "$((n1 + n2))"
+elif [ "$ope" = "resta" ]; then
+    echo "$((n1 - n2))"
+elif [ "$ope" = "multiplica" ]; then
+    echo "$((n1 * n2))"
+elif [ "$ope" = "divide" ]; then
+    echo "$((n1 / n2))"
+else
+    echo "Elige un operador válido"
+    exit 1
+fi</code></pre>
+<p>Como siempre se mira la misma variable, también se puede escribir con un <code>case</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="d-10">
+<h4><i>10</i> Copiar y comparar</h4>
+<p>Recibe un fichero y un directorio, copia y compara los MD5 de los dos. Dice si la copia es buena y termina con 0 o con 1.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="md5.sh" data-lang="bash"><code>#!/bin/bash
+if [ $# -ne 2 ]; then
+    echo "Te hace falta poner un fichero y un directorio."
+    exit 1
+fi
+
+fich="$1"
+dir="$2"
+
+if ! cp "$fich" "$dir" 2&gt; /dev/null; then
+    echo "No se ha podido copiar el fichero"
+    exit 1
+fi
+
+hashfich=$(md5sum "$fich" | cut -d' ' -f1)
+hashdir=$(md5sum "$dir/$(basename "$fich")" | cut -d' ' -f1)
+
+if [ "$hashfich" = "$hashdir" ]; then
+    echo "La comprobación del hash es correcta, se ha copiado el fichero"
+    echo "$hashfich"
+else
+    echo "Error, no se ha copiado bien"
+    exit 1
+fi</code></pre>
+<p><code>md5sum</code> escribe el resumen y luego el nombre. Como los nombres son distintos, hay que quedarse solo con el primer campo antes de comparar.</p>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Con bucles" data-resumen="Recorrer ficheros, el PATH y los equipos de la red, menús y un juego" id="ej-bucles">
+<h2>Ejercicios de bucles</h2>
+<p class="intro">Con <code>for</code>, listas y ficheros. Con <code>while</code>, todo lo que se repite hasta que pase algo.</p>
+<h3>Con for</h3>
+<section class="ejercicio" data-nivel="Básico" id="u-1">
+<h4><i>1</i> Siete bucles para calentar</h4>
+<p>Un script con siete bucles: los números del 0 al 10, diez veces una <code>X</code>, el primer parámetro tantas veces como diga el segundo, la lista de parámetros, los directorios del <code>PATH</code>, los usuarios con contraseña y las IP de la tabla ARP.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="bucles.sh" data-lang="bash"><code>#!/bin/bash
+echo "Números del 0 al 10"
+for a in {0..10}; do
+    echo "$a"
+done
+
+echo
+echo "10 veces X"
+for b in {1..10}; do
+    echo "X"
+done
+
+echo
+echo "$2 veces $1"
+for c in $(seq 1 "$2"); do
+    echo "$1"
+done
+
+echo
+echo "Lista de parámetros"
+for d in "$@"; do
+    echo "$d"
+done
+
+echo
+echo "Directorios del PATH"
+ifs_bak=$IFS
+IFS=':'
+for e in $PATH; do
+    echo "$e"
+done
+IFS=$ifs_bak
+
+echo
+echo "Usuarios con contraseña"
+for f in $(sudo cat /etc/shadow | tr ':' ' ' | awk '$2!~/^[*!]/{print $1}'); do
+    echo "$f"
+done
+
+echo
+echo "IPs tabla ARP"
+for g in $(arp -n | tail -n +2 | awk '{print $1}'); do
+    echo "$g"
+done</code></pre>
+<p>Para el <code>PATH</code> se cambia <code>IFS</code> a <code>:</code> y luego se devuelve a como estaba. En <code>/etc/shadow</code>, el segundo campo empieza por <code>*</code> o por <code>!</code> en los usuarios sin contraseña.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="u-2">
+<h4><i>2</i> Lo que hay en tu carpeta</h4>
+<p>Recorre los ficheros y directorios de tu directorio personal con <code>$(ls)</code> y luego con <code>*</code>. Después enséñalos numerados y con su tamaño.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="forin.sh" data-lang="bash"><code>#!/bin/bash
+# Recorre el $HOME con $(ls ...)
+for elemento in $(ls "$HOME"); do
+    echo "$elemento"
+done
+
+echo
+# Recorre el $HOME con la expansión *
+for asterisco in "$HOME"/*; do
+    basename "$asterisco"
+done
+
+echo
+# Numera nombre y tamaño
+contador=1
+for listado in "$HOME"/*; do
+    tamanio=$(ls -ldh "$listado" | awk '{print $5}')
+    nombre=$(basename "$listado")
+    echo "$contador $tamanio $nombre"
+    ((contador++))
+done</code></pre>
+<p>Fíjate en la primera forma: un fichero que se llame <code>mi foto.jpg</code> sale partido en dos. Con <code>"$HOME"/*</code> no pasa.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="u-3">
+<h4><i>3</i> Todo a minúsculas</h4>
+<p>Recibe un directorio y pasa a minúsculas el nombre de todo lo que haya dentro. Si no existe o no se puede escribir en él, termina con 1. Lo que ya está en minúsculas no se toca.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="minusculas.sh" data-lang="bash"><code>#!/bin/bash
+# $1 = directorio. Renombra a minúsculas cada fichero/directorio contenido.
+dir="$1"
+
+if [ ! -d "$dir" ]; then
+    echo "error: ese directorio no existe"
+    exit 1
+fi
+
+if [ ! -w "$dir" ]; then
+    echo "error: ese directorio no tiene permiso de escritura"
+    exit 1
+fi
+
+for nombre in "$dir"/*; do
+    base=$(basename "$nombre")
+    minusc=$(echo "$base" | tr '[:upper:]' '[:lower:]')
+    if [ "$base" != "$minusc" ]; then
+        mv "$nombre" "$dir/$minusc"
+    fi
+done
+
+echo "Se le ha cambiado el nombre a los ficheros que lo necesitaban"</code></pre>
+<p>Se compara el nombre con su versión en minúsculas, y solo se mueve si son distintos.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="u-4">
+<h4><i>4</i> Revisar el PATH</h4>
+<p>Para cada directorio del <code>PATH</code> di si existe y si puedes leer y escribir en él, así: <code>/usr/bin: E +R -W</code>. Si no existe, <code>NE</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="rutaspath.sh" data-lang="bash"><code>#!/bin/bash
+ifs_bak="$IFS"
+IFS=':'
+
+for dirs in $PATH; do
+    if [ -d "$dirs" ]; then
+        [ -r "$dirs" ] &amp;&amp; perm_lect="+R" || perm_lect="-R"
+        [ -w "$dirs" ] &amp;&amp; perm_escri="+W" || perm_escri="-W"
+        echo "$dirs: E $perm_lect $perm_escri"
+    else
+        echo "$dirs: NE"
+    fi
+done
+
+IFS="$ifs_bak"</code></pre>
+<p><code>$PATH</code> va sin comillas a propósito, para que se parta por los dos puntos que se han puesto en <code>IFS</code>.</p>
+</details>
+<details><summary>Los ejecutables de cada uno</summary>
+<p>Otro script que recorre el <code>PATH</code>, pero esta vez enseña los ficheros que puedes ejecutar de cada directorio:</p>
+<pre data-fichero="ejecutables.sh" data-lang="bash"><code>#!/bin/bash
+# Ficheros ejecutables (para el usuario actual) de cada directorio del PATH
+for dir in $(echo "$PATH" | tr : "\n"); do
+    for f in "$dir"/*; do
+        if [ -f "$f" ] &amp;&amp; [ -x "$f" ]; then
+            echo "$f"
+        fi
+    done
+done</code></pre>
+<p>Se comprueba <code>-f</code> porque los directorios también pueden tener la <code>x</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="u-5">
+<h4><i>5</i> Cambiar el tamaño de las fotos</h4>
+<p>Recibe un directorio, un ancho y un alto, y cambia el tamaño de todas las imágenes JPG, GIF y PNG que tenga. Lo que no sea una imagen se omite.</p>
+<details><summary>Una pista</summary>
+<p><code>file</code> dice de qué tipo es cada fichero y <code>convert</code>, del paquete <code>imagemagick</code>, cambia la resolución.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="convertir.sh" data-lang="bash"><code>#!/bin/bash
+# $1 = directorio imágenes, $2 = ancho, $3 = alto
+dir="$1"
+ancho="$2"
+alto="$3"
+
+if [ $# -ne 3 ]; then
+    echo "Tienes que introducir un directorio, la resolución horizontal y la vertical"
+    exit 1
+fi
+
+if [ ! -d "$dir" ]; then
+    echo "$dir no es un directorio"
+    exit 1
+fi
+
+for foto in "$dir"/*; do
+    if file "$foto" | grep -qiE "JPEG|GIF|PNG"; then
+        convert "$foto" -resize "${ancho}x${alto}!" "$foto"
+        echo "Se ha redimensionado $foto"
+    else
+        echo "Se ha omitido $foto porque no es una imagen"
+    fi
+done</code></pre>
+<p>La <code>!</code> obliga a esa medida exacta aunque la foto se deforme.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="u-6">
+<h4><i>6</i> Los días de cada mes</h4>
+<p>Con un bucle dentro de otro, enseña <code>ene 1</code>, <code>ene 2</code>… hasta <code>dic 31</code>, solo con los días válidos de cada mes.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="meses_dias.sh" data-lang="bash"><code>#!/bin/bash
+for mes in ene feb mar abr may jun jul ago sep oct nov dic; do
+    case "$mes" in
+        feb) dias=28 ;;
+        abr|jun|sep|nov) dias=30 ;;
+        *) dias=31 ;;
+    esac
+
+    for dia in $(seq 1 "$dias"); do
+        echo "$mes $dia"
+    done
+done</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Básico" id="u-7">
+<h4><i>7</i> Las tablas de multiplicar</h4>
+<p>Enseña las tablas de multiplicar del 1 al 10 con un bucle anidado.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="tablas.sh" data-lang="bash"><code>#!/bin/bash
+# Tabla de multiplicar del 1 al 10 (bucle anidado)
+for tabla in $(seq 1 10); do
+    echo "TABLA DEL $tabla"
+    for num in $(seq 1 10); do
+        echo "$tabla*$num=$((tabla * num))"
+    done
+done</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="u-8">
+<h4><i>8</i> La IP de todos los equipos</h4>
+<p>Con el array de direcciones MAC del aula, rellena otro array llamado <code>ips</code> con la IP de cada equipo. Al terminar, si <code>macs[12]</code> tiene la MAC del equipo 12, <code>ips[12]</code> tiene su IP.</p>
+<details><summary>Una pista</summary>
+<p>Al hacer un ping a toda la red, el sistema se queda con la MAC de los que contestan. Se ve con <code>ip neigh</code>.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="array_mac.sh" data-lang="bash"><code>#!/bin/bash
+declare -A macs
+macs[11]="02:00:00:00:00:11"
+macs[12]="02:00:00:00:00:12"
+macs[21]="02:00:00:00:00:21"
+macs[22]="02:00:00:00:00:22"        # y así con todos
+
+declare -A ips
+
+# Hacemos ping a toda la red en paralelo para rellenar la tabla arp/vecinos
+for i in {1..254}; do
+    ping -c1 -W1 "10.0.2.$i" &amp;&gt;/dev/null &amp;
+done
+wait
+
+for n in "${!macs[@]}"; do
+    ips[$n]=$(ip neigh | grep -i "${macs[$n]}" | cut -d" " -f1)
+done
+
+for n in "${!macs[@]}"; do
+    echo "Equipo $n: ${macs[$n]} tiene la ip: ${ips[$n]}"
+done</code></pre>
+<p>Con el <code>&amp;</code> los 254 ping salen a la vez, y <code>wait</code> espera a que acaben todos.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Extra" id="u-9">
+<h4><i>9</i> Los tres caracteres que faltan</h4>
+<p>Un fichero comprimido en 7zip tiene una contraseña de la que sabes todo menos el final: una letra o un número, un número, y otra letra o número. Encuéntrala probándolas todas.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="descontrasena.sh" data-lang="bash"><code>#!/bin/bash
+# Prueba todas las contraseñas que empiezan igual y acaban en tres caracteres
+crack="$1"
+pass="contrasena_"
+
+for i in {a..z} {0..9}; do
+    for j in {0..9}; do
+        for k in {a..z} {0..9}; do
+            p="$pass$i$j$k"
+            echo "$p"
+            if 7z x -y -p"$p" "$crack" &amp;&gt;/dev/null; then
+                echo "Ya está"
+                echo "$p"
+                break 3
+            fi
+        done
+    done
+done</code></pre>
+<p><code>break 3</code> sale de los tres bucles a la vez.</p>
+</details>
+</section>
+<h3>Con while</h3>
+<section class="ejercicio" data-nivel="Básico" id="u-10">
+<h4><i>10</i> Del 1 al 100, sin los del 7</h4>
+<p>Enseña los números del 1 al 100 saltándote los divisibles por 7.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="noseven.sh" data-lang="bash"><code>#!/bin/bash
+i=1
+while [ "$i" -le 100 ]; do
+    if [ $((i % 7)) -ne 0 ]; then
+        echo "$i"
+    fi
+    i=$((i+1))
+done</code></pre>
+<p>La suma va fuera del <code>if</code>. Si estuviera dentro, en el 7 se quedaría dando vueltas para siempre.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="u-11">
+<h4><i>11</i> ¿Quieres salir?</h4>
+<p>Pregunta si se quiere salir del script. Si la respuesta es afirmativa, sale. Si es negativa, sigue con el resto. Con cualquier otra cosa, vuelve a preguntar.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="salir.sh" data-lang="bash"><code>#!/bin/bash
+while true; do
+    read -p "¿Quieres salirte del script? Pon (s/n): " pregunta
+
+    case "$pregunta" in
+        s|si|sí|y|yes|S|Si|Sí)
+            echo "Saliendo........."
+            exit 0
+            ;;
+        n|no|N|No)
+            echo "Nos mantenemos"
+            break
+            ;;
+        *)
+            echo "Respuesta no válida, pon s o n"
+            ;;
+    esac
+done
+
+echo
+echo "Ahora continúa el script"</code></pre>
+<p><code>exit</code> termina el script y <code>break</code> solo el bucle.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="u-12">
+<h4><i>12</i> Suma y media</h4>
+<p>Pide números hasta que se escriba algo que no lo sea. En ese momento enseña cuántos han sido, su suma y su media.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="numero.sh" data-lang="bash"><code>#!/bin/bash
+suma=0
+media=0
+i=0
+
+while read -p "Pon un número: " num; do
+    if [[ "$num" != +([0-9]) ]]; then
+        echo "Eso no es un número, fin de la recepción de números"
+        echo "Has puesto $i números"
+        echo "Esta es la suma total: $suma"
+        echo "Esta es la media: $media"
+        exit 0
+    fi
+
+    i=$((i+1))
+    suma=$((suma+num))
+    media=$((suma/i))
+    echo "Número recibido"
+done</code></pre>
+<p><code>+([0-9])</code> significa «una o más cifras». La media sale sin decimales, porque Bash solo trabaja con enteros.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="u-13">
+<h4><i>13</i> Adivina el número</h4>
+<p>Pide un número entero y calcula uno secreto entre 0 y él. Después pregunta hasta que se acierte, diciendo cada vez si es mayor o menor. Con <code>q</code> se sale y se enseña el secreto.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="adivina.sh" data-lang="bash"><code>#!/bin/bash
+read -p "Pon un número entero: " lim
+adivina=$((RANDOM % (lim + 1)))
+
+echo "Intenta adivinar el número entre 0 y $lim. Dale a 'q' si quieres salir."
+
+while read -p "Adivina el número: " num; do
+    if [[ "${num}" == [qQ] ]]; then
+        echo "Te has rendido. El número era $adivina"
+        exit 0
+    fi
+
+    if [ "$num" -eq "$adivina" ] 2&gt;/dev/null; then
+        echo "Muy bien, era el número $adivina"
+        exit 0
+    elif [ "$num" -gt "$adivina" ] 2&gt;/dev/null; then
+        echo "El número es más grande que el que tienes que adivinar"
+    elif [ "$num" -lt "$adivina" ] 2&gt;/dev/null; then
+        echo "El número es más pequeño que el que tienes que adivinar"
+    else
+        echo "Tienes que poner un número"
+    fi
+done</code></pre>
+<p>Si se escribe un texto, las tres comparaciones fallan y se llega al <code>else</code>. El aviso de <code>[</code> se tapa con <code>2&gt; /dev/null</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="u-14">
+<h4><i>14</i> Esperar a que un equipo responda</h4>
+<p>Recibe una IP y, si se quiere, un número de segundos (30 si no se dice). Hace un ping cada ese tiempo hasta que la IP conteste. Si pasan 200 intentos, avisa y sale.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="ping_espera.sh" data-lang="bash"><code>#!/bin/bash
+# Uso: ping_espera.sh ip [segundos]
+ip="$1"
+i=1
+
+if [ -n "$2" ]; then
+    sec="$2"
+else
+    sec="30"
+fi
+
+echo "Ahora se está comprobando un ping cada $sec segundos"
+while true; do
+    if ping -c 1 "$ip" &gt; /dev/null 2&gt;&amp;1; then
+        echo "La IP $ip está disponible."
+        break
+    fi
+
+    if [ "$i" -eq 200 ]; then
+        echo "Han pasado 200 intentos, no se ha encontrado el destino, saliendo"
+        exit 1
+    fi
+
+    sleep "$sec"
+    i=$((i+1))
+done</code></pre>
+<p>El valor por defecto también se puede poner en una línea: <code>sec="${2:-30}"</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="u-15">
+<h4><i>15</i> Líneas numeradas</h4>
+<p>Recibe un fichero de texto y un patrón, y enseña las líneas que lo contienen con su número delante. Sin usar <code>grep</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="linea.sh" data-lang="bash"><code>#!/bin/bash
+# Muestra numeradas las líneas del fichero $1 que contienen el texto $2
+if [ $# -lt 2 ]; then
+    echo "Te ha faltado poner el fichero y el patrón"
+    exit 1
+fi
+
+fich="$1"
+patron="$2"
+i=1
+
+while read -r linea || [ -n "$linea" ]; do
+    if [[ "$linea" == *"$patron"* ]]; then
+        echo "Línea $i: $linea"
+    fi
+    i=$((i+1))
+done &lt; "$fich"</code></pre>
+<p>El <code>|| [ -n "$linea" ]</code> es para la última línea cuando el fichero no acaba en un salto: sin eso se perdería. Para numerarlas todas, quita el <code>if</code>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="u-16">
+<h4><i>16</i> Un menú para un fichero</h4>
+<p>Recibe un fichero y enseña un menú para ver su tamaño en bytes, su tamaño en un formato cómodo, su número de inodo o la partición en la que está. Repite la pregunta hasta que la opción sea válida.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="menu.sh" data-lang="bash"><code>#!/bin/bash
+[ $# -eq 0 ] &amp;&amp; exit 1
+echo '1) Mostrar el tamaño en bytes
+2) Mostrar el tamaño en modo human-readable
+3) Mostrar el número de inodo
+4) Mostrar la partición en la que se encuentra montado'
+
+while read -p "Seleccione una opción [1-4]: " opcion; do
+    case "$opcion" in
+        1) du -sb "$1" ;;
+        2) du -sh "$1" ;;
+        3) ls -i "$1" ;;
+        4) df "$1" ;;
+        *) continue ;;      # no vale: vuelve a preguntar
+    esac
+    break                   # era una opción buena: se acabó el bucle
+done</code></pre>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Con funciones" data-resumen="Validar varios números, una barra de progreso y el mapa del aula" id="ej-funciones">
+<h2>Ejercicios de funciones</h2>
+<p class="intro">El mismo trabajo de siempre, repartido en piezas que se pueden reutilizar.</p>
+<h3>Validar</h3>
+<section class="ejercicio" data-nivel="Importante" id="f-1">
+<h4><i>1</i> ¿Son todos números?</h4>
+<p>Escribe una función <code>checknum</code> que devuelva 0 si todos los parámetros que recibe son numéricos y 1 si alguno no lo es. Llámala con los del script.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="checknum.sh" data-lang="bash"><code>#!/bin/bash
+# Función checknum: comprueba si TODOS los parámetros recibidos son numéricos
+function checknum() {
+    for valor in "$@"; do
+        if ! [ "$valor" -eq "$valor" ] &amp;&gt;/dev/null; then
+            return 1
+        fi
+    done
+    return 0
+}
+
+checknum "$@"
+if [ $? -eq 0 ]; then
+    echo "Todos los valores son numéricos"
+else
+    echo "Alguno de los valores no es numérico"
+fi</code></pre>
+<p>En cuanto encuentra uno malo, <code>return 1</code> termina la función. Solo se llega al <code>return 0</code> si todos estaban bien.</p>
+</details>
+</section>
+<h3>Dibujar en la terminal</h3>
+<section class="ejercicio" data-nivel="Clave" id="f-2">
+<h4><i>2</i> Una barra de progreso</h4>
+<p>La función <code>pintabarra</code> recibe el ancho total y un porcentaje, y pinta tantos <code>█</code> como toque y <code>▒</code> hasta completar el ancho, con el porcentaje al final. Úsala en un bucle que avance a saltos aleatorios hasta el 100 %, siempre en la misma línea.</p>
+<details><summary>Una pista</summary>
+<p><code>tput cuu 1</code> sube el cursor una línea y lo siguiente se escribe encima.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="barra.sh" data-lang="bash"><code>#!/bin/bash
+# pintabarra ancho porcentaje
+function pintabarra() {
+    local total=$1
+    local porc=$2
+    local oscuras=$(( (total * porc) / 100 ))
+    local claras=$(( total - oscuras ))
+
+    for ((i=0; i&lt;oscuras; i++)); do echo -n "█"; done
+    for ((i=0; i&lt;claras; i++)); do echo -n "▒"; done
+    echo " $porc%"
+}
+
+stty -echo   # evita que lo que teclee el usuario interfiera en los echo
+
+pa=0
+while [ "$pa" -lt 100 ]; do
+    pintabarra 50 "$pa"
+    pa=$((pa + RANDOM % 10 + 1))
+    tput cuu 1   # retrocede una línea para sobreescribir la barra
+    sleep 0.5
+
+    if [ "$pa" -ge 100 ]; then
+        pa=100
+        pintabarra 50 100
+        break
+    fi
+done
+
+stty echo
+echo "COMPLETADO"</code></pre>
+<p>Se multiplica antes de dividir. Con <code>porc / 100 * total</code> el resultado sería siempre 0, porque Bash no tiene decimales. Y <code>stty -echo</code> evita que lo que se teclee mientras tanto se cuele en la pantalla.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Extra" id="f-3">
+<h4><i>3</i> El mapa del aula</h4>
+<p>Dibuja la distribución del aula con el número de cada equipo: en verde los que están conectados y en rojo los que no. Se actualiza al pulsar Intro. Usa una función <code>obtener_ips</code> y otra <code>pintar_mapa</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="mapa.sh" data-lang="bash"><code>#!/bin/bash
+# Con sudo, por arp-scan
+declare -A macs=(
+    [11]="02:00:00:00:00:11" [12]="02:00:00:00:00:12" [13]="02:00:00:00:00:13"
+    [21]="02:00:00:00:00:21" [22]="02:00:00:00:00:22" [23]="02:00:00:00:00:23" [24]="02:00:00:00:00:24"
+)
+
+declare -A ips
+
+function obtener_ips() {
+    local scan
+    scan=$(arp-scan -l)
+    for i in "${!macs[@]}"; do
+        ips[$i]=$(echo "$scan" | grep -i "${macs[$i]}" | cut -f1)
+    done
+}
+
+function pintar_mapa() {
+    local mapa=(
+        "24 23 22 21"
+        "__ 13 12 11"
+    )
+
+    for fila in "${mapa[@]}"; do
+        for pc in $fila; do
+            if [ "$pc" = "__" ]; then
+                echo -n "    "
+            elif [ -n "${ips[$pc]}" ]; then
+                echo -ne "\e[32m$pc\e[0m "
+            else
+                echo -ne "\e[31m$pc\e[0m "
+            fi
+        done
+        echo
+    done
+}
+
+while true; do
+    echo "Ver PCs ONLINE"
+    echo ""
+    obtener_ips
+    pintar_mapa
+    echo ""
+    echo "Dale a enter para actualizar"
+    read -r
+    clear
+done</code></pre>
+<p><code>arp-scan</code> se ejecuta una sola vez y su resultado se guarda en una variable, porque es lo que más tarda. El primer hueco del mapa es un pasillo, y se pinta con espacios.</p>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Scripts completos" data-grupo="Ejercicios" data-resumen="Integridad, renombrar, copias, ordenar una carpeta, un monitor, usuarios, el aula y el ahorcado" id="completos">
+<h2>Scripts completos</h2>
+<p class="intro">El examen del tema y los scripts con los que lo preparé. Todos empiezan igual: dan nombre a los parámetros, los comprueban, definen sus funciones y al final deciden cuál llamar.</p>
+<div class="nota"><b>Cómo atacarlos.</b> Subraya los mensajes, los códigos de salida y el formato exacto de lo que hay que enseñar. Después, las comprobaciones en el orden del enunciado: cada requisito es una condición, un mensaje y un <code>exit</code> con su código. Y una función por cada parte, probada sola antes de seguir.</div>
+<h3>Comprobar y renombrar</h3>
+<section class="ejercicio" data-nivel="Clave" id="s-1">
+<h4><i>1</i> Integrity: ¿ha cambiado algo?</h4>
+<p>Un script que sepa si los ficheros de un directorio han cambiado.</p>
+<ul>
+<li><code>integrity.sh --generate directorio fichero</code> recorre todos los ficheros del directorio, también los de sus subcarpetas, y guarda una línea por cada uno: <code>md5|tamaño|ruta</code>.</li>
+<li><code>integrity.sh --check directorio fichero</code> vuelve a recorrerlos y los compara con lo guardado. Avisa de los que son nuevos y de los que han cambiado, con el tamaño de antes y el de ahora y la fecha del cambio.</li>
+</ul>
+<p>Tiene que ejecutarlo root. Si hay algo mal en los parámetros, avisa y termina con 2. La comprobación termina con 0 si no ha cambiado ningún fichero y con 1 si ha cambiado alguno. Las rutas con espacios tienen que funcionar.</p>
+<details><summary>Una pista</summary>
+<p><code>find directorio -type f</code> da la lista de ficheros, <code>du -b</code> el tamaño y <code>stat -c %y</code> la fecha.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="integrity.sh" data-lang="bash"><code>#!/bin/bash
+
+# Parámetros
+opcion="$1"
+dir="$2"
+fich="$3"
+
+# Comprobaciones
+# Sudo-comprobación
+if [ "$EUID" -ne 0 ]; then
+    echo "Se requieren privilegios administrativos."
+    exit 2
+fi
+
+# Comprobación de que hay 3 parámetros
+if [ $# -ne 3 ]; then
+    echo "Uso: integrity.sh --generate|--check directorio fichero-integridad"
+    exit 2
+fi
+
+# Comprobación del primer parámetro correcto
+if [ "$opcion" != "--generate" ] &amp;&amp; [ "$opcion" != "--check" ]; then
+    echo "Uso: integrity.sh --generate|--check directorio fichero-integridad"
+    exit 2
+fi
+
+# Comprobación del segundo parámetro correcto
+if [ ! -d "$dir" ]; then
+    echo "No se puede acceder al directorio al que comprobar la integridad."
+    exit 2
+fi
+
+# Comprobación del tercer parámetro correcto si es para --check
+if [ "$opcion" = "--check" ] &amp;&amp; [ ! -f "$fich" ]; then
+    echo "No se puede acceder al fichero de integridad."
+    exit 2
+fi
+
+# Función generate
+function generate() {
+    rm -f "$fich"                           # si existe, lo borra
+
+    while read -r f; do
+        md5=$(md5sum "$f" | cut -d' ' -f1)  # el md5, sin el nombre
+        tam=$(du -b "$f" | cut -f1)         # el tamaño en bytes
+        echo "$md5|$tam|$f" &gt;&gt; "$fich"
+    done &lt; &lt;(find "$dir" -type f)
+
+    return 0
+}
+
+# Función check
+function check() {
+    cambios=0
+
+    while read -r f; do
+        # busca la línea de ese fichero (el $ final evita rutas que empiecen igual)
+        linea=$(grep "|$f$" "$fich")
+
+        if [ -z "$linea" ]; then
+            echo "FICHERO CREADO: $f"
+            continue
+        fi
+
+        md5_ant=$(echo "$linea" | cut -d'|' -f1)
+        tam_ant=$(echo "$linea" | cut -d'|' -f2)
+        md5_act=$(md5sum "$f" | cut -d' ' -f1)
+
+        if [ "$md5_act" != "$md5_ant" ]; then
+            tam_nuevo=$(du -b "$f" | cut -f1)
+            fecha=$(stat -c %y "$f")
+            echo "FICHERO CAMBIADO: $f (size ${tam_ant}B -&gt; ${tam_nuevo}B) $fecha"
+            cambios=1
+        fi
+    done &lt; &lt;(find "$dir" -type f)
+
+    return $cambios
+}
+
+if [ "$opcion" = "--generate" ]; then
+    generate
+elif [ "$opcion" = "--check" ]; then
+    check
+fi
+
+exit $?</code></pre>
+<p>Los bucles leen de <code>&lt; &lt;(find …)</code> y no de una tubería. Con <code>find … | while</code>, la variable <code>cambios</code> se perdería y siempre terminaría con 0. Y en el <code>grep</code>, el <code>$</code> del final evita que <code>/etc/pass</code> encaje también con <code>/etc/passwd</code>.</p>
+<p>El mismo problema, en Windows, está en <a href="powershell-integrity.html">Integrity en PowerShell</a>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Clave" id="s-2">
+<h4><i>2</i> Poner la fecha delante del nombre</h4>
+<p><code>rename_file.sh fichero_o_directorio …</code> le pone delante a cada fichero la fecha y la hora de su última modificación: <code>notas.txt</code> pasa a ser <code>2026-11-19_10:33:21 notas.txt</code>. Si un parámetro es un directorio, lo hace con todos los ficheros que tenga dentro. Los que ya llevan la fecha se omiten. Usa una función que renombre un solo fichero. Termina con 1 si algo ha fallado.</p>
+<details><summary>Una pista</summary>
+<p><code>stat -c %y</code> da la fecha y la hora separadas por un espacio, y la hora lleva decimales.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="rename_file.sh" data-lang="bash"><code>#!/bin/bash
+# Pone la fecha de modificación delante del nombre de cada fichero
+
+# rename_file ruta: 0 si va bien o ya estaba hecho, otro número si no
+function rename_file() {
+    local ruta="$1"                             # el fichero, con su ruta si la lleva
+    local fichero="$(basename "$ruta")"
+    local directorio="$(dirname "$ruta")"
+    local dia="$(stat -c "%y" "$ruta" | cut -d' ' -f1)"
+    local hora="$(stat -c "%y" "$ruta" | cut -d' ' -f2 | cut -d'.' -f1)"
+    local fichero_nuevo="$directorio/${dia}_${hora} $fichero"
+
+    if [ ! -w "$directorio" ]; then
+        echo "Error: no tienes permisos de escritura en $directorio"
+        return 1
+    fi
+
+    if [[ "$fichero" == *-*-*_*:*:* ]]; then
+        echo "El fichero $ruta ya está renombrado, se omite"
+        return 0
+    fi
+
+    if ! mv "$ruta" "$fichero_nuevo" 2&gt; /dev/null; then
+        echo "Error: no se ha podido renombrar $ruta"
+        return 2
+    fi
+    echo "Renombrado: $ruta -&gt; $fichero_nuevo"
+    return 0
+}
+
+error=0
+
+if [ $# -eq 0 ]; then
+    echo "Uso: $0 fichero|directorio ..."
+    exit 1
+fi
+
+for i in "$@"; do
+    if [ -f "$i" ]; then
+        rename_file "$i" || error=1
+    elif [ -d "$i" ]; then
+        while IFS= read -r fichero; do
+            rename_file "$fichero" || error=1
+        done &lt; &lt;(find "$i" -type f)
+    else
+        echo "Error: $i no es un fichero ni un directorio"
+        error=1
+    fi
+done
+
+exit $error</code></pre>
+</details>
+<details><summary>Lo que falló la primera vez</summary>
+<ul>
+<li><code>for i in $@</code> sin comillas: un fichero con espacios se convierte en dos que no existen.</li>
+<li><code>find … | while</code> y dentro <code>error=1</code>: la variable cambia en el proceso de la tubería, y el script termina con 0 aunque haya fallado algo.</li>
+<li>Mirar si ya tiene fecha en la <b>ruta</b> y no en el nombre: si la carpeta lleva una fecha, se omite todo lo que hay dentro.</li>
+<li><code>read</code> sin <code>IFS=</code> ni <code>-r</code>: se pierden los espacios del principio y del final del nombre.</li>
+</ul>
+</details>
+</section>
+<h3>Guardar y ordenar</h3>
+<section class="ejercicio" data-nivel="Importante" id="s-3">
+<h4><i>3</i> Backupper: copias de seguridad</h4>
+<p>Un script con tres opciones. <code>--create origen destino</code> crea un <code>.tgz</code> con el nombre del directorio y la fecha, y enseña su tamaño y su MD5. <code>--list destino</code> enseña las copias, de la más reciente a la más antigua. <code>--clean destino N</code> borra todas menos las N más recientes.</p>
+<p>Termina con 2 si está mal llamado, con 3 si el origen no vale, con 4 si no se puede usar el directorio de las copias y con 5 si lo ejecuta root.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="backupper.sh" data-lang="bash"><code>#!/bin/bash
+
+# Parámetros
+opcion="$1"
+
+# Función esnumero
+function esnumero() {
+    [[ "$1" =~ ^[0-9]+$ ]]   # no muestra nada, solo devuelve 0 (es número) o 1 (no lo es)
+}
+
+# Comprobaciones
+# Aquí es al revés: no lo puede ejecutar root
+if [ "$EUID" -eq 0 ]; then
+    echo "No ejecutes este script como administrador."
+    exit 5
+fi
+
+# Comprobación de que hay al menos 2 parámetros
+if [ $# -lt 2 ]; then
+    echo "Uso: backupper.sh --create origen destino | --list destino | --clean destino N"
+    exit 2
+fi
+
+# Comprobación del primer parámetro correcto (y reparto del resto de variables según la opción)
+case "$opcion" in
+    --create)
+        origen="$2"
+        destino="$3"
+        ;;
+    --list)
+        destino="$2"
+        ;;
+    --clean)
+        destino="$2"
+        n="$3"
+        ;;
+    *)
+        echo "Uso: backupper.sh --create origen destino | --list destino | --clean destino N"
+        exit 2
+        ;;
+esac
+
+# Comprobación del origen para --create (3 parámetros y directorio con permiso de lectura)
+if [ "$opcion" = "--create" ]; then
+    if [ $# -ne 3 ] || [ ! -d "$origen" ] || [ ! -r "$origen" ]; then
+        echo "El origen no es válido."
+        exit 3
+    fi
+fi
+
+# Comprobación del directorio de backups (debe existir)
+if [ ! -d "$destino" ]; then
+    echo "No se puede acceder al directorio de backups."
+    exit 4
+fi
+
+# Comprobación de permisos del directorio de backups (lectura en --list, escritura en el resto)
+if [ "$opcion" = "--list" ] &amp;&amp; [ ! -r "$destino" ]; then
+    echo "No se puede acceder al directorio de backups."
+    exit 4
+fi
+
+if [ "$opcion" != "--list" ] &amp;&amp; [ ! -w "$destino" ]; then
+    echo "No se puede acceder al directorio de backups."
+    exit 4
+fi
+
+# Comprobación del tercer parámetro para --clean (entero mayor que 0)
+if [ "$opcion" = "--clean" ]; then
+    if ! esnumero "$n" || [ "$n" -lt 1 ]; then
+        echo "N debe ser un número positivo."
+        exit 2
+    fi
+    n=$((10#$n))   # quita ceros a la izquierda para que la aritmética no los lea como octal
+fi
+
+# Función create
+function create() {
+    nombre=$(basename "$origen")
+    fecha=$(date +%Y-%m-%d_%H-%M-%S)
+    fichero="$destino/${nombre}_backup_${fecha}.tgz"
+
+    # crea el backup desde el directorio padre para que dentro solo aparezca la carpeta
+    if tar -czf "$fichero" -C "$(dirname "$origen")" "$nombre" 2&gt;/dev/null; then
+        tam=$(du -h "$fichero" | cut -f1)           # tamaño legible
+        md5=$(md5sum "$fichero" | cut -d' ' -f1)    # md5 del backup
+        echo "Backup creado: $(basename "$fichero")"
+        echo "Tamaño: $tam"
+        echo "MD5: $md5"
+    else
+        rm -f "$fichero"    # si tar ha fallado, no dejamos un fichero a medias
+        echo "Error al crear el backup."
+        exit 1
+    fi
+
+    return 0
+}
+
+# Función list
+function list() {
+    cont=0
+
+    # ls -t ordena por fecha de modificación, del más reciente al más antiguo
+    while read -r f; do
+        cont=$((cont + 1))
+        tam=$(du -h "$f" | cut -f1)
+        fecha=$(stat -c %y "$f" | cut -d. -f1)   # quita los decimales de la fecha
+        echo "$cont) $(basename "$f") ($tam) $fecha"
+    done &lt; &lt;(ls -t "$destino"/*_backup_*.tgz 2&gt;/dev/null)
+
+    if [ "$cont" -eq 0 ]; then
+        echo "No hay backups."
+    fi
+
+    return 0
+}
+
+# Función clean
+function clean() {
+    borrados=0
+
+    # tail -n +K muestra desde la línea K: saltamos los N más recientes y nos quedamos con el resto
+    while read -r f; do
+        rm -f "$f"
+        echo "Borrado: $(basename "$f")"
+        borrados=$((borrados + 1))
+    done &lt; &lt;(ls -t "$destino"/*_backup_*.tgz 2&gt;/dev/null | tail -n +$((n + 1)))
+
+    echo "Backups borrados: $borrados"
+
+    return 0
+}
+
+case "$opcion" in
+    --create) create ;;
+    --list)   list ;;
+    --clean)  clean ;;
+esac
+
+exit $?</code></pre>
+<p><code>ls -t</code> ordena por fecha de modificación, de la más reciente a la más antigua, y <code>tail -n +3</code> empieza en la tercera: así se salta las dos que hay que guardar. Para que se haga sola cada noche solo falta <a href="tareas-programadas.html">programarla</a>.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="s-4">
+<h4><i>4</i> Ordenator: una carpeta en orden</h4>
+<p>Reparte los ficheros de un directorio en subcarpetas según su extensión: <code>imagenes</code>, <code>documentos</code>, <code>comprimidos</code>, <code>scripts</code> y <code>otros</code>, con el nombre en minúsculas. Con <code>--simular</code> solo dice lo que haría. Si en el destino ya hay uno con ese nombre, le añade <code>_1</code>, <code>_2</code>… Al final enseña cuántos han ido a cada sitio.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="ordenator.sh" data-lang="bash"><code>#!/bin/bash
+
+# Parámetros
+simular=0
+dir="${!#}"    # el directorio es siempre el último parámetro
+
+# Comprobaciones
+# Comprobación de que hay 1 o 2 parámetros
+if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+    echo "Uso: ordenator.sh [--simular] directorio"
+    exit 2
+fi
+
+# Comprobación del primer parámetro si hay 2 (debe ser --simular)
+if [ $# -eq 2 ]; then
+    if [ "$1" != "--simular" ]; then
+        echo "Uso: ordenator.sh [--simular] directorio"
+        exit 2
+    fi
+    simular=1
+fi
+
+# Comprobación del directorio (existe, es directorio y se puede escribir)
+if [ ! -d "$dir" ] || [ ! -w "$dir" ]; then
+    echo "No se puede acceder al directorio."
+    exit 3
+fi
+
+declare -A contador    # ficheros movidos a cada categoría
+errores=0
+
+# Función categoria
+function categoria() {
+    nombre=$(basename "$1")
+
+    # sin extensión (README) -&gt; otros
+    if [[ "$nombre" != ?*.* ]]; then
+        echo "otros"
+        return 0
+    fi
+
+    ext="${nombre##*.}"    # extensión
+    ext="${ext,,}"         # a minúsculas para que FOTO.JPG también valga
+
+    case "$ext" in
+        jpg|jpeg|png|gif)   echo "imagenes" ;;
+        pdf|txt|odt|docx)   echo "documentos" ;;
+        zip|tgz|7z|rar)     echo "comprimidos" ;;
+        sh|py)              echo "scripts" ;;
+        *)                  echo "otros" ;;
+    esac
+
+    return 0
+}
+
+# Función mover
+function mover() {
+    ruta="$1"
+    nombre=$(basename "$ruta")
+    nombre="${nombre,,}"                 # nombre final en minúsculas
+    cat=$(categoria "$ruta")
+    destino="$dir/$cat"
+
+    # separa el nombre y la extensión para poder añadir _1, _2... antes de la extensión
+    if [[ "$nombre" == ?*.* ]]; then
+        base="${nombre%.*}"
+        ext=".${nombre##*.}"
+    else
+        base="$nombre"
+        ext=""
+    fi
+
+    # si ya existe un fichero con ese nombre en destino, busca un nombre libre
+    final="$destino/$nombre"
+    i=1
+    while [ -e "$final" ]; do
+        final="$destino/${base}_${i}${ext}"
+        i=$((i + 1))
+    done
+
+    if [ "$simular" -eq 1 ]; then
+        echo "[SIMULACIÓN] $ruta -&gt; $final"
+        ((contador[$cat]++))
+        return 0
+    fi
+
+    mkdir -p "$destino"
+
+    if mv -n "$ruta" "$final" 2&gt;/dev/null; then
+        ((contador[$cat]++))
+    else
+        echo "Error al mover $ruta"
+        errores=1
+        return 1
+    fi
+
+    return 0
+}
+
+# Recorre solo los ficheros del directorio (las subcarpetas se ignoran)
+for f in "$dir"/*; do
+    if [ -f "$f" ]; then
+        mover "$f"
+    fi
+done
+
+# Resumen
+echo "Resumen:"
+for c in imagenes documentos comprimidos scripts otros; do
+    echo "  $c: ${contador[$c]:-0}"
+done
+
+exit $errores    # 0 si todo ha ido bien, 1 si algún mv ha fallado</code></pre>
+<p><code>${!#}</code> es el último parámetro: <code>$#</code> dice cuántos hay y <code>!</code> busca el que tiene ese número.</p>
+</details>
+</section>
+<h3>Vigilar el equipo</h3>
+<section class="ejercicio" data-nivel="Importante" id="s-5">
+<h4><i>5</i> Monitor: barras de memoria, disco y carga</h4>
+<p>Cada segundo, o cada los que se digan, enseña tres barras con la memoria, el disco y la carga del procesador. Verdes por debajo del 60 %, amarillas hasta el 84 % y rojas a partir de ahí. Se sale con <code>q</code>. Si alguna ha pasado de un umbral (90 si no se dice otro), avisa al terminar y sale con 1.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="monitor.sh" data-lang="bash"><code>#!/bin/bash
+
+# Parámetros
+segundos="${1:-1}"    # por defecto 1 segundo
+umbral="${2:-90}"     # por defecto 90 %
+
+# Colores
+verde='\e[32m'
+amarillo='\e[33m'
+rojo='\e[31m'
+reset='\e[0m'
+
+# Función esnumero
+function esnumero() {
+    [[ "$1" =~ ^[0-9]+$ ]]   # no muestra nada, solo devuelve 0 (es número) o 1 (no lo es)
+}
+
+# Comprobaciones
+# Comprobación de que hay como máximo 2 parámetros
+if [ $# -gt 2 ]; then
+    echo "Uso: monitor.sh [segundos] [umbral]"
+    exit 2
+fi
+
+# Comprobación de que los parámetros (si hay) son enteros
+if [ -n "$1" ] &amp;&amp; ! esnumero "$1"; then
+    echo "Parámetro no numérico."
+    exit 2
+fi
+
+if [ -n "$2" ] &amp;&amp; ! esnumero "$2"; then
+    echo "Parámetro no numérico."
+    exit 2
+fi
+
+# Comprobación del rango del umbral (1-100)
+if [ "$umbral" -lt 1 ] || [ "$umbral" -gt 100 ]; then
+    echo "Umbral fuera de rango."
+    exit 2
+fi
+
+# Comprobación de que existen los comandos necesarios
+if ! command -v free &gt; /dev/null 2&gt;&amp;1 || ! command -v df &gt; /dev/null 2&gt;&amp;1; then
+    echo "Faltan comandos necesarios."
+    exit 4
+fi
+
+# Función pintabarra
+function pintabarra() {
+    etiqueta="$1"
+    ancho="$2"
+    porcentaje="$3"
+
+    # color según el valor: verde &lt; 60, amarillo 60-84, rojo &gt;= 85
+    if [ "$porcentaje" -ge 85 ]; then
+        color="$rojo"
+    elif [ "$porcentaje" -ge 60 ]; then
+        color="$amarillo"
+    else
+        color="$verde"
+    fi
+
+    llenos=$((ancho * porcentaje / 100))
+    barra=""
+
+    for ((i = 0; i &lt; ancho; i++)); do
+        if [ "$i" -lt "$llenos" ]; then
+            barra+="█"
+        else
+            barra+="▒"
+        fi
+    done
+
+    printf "%-6s%b%s%b %3d%%\n" "$etiqueta" "$color" "$barra" "$reset" "$porcentaje"
+}
+
+# Funciones de lectura
+function uso_ram() {
+    free 2&gt;/dev/null | awk '/^Mem/ {print int($3*100/$2)}'
+}
+
+function uso_disco() {
+    df / --output=pcent 2&gt;/dev/null | tail -1 | tr -dc 0-9
+}
+
+function uso_carga() {
+    carga=$(cut -d' ' -f1 /proc/loadavg)    # carga del último minuto (con decimales)
+    cpus=$(nproc)
+    # bash no sabe de decimales, así que esto se calcula con awk (máximo 100)
+    awk -v c="$carga" -v n="$cpus" 'BEGIN { v = int(c * 100 / n); if (v &gt; 100) v = 100; print v }'
+}
+
+# Función comprobar_umbral
+function comprobar_umbral() {
+    if [ "$2" -gt "$umbral" ]; then
+        alerta=1
+        if [[ "$afectados" != *"$1"* ]]; then
+            afectados+="$1 "
+        fi
+    fi
+}
+
+alerta=0
+afectados=""
+primera=1
+
+# desactiva el eco del teclado y lo restaura al salir (también con Ctrl+C)
+stty -echo 2&gt;/dev/null
+trap 'stty echo 2&gt;/dev/null' EXIT
+trap 'exit 1' INT TERM    # así el trap de EXIT se ejecuta también con Ctrl+C
+
+clear
+
+while true; do
+    ram=$(uso_ram)
+    disco=$(uso_disco)
+    carga=$(uso_carga)
+
+    # a partir de la segunda vuelta, sube 4 líneas para sobrescribir las barras
+    if [ "$primera" -eq 0 ]; then
+        tput cuu 4 2&gt;/dev/null
+    fi
+    primera=0
+
+    pintabarra "RAM" 20 "$ram"
+    pintabarra "DISCO" 20 "$disco"
+    pintabarra "CARGA" 20 "$carga"
+    echo "Pulsa q para salir"
+
+    comprobar_umbral "RAM" "$ram"
+    comprobar_umbral "DISCO" "$disco"
+    comprobar_umbral "CARGA" "$carga"
+
+    # espera s segundos leyendo una tecla
+    tecla=""
+    read -t "$segundos" -n 1 tecla 2&gt;/dev/null
+    if [ "${tecla,,}" = "q" ]; then
+        break
+    fi
+done
+
+echo
+if [ "$alerta" -eq 1 ]; then
+    echo "ALERTA: se ha superado el umbral del ${umbral}% en: $afectados"
+    exit 1
+fi
+
+exit 0</code></pre>
+<p>La carga de <code>/proc/loadavg</code> lleva decimales y hay que dividirla entre los procesadores que dice <code>nproc</code>. Como Bash no sabe de decimales, la cuenta la hace <code>awk</code>. El <code>read -t</code> sirve a la vez para esperar y para leer la tecla.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="s-6">
+<h4><i>6</i> Usuarios: informe y contraseñas</h4>
+<p>Con <code>--report</code> enseña los usuarios normales, los que tienen un UID entre 1000 y 59999: su shell, si existe su carpeta y si tienen contraseña. Con <code>--check usuario</code>, la ficha de uno. Con <code>--sinpass</code>, los que no tienen contraseña, y termina con 1 si hay alguno. Tiene que ejecutarlo root.</p>
+<details><summary>Una pista</summary>
+<p><code>passwd -S usuario</code> enseña su estado en el segundo campo: <code>P</code> es que tiene contraseña, <code>NP</code> que no y <code>L</code> que está bloqueada.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="usuarios.sh" data-lang="bash"><code>#!/bin/bash
+
+# Parámetros
+opcion="$1"
+usuario="$2"
+
+# Colores
+verde='\e[32m'
+rojo='\e[31m'
+reset='\e[0m'
+
+# Comprobaciones: tiene que ser root
+if [ "$EUID" -ne 0 ]; then
+    echo "Se requieren privilegios administrativos."
+    exit 2
+fi
+
+# Comprobación de que hay al menos 1 parámetro
+if [ $# -lt 1 ]; then
+    echo "Uso: usuarios.sh --report | --check usuario | --sinpass"
+    exit 2
+fi
+
+# Comprobación del primer parámetro correcto
+if [ "$opcion" != "--report" ] &amp;&amp; [ "$opcion" != "--check" ] &amp;&amp; [ "$opcion" != "--sinpass" ]; then
+    echo "Uso: usuarios.sh --report | --check usuario | --sinpass"
+    exit 2
+fi
+
+# Comprobación de que con --report o --sinpass no sobran parámetros
+if [ "$opcion" != "--check" ] &amp;&amp; [ $# -ne 1 ]; then
+    echo "Uso: usuarios.sh --report | --check usuario | --sinpass"
+    exit 2
+fi
+
+# Comprobación del segundo parámetro para --check (que exista y que el usuario exista)
+if [ "$opcion" = "--check" ]; then
+    if [ $# -gt 2 ]; then
+        echo "Uso: usuarios.sh --report | --check usuario | --sinpass"
+        exit 2
+    fi
+
+    if [ $# -ne 2 ] || ! getent passwd "$usuario" &gt; /dev/null 2&gt;&amp;1; then
+        echo "Usuario $usuario no encontrado"
+        exit 3
+    fi
+fi
+
+# Función es_normal
+function es_normal() {
+    if [ "$1" -ge 1000 ] &amp;&amp; [ "$1" -lt 60000 ]; then
+        return 0    # usuario normal
+    fi
+    return 1        # usuario del sistema o especial
+}
+
+# Función tiene_pass
+function tiene_pass() {
+    # el segundo campo de passwd -S es P (con contraseña), L (bloqueada) o NP (sin contraseña)
+    estado=$(passwd -S "$1" 2&gt;/dev/null | cut -d' ' -f2)
+
+    if [ "$estado" = "P" ]; then
+        return 0
+    fi
+    return 1
+}
+
+# Función report
+function report() {
+    total=0
+    sin_pass=0
+
+    while IFS=: read -r user x uid gid desc home shell; do
+        if es_normal "$uid"; then
+            total=$((total + 1))
+
+            if [ -d "$home" ]; then
+                h="OK"
+            else
+                h="NO"
+            fi
+
+            if tiene_pass "$user"; then
+                color="$verde"
+                p="SI"
+            else
+                color="$rojo"
+                p="NO"
+                sin_pass=$((sin_pass + 1))
+            fi
+
+            printf "%b%-10s UID=%-6s shell=%-20s home=%-3s contraseña=%-2s%b\n" \
+                "$color" "$user" "$uid" "$shell" "$h" "$p" "$reset"
+        fi
+    done &lt; /etc/passwd
+
+    echo "Total de usuarios normales: $total"
+    echo "Usuarios sin contraseña: $sin_pass"
+
+    return 0
+}
+
+# Función check
+function check() {
+    # guarda los campos del usuario en un array (user x uid gid comentarios... home shell)
+    u=( $(getent passwd "$usuario" | tr ':' ' ') )
+
+    # el campo de comentarios puede tener espacios o estar vacío, así que
+    # home y shell se cogen contando desde el final del array
+    uid="${u[2]}"
+    gid="${u[3]}"
+    home="${u[-2]}"
+    shell="${u[-1]}"
+
+    echo "Usuario: ${u[0]}"
+    echo "UID: $uid"
+    echo "GID: $gid"
+    echo "Grupos: $(id -Gn "$usuario")"
+
+    if [ -d "$home" ]; then
+        echo "Home: $home (existe)"
+    else
+        echo "Home: $home (no existe)"
+    fi
+
+    echo "Shell: $shell"
+
+    if tiene_pass "$usuario"; then
+        echo "Contraseña: establecida"
+    else
+        echo "Contraseña: NO establecida"
+    fi
+
+    return 0
+}
+
+# Función sinpass
+function sinpass() {
+    hay=0
+
+    while IFS=: read -r user x uid resto; do
+        if es_normal "$uid" &amp;&amp; ! tiene_pass "$user"; then
+            echo "$user"
+            hay=1
+        fi
+    done &lt; /etc/passwd
+
+    return $hay    # 1 si hay algún usuario normal sin contraseña, 0 si no
+}
+
+if [ "$opcion" = "--report" ]; then
+    report
+
+elif [ "$opcion" = "--check" ]; then
+    check
+
+elif [ "$opcion" = "--sinpass" ]; then
+    sinpass
+fi
+
+exit $?</code></pre>
+<p>Al leer <code>/etc/passwd</code> con <code>IFS=:</code>, cada campo va a su variable. En <code>check</code>, los campos se guardan en un array y la carpeta y la shell se cogen contando desde el final, porque el nombre completo puede tener varias palabras o estar vacío.</p>
+</details>
+</section>
+<h3>Los más largos</h3>
+<section class="ejercicio" data-nivel="Extra" id="s-7">
+<h4><i>7</i> Aula 2.0: el mapa con menú</h4>
+<p>El mapa del aula, ampliado. Recibe la red, por ejemplo <code>192.168.1</code>, averigua las IP de los equipos con una barra que avanza mientras tanto, y pinta el mapa con un menú debajo: actualizar, hacer ping a un equipo, ver el porcentaje de equipos conectados y salir.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="aula.sh" data-lang="bash"><code>#!/bin/bash
+
+# Parámetros
+red="$1"
+
+# Colores
+verde='\e[32m'
+amarillo='\e[33m'
+rojo='\e[31m'
+reset='\e[0m'
+
+# Datos del aula
+declare -A macs=(
+    [1]="02:00:00:00:00:01" [2]="02:00:00:00:00:02" [3]="02:00:00:00:00:03" [4]="02:00:00:00:00:04"
+    [5]="02:00:00:00:00:05" [6]="02:00:00:00:00:06" [7]="02:00:00:00:00:07" [8]="02:00:00:00:00:08"
+    [9]="02:00:00:00:00:09" [10]="02:00:00:00:00:10" [11]="02:00:00:00:00:11" [12]="02:00:00:00:00:12"
+)
+
+mapa="
+ 1  2  3  4
+ 5  6 __  7
+ 8  9 10 11
+12 __ __ __"
+
+declare -A ips
+
+# Comprobaciones: tiene que ser root
+if [ "$EUID" -ne 0 ]; then
+    echo "Se requieren privilegios administrativos."
+    exit 2
+fi
+
+# Comprobación de que hay 1 parámetro
+if [ $# -ne 1 ]; then
+    echo "Uso: aula.sh red"
+    exit 2
+fi
+
+# Comprobación del formato del parámetro (número.número.número)
+if [[ ! "$red" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Red no válida."
+    exit 2
+fi
+
+# Función pintabarra
+function pintabarra() {
+    ancho="$1"
+    porcentaje="$2"
+
+    # color según el porcentaje
+    if [ "$porcentaje" -ge 70 ]; then
+        color="$verde"
+    elif [ "$porcentaje" -ge 40 ]; then
+        color="$amarillo"
+    else
+        color="$rojo"
+    fi
+
+    llenos=$((ancho * porcentaje / 100))
+    barra=""
+
+    for ((i = 0; i &lt; ancho; i++)); do
+        if [ "$i" -lt "$llenos" ]; then
+            barra+="█"
+        else
+            barra+="▒"
+        fi
+    done
+
+    # \r vuelve al principio de la línea para poder repintar la barra
+    printf "\r%b%s%b %3d%%" "$color" "$barra" "$reset" "$porcentaje"
+}
+
+# Función obtener_ips
+function obtener_ips() {
+    unset ips
+    declare -gA ips    # array asociativo global (equipo -&gt; ip)
+
+    # ping de un solo envío a las 254 direcciones, todos en segundo plano
+    for i in $(seq 1 254); do
+        ping -c1 -W1 "$red.$i" &gt; /dev/null 2&gt;&amp;1 &amp;
+    done
+
+    # mientras queden pings en marcha, pinta la barra con los que ya han terminado
+    while [ "$(jobs -r | wc -l)" -gt 0 ]; do
+        pendientes=$(jobs -r | wc -l)
+        pintabarra 30 $(((254 - pendientes) * 100 / 254))
+        sleep 0.2
+    done
+
+    wait    # espera a que terminen todos
+    pintabarra 30 100
+    echo
+
+    # busca la IP de cada equipo en la tabla de vecinos a partir de su MAC
+    for n in "${!macs[@]}"; do
+        ip=$(ip neigh | grep "^$red\." | grep -i "${macs[$n]}" | cut -d' ' -f1 | head -n1)
+        if [ -n "$ip" ]; then
+            ips[$n]="$ip"
+        fi
+    done
+
+    return 0
+}
+
+# Función pintar_mapa
+function pintar_mapa() {
+    while read -r fila; do
+        if [ -z "$fila" ]; then
+            continue    # salta las líneas vacías del mapa
+        fi
+
+        for celda in $fila; do
+            if [ "$celda" = "__" ]; then
+                printf "    "                                       # hueco
+            elif [ -n "${ips[$celda]}" ]; then
+                printf "%b%2s%b  " "$verde" "$celda" "$reset"       # tiene IP
+            else
+                printf "%b%2s%b  " "$rojo" "$celda" "$reset"        # sin IP
+            fi
+        done
+        echo
+    done &lt;&lt;&lt; "$mapa"
+
+    return 0
+}
+
+obtener_ips
+
+while true; do
+    clear
+    pintar_mapa
+    echo
+    echo " 1) Actualizar mapa"
+    echo " 2) Hacer ping a un equipo"
+    echo " 3) Ver porcentaje de equipos conectados"
+    echo " q) Salir"
+    read -r -p "Introduzca opción: " op
+
+    case "$op" in
+        1)
+            obtener_ips
+            ;;
+        2)
+            read -r -p "Número de equipo: " eq
+
+            # el equipo debe existir en macs
+            if [ -z "$eq" ] || [ -z "${macs[$eq]}" ]; then
+                echo "El equipo no existe."
+            elif [ -z "${ips[$eq]}" ]; then
+                echo "El equipo $eq no tiene IP (apagado o fuera de la red)."
+            elif ping -c3 -W1 "${ips[$eq]}" &gt; /dev/null 2&gt;&amp;1; then
+                echo "El equipo $eq (${ips[$eq]}) responde al ping."
+            else
+                echo "El equipo $eq (${ips[$eq]}) NO responde al ping."
+            fi
+            read -r -p "Pulsa Intro para volver al menú..." pausa
+            ;;
+        3)
+            total=${#macs[@]}
+            conectados=${#ips[@]}
+            pct=$((conectados * 100 / total))
+
+            pintabarra 30 "$pct"
+            echo
+            echo "$conectados de $total equipos conectados"
+            read -r -p "Pulsa Intro para volver al menú..." pausa
+            ;;
+        q)
+            exit 0
+            ;;
+        *)
+            continue    # cualquier otra opción: vuelve a preguntar
+            ;;
+    esac
+done</code></pre>
+<p>Para la barra se cuentan con <code>jobs -r</code> los ping que siguen en marcha. <code>\r</code> vuelve al principio de la línea, y así cada barra se pinta encima de la anterior.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Extra" id="s-8">
+<h4><i>8</i> El ahorcado</h4>
+<p>La palabra sale al azar de una lista del propio script, o de un fichero con una palabra por línea si se pasa como parámetro. En cada turno enseña el muñeco, las letras acertadas y los fallos. Lo que no sea una letra, o las que ya se han dicho, no cuentan. Al sexto fallo se pierde.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="ahorcado.sh" data-lang="bash"><code>#!/bin/bash
+
+# Parámetros
+fichero="$1"
+
+# Datos del juego
+lista_interna=(javascript terminal servidor directorio variable contrasena kernel administrador)
+
+# muñeco en 7 etapas (de 0 a 6 fallos)
+muneco=(
+"  +---+
+  |   |
+      |
+      |
+      |
+      |
+========="
+"  +---+
+  |   |
+  O   |
+      |
+      |
+      |
+========="
+"  +---+
+  |   |
+  O   |
+  |   |
+      |
+      |
+========="
+"  +---+
+  |   |
+  O   |
+ /|   |
+      |
+      |
+========="
+"  +---+
+  |   |
+  O   |
+ /|\\  |
+      |
+      |
+========="
+"  +---+
+  |   |
+  O   |
+ /|\\  |
+ /    |
+      |
+========="
+"  +---+
+  |   |
+  O   |
+ /|\\  |
+ / \\  |
+      |
+========="
+)
+
+# Comprobaciones
+# Comprobación de que hay como máximo 1 parámetro
+if [ $# -gt 1 ]; then
+    echo "Uso: ahorcado.sh [fichero]"
+    exit 2
+fi
+
+# Comprobación del fichero (si se pasa, debe existir y poder leerse)
+if [ $# -eq 1 ]; then
+    if [ ! -f "$fichero" ] || [ ! -r "$fichero" ]; then
+        echo "No se puede leer el fichero de palabras."
+        exit 3
+    fi
+
+    # Comprobación de que el fichero no está vacío
+    if [ ! -s "$fichero" ]; then
+        echo "El fichero no tiene palabras."
+        exit 3
+    fi
+fi
+
+# Función cargar_palabras
+function cargar_palabras() {
+    palabras=()
+
+    if [ -z "$fichero" ]; then
+        palabras=("${lista_interna[@]}")
+    else
+        while read -r linea; do
+            linea="${linea//$'\r'/}"    # quita el retorno de carro si el fichero viene de Windows
+            linea="${linea,,}"          # a minúsculas
+            # ignora las líneas vacías (y las que tengan algo que no sean letras a-z)
+            if [[ "$linea" =~ ^[a-z]+$ ]]; then
+                palabras+=("$linea")
+            fi
+        done &lt; "$fichero"
+    fi
+
+    return 0
+}
+
+# Función pintar
+function pintar() {
+    echo "${muneco[$fallos]}"
+    echo
+
+    visible=""
+    for ((i = 0; i &lt; ${#palabra}; i++)); do
+        letra="${palabra:i:1}"
+        if [[ "$aciertos" == *"$letra"* ]]; then
+            visible+="$letra "
+        else
+            visible+="_ "
+        fi
+    done
+
+    echo "  Palabra: $visible"
+    echo "  Fallos ($fallos/6): $lista_fallos"
+    echo
+
+    return 0
+}
+
+# Función comprobar
+function comprobar() {
+    if [[ "$palabra" == *"$1"* ]]; then
+        return 0    # la letra está en la palabra
+    fi
+    return 1
+}
+
+cargar_palabras
+
+# por si el fichero solo tenía líneas vacías o no válidas
+if [ ${#palabras[@]} -eq 0 ]; then
+    echo "El fichero no tiene palabras."
+    exit 3
+fi
+
+palabra="${palabras[RANDOM % ${#palabras[@]}]}"
+fallos=0
+aciertos=""        # letras acertadas
+dichas=""          # todas las letras dichas (para no repetir)
+lista_fallos=""    # letras falladas, para mostrarlas
+
+while true; do
+    clear
+    pintar
+
+    # ¿ha ganado? (todas las letras de la palabra están en aciertos)
+    gana=1
+    for ((i = 0; i &lt; ${#palabra}; i++)); do
+        if [[ "$aciertos" != *"${palabra:i:1}"* ]]; then
+            gana=0
+        fi
+    done
+
+    if [ "$gana" -eq 1 ]; then
+        echo "¡Has ganado!"
+        exit 0
+    fi
+
+    # ¿ha perdido?
+    if [ "$fallos" -ge 6 ]; then
+        echo "Has perdido. La palabra era: $palabra"
+        exit 1
+    fi
+
+    # pide una letra hasta que sea válida (sin penalizar si no lo es)
+    while true; do
+        read -r -p "  Letra: " entrada || exit 1    # Ctrl+D (fin de entrada) sale del juego
+        letra="${entrada,,}"    # mayúsculas y minúsculas valen
+
+        if [[ ! "$letra" =~ ^[a-z]$ ]]; then
+            echo "  Escribe una sola letra de la a a la z."
+            continue
+        fi
+
+        if [[ "$dichas" == *"$letra"* ]]; then
+            echo "  Esa letra ya la has dicho."
+            continue
+        fi
+
+        break
+    done
+
+    dichas+="$letra"
+
+    if comprobar "$letra"; then
+        aciertos+="$letra"
+    else
+        fallos=$((fallos + 1))
+        lista_fallos+="${lista_fallos:+, }$letra"
+    fi
+done</code></pre>
+<p><code>${palabra:i:1}</code> es la letra que está en la posición <code>i</code>. Las letras acertadas se van juntando en un texto, y con <code>*"$letra"*</code> se mira si una está dentro.</p>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Guía rápida" data-grupo="Para repasar" data-resumen="Lo que más se usa, para tenerlo delante mientras practicas" id="plantillas">
+<h2>Guía rápida</h2>
+<p class="intro">Trozos que se copian casi igual en todos los scripts. Con los botones puedes practicar a escribirlos de memoria.</p>
+<h3>El esqueleto</h3>
+<pre class="memoria" data-lang="bash"><code>#!/bin/bash
+# Qué hace el script
+# Uso: script.sh fichero directorio
+
+if [ $# -ne 2 ]; then
+    echo "Uso: $0 fichero directorio" &gt;&amp;2
+    exit 1
+fi
+fichero="$1"
+directorio="$2"
+[ -f "$fichero" ] || { echo "«$fichero» no existe" &gt;&amp;2; exit 2; }
+[ -w "$directorio" ] || { echo "No puedo escribir en «$directorio»" &gt;&amp;2; exit 3; }</code></pre>
+<h3>Bucles</h3>
+<pre class="memoria" data-lang="bash"><code>for f in "$dir"/*; do
+    [ -f "$f" ] || continue
+    echo "$f"
+done</code></pre>
+<pre class="memoria" data-lang="bash"><code>while IFS= read -r linea; do
+    echo "$linea"
+done &lt; "$fichero"</code></pre>
+<pre class="memoria" data-lang="bash"><code>while IFS= read -r f; do
+    echo "$f"
+done &lt; &lt;(find "$dir" -type f)</code></pre>
+<pre class="memoria" data-lang="bash"><code>while read -p "Opción: " r; do
+    case "$r" in
+        a) echo "Has elegido a" ;;
+        q) break ;;
+        *) echo "No existe" ;;
+    esac
+done</code></pre>
+<h3>Función</h3>
+<pre class="memoria" data-lang="bash"><code># suma a b
+suma() {
+    local a="$1" b="$2"
+    echo $((a + b))
+}
+total=$(suma 3 4)</code></pre>
+<h3>Lo que siempre se busca</h3>
+<table data-tapa="2" data-tapa-t="Tapar las soluciones">
+<thead><tr><th>Quiero…</th><th>Pongo</th></tr></thead>
+<tbody>
+<tr><td>Un número al azar entre dos</td><td><code>$((RANDOM % (max - min + 1) + min))</code></td></tr>
+<tr><td>Saber si es un número</td><td><code>[[ "$n" =~ ^[0-9]+$ ]]</code></td></tr>
+<tr><td>Saber si soy root</td><td><code>[ "$EUID" -eq 0 ]</code></td></tr>
+<tr><td>Saber si existe un usuario</td><td><code>id "$u" &amp;&gt; /dev/null</code></td></tr>
+<tr><td>La fecha para un nombre</td><td><code>$(date +%Y-%m-%d_%H-%M-%S)</code></td></tr>
+<tr><td>El nombre sin la ruta</td><td><code>$(basename "$f")</code> o <code>${f##*/}</code></td></tr>
+<tr><td>La carpeta de una ruta</td><td><code>$(dirname "$f")</code> o <code>${f%/*}</code></td></tr>
+<tr><td>La extensión</td><td><code>${f##*.}</code></td></tr>
+<tr><td>Quitar la barra final</td><td><code>${dir%/}</code></td></tr>
+<tr><td>Pasar a minúsculas</td><td><code>${v,,}</code></td></tr>
+<tr><td>Un valor si falta el parámetro</td><td><code>${1:-valor}</code></td></tr>
+<tr><td>El MD5 sin el nombre</td><td><code>$(md5sum "$f" | cut -d' ' -f1)</code></td></tr>
+<tr><td>El tamaño en bytes</td><td><code>$(stat -c %s "$f")</code></td></tr>
+<tr><td>La fecha de modificación</td><td><code>$(stat -c %y "$f")</code></td></tr>
+<tr><td>La carpeta del propio script</td><td><code>$(dirname "$0")</code></td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Errores típicos" data-resumen="Lo que falla más a menudo y cómo se escribe bien" id="errores">
+<h2>Errores típicos</h2>
+<p class="intro">Los de mis chuletas del examen, juntos.</p>
+<table data-tapa="2" data-tapa-t="Tapar lo correcto">
+<thead><tr><th>Se escribe mal</th><th>Por qué, y cómo va</th></tr></thead>
+<tbody>
+<tr><td><code>a = 1</code></td><td>Con espacios, Bash cree que <code>a</code> es un comando: <code>a=1</code></td></tr>
+<tr><td><code>$a=1</code></td><td>Al asignar no se pone el <code>$</code></td></tr>
+<tr><td><code>[ $x = 1 ]</code></td><td>Falla si <code>x</code> está vacía: <code>[ "$x" = 1 ]</code></td></tr>
+<tr><td><code>[$x = 1]</code></td><td>Faltan los espacios junto a los corchetes: <code>[ "$x" = 1 ]</code></td></tr>
+<tr><td><code>[ "$a" &gt; "$b" ]</code></td><td>El <code>&gt;</code> redirige a un fichero. Para números, <code>-gt</code></td></tr>
+<tr><td><code>[ "$a" = 5 ]</code> con números</td><td><code>=</code> compara textos. Para cantidades, <code>-eq</code>, <code>-lt</code>…</td></tr>
+<tr><td><code>[ $a -gt 3 &amp;&amp; $b -lt 2 ]</code></td><td>Dos corchetes unidos por <code>&amp;&amp;</code>, o <code>[[ … &amp;&amp; … ]]</code></td></tr>
+<tr><td><code>$((2+2))</code> solo en una línea</td><td>Intenta ejecutar el <code>4</code> como si fuera un comando: <code>echo $((2+2))</code></td></tr>
+<tr><td><code>for f in $(ls)</code></td><td>Parte los nombres con espacios: <code>for f in *</code></td></tr>
+<tr><td><code>$*</code> para recorrer los parámetros</td><td><code>"$@"</code>, que los deja separados aunque lleven espacios</td></tr>
+<tr><td><code>ls | while read …</code></td><td>Lo que cambies dentro se pierde: <code>while read … done &lt; &lt;(ls)</code></td></tr>
+<tr><td><code>${v:-3}</code> para los tres últimos</td><td>Eso es un valor por defecto. Lleva un espacio: <code>${v: -3}</code></td></tr>
+<tr><td><code>echo "a\nb"</code></td><td>No salta de línea sin <code>-e</code></td></tr>
+<tr><td><code>rm -rf "$d"/*</code></td><td>Si <code>d</code> está vacía, borra desde la raíz. Compruébala antes</td></tr>
+<tr><td><code>cd "$d"</code> y seguir</td><td>Si no puede entrar, sigue donde estaba: <code>cd "$d" || exit</code></td></tr>
+<tr><td>Mirar <code>$?</code> dos líneas después</td><td>Ya es el de otro comando. Guárdalo justo detrás: <code>res=$?</code></td></tr>
+<tr><td>Una función que acaba en <code>echo</code></td><td>Siempre devuelve 0. Pon un <code>return</code></td></tr>
+<tr><td><code>exit</code> dentro de una función</td><td>Termina el script entero. Para salir solo de ella, <code>return</code></td></tr>
+<tr><td>Un mensaje parecido al del enunciado</td><td>Cópialo letra por letra</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Practicar" data-resumen="Qué imprime, qué hace falta y órdenes para escribir" id="practica">
+<h2>Practicar</h2>
+<p class="intro">Las preguntas salen en un orden distinto cada vez. Al final hay un examen que mezcla las de todos los apartados.</p>
+<div class="practica" data-ejercicios="TEST" data-examen="20"></div>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+TEST: [
+  { t: "Qué imprime", i: "Piénsalo antes de mirar las opciones.", x: [
+    ["`a=5; b=3; echo \"$a+$b\"`", ["`5+3`", "`8`", "`$a+$b`", "Un error"], 0, "Entre comillas solo se cambian las variables. Para sumar hace falta `$((a + b))`."],
+    ["`v=\"dos  palabras\"; echo $v`, con dos espacios en medio", ["`dos palabras`, con uno solo", "`dos  palabras`, con los dos espacios", "`$v`", "Solo `dos`"], 0, "Sin comillas, Bash parte el valor en palabras, y `echo` las junta con un espacio."],
+    ["`echo '$HOME'`", ["`$HOME`", "La ruta de tu carpeta personal", "Una línea vacía", "`'$HOME'`"], 0, "Las comillas simples no cambian nada de lo que llevan dentro."],
+    ["`echo $((7 / 2))`", ["`3`", "`3.5`", "`4`", "`7 / 2`"], 0, "Bash corta los decimales, no redondea."],
+    ["`echo {1..3}{a,b}`", ["`1a 1b 2a 2b 3a 3b`", "`1a 2b 3a`", "`123ab`", "`{1..3}{a,b}`"], 0, "Las sucesiones se combinan todas con todas."],
+    ["`f=/var/log/syslog.1; echo ${f##*.}`", ["`1`", "`syslog.1`", "`/var/log/syslog`", "`log/syslog.1`"], 0, "Dos `#` quitan por delante lo más largo que acabe en punto."],
+    ["`f=foto.tar.gz; echo ${f%.*}`", ["`foto.tar`", "`foto`", "`gz`", "`tar.gz`"], 0, "Un solo `%` quita por detrás lo más corto que empiece por un punto."],
+    ["`a=(uno dos tres); echo ${#a[@]}`", ["`3`", "`uno dos tres`", "`2`", "`11`"], 0, "Con `#` delante se cuentan los elementos."],
+    ["`a=(uno dos tres); echo $a[1]`", ["`uno[1]`", "`dos`", "`uno`", "`uno dos tres[1]`"], 0, "Sin llaves, `$a` es la posición 0 y `[1]` es texto. Lo correcto es `${a[1]}`."],
+    ["`false || echo A && echo B`", ["`A` y `B`", "Solo `A`", "Solo `B`", "Nada"], 0, "`false` falla, así que se ejecuta `echo A`. Como ese va bien, también `echo B`."],
+    ["`n=0; echo x | while read l; do n=9; done; echo $n`", ["`0`", "`9`", "`x`", "Nada"], 0, "El bucle está en una tubería, o sea, en otro proceso. Su `n` desaparece con él."],
+    ["`[ 10 = 010 ] && echo sí || echo no`", ["`no`", "`sí`", "Un error", "Nada"], 0, "El `=` compara textos. Con `-eq` serían iguales."]
+  ] },
+  { t: "Teoría", i: "Conceptos que conviene tener claros.", x: [
+    ["¿Qué hace `source script.sh` que no hace `./script.sh`?", ["Lo ejecuta en el shell en el que estás, y sus variables se quedan", "Lo ejecuta más rápido porque lo compila", "Le da permiso de ejecución", "Usa el intérprete de la primera línea"], 0, "Tampoco necesita el permiso `x`."],
+    ["¿Cuál es la diferencia entre `\"$@\"` y `\"$*\"`?", ["`\"$@\"` da cada parámetro por separado y `\"$*\"` todos en un solo texto", "`\"$@\"` incluye `$0` y `\"$*\"` no", "`\"$*\"` cuenta los parámetros", "Ninguna"], 0, "Para recorrer parámetros se usa siempre `\"$@\"`."],
+    ["¿Qué variable dice cuántos parámetros ha recibido el script?", ["`$#`", "`$?`", "`$@`", "`$0`"], 0, "`$?` es el código de salida, `$@` la lista y `$0` el nombre."],
+    ["¿Qué código de salida significa que todo ha ido bien?", ["0", "1", "255", "Cualquiera mayor que 0"], 0, "Es al revés que en otros lenguajes, donde 0 es falso."],
+    ["¿Qué ventaja tiene `[[ ]]` sobre `[ ]`?", ["Admite patrones, expresiones regulares y `&&` dentro", "Funciona en cualquier shell", "Compara números con decimales", "Es un comando externo"], 0, "Es propio de Bash. En un script para `sh` hay que usar `[ ]`."],
+    ["¿Para qué sirve `local`?", ["Para que la variable solo exista dentro de la función", "Para que no se pueda cambiar", "Para compartirla con otros scripts", "Para guardarla en el disco"], 0, "Sin `local`, las variables de una función son de todo el script."],
+    ["¿Qué hace `return 3` dentro de una función?", ["Termina la función y deja 3 en `$?`", "Escribe un 3", "Termina el script con el código 3", "Vuelve a la línea 3"], 0, "Para devolver un dato se usa `echo` y se recoge con `$( )`."],
+    ["En Debian, ¿qué intérprete hay detrás de `/bin/sh`?", ["`dash`", "`bash`", "`zsh`", "`busybox`"], 0, "Por eso un script con arrays falla al lanzarlo con `sh`."],
+    ["¿Qué diferencia hay entre `break` y `continue`?", ["`break` sale del bucle y `continue` pasa a la vuelta siguiente", "`break` termina el script y `continue` sale del bucle", "`continue` solo vale en los `while`", "Son iguales"], 0, "`break 2` sale de dos bucles a la vez."],
+    ["¿Qué hace `set -u`?", ["Da un error si se usa una variable que no existe", "Termina el script al primer fallo", "Enseña cada orden antes de ejecutarla", "Limpia la pantalla"], 0, "Las otras son `set -e` y `set -x`."],
+    ["¿Qué señal no se puede capturar con `trap`?", ["`KILL`, la 9", "`INT`, la 2", "`TERM`, la 15", "`HUP`, la 1"], 0, "Por eso `kill -9` es el último recurso: el programa no puede limpiar antes de morir."],
+    ["¿Qué hace `while IFS=: read -r a b; do …; done < /etc/passwd`?", ["Lee línea a línea y mete en `a` el usuario y en `b` todo lo demás", "Lee solo la primera línea", "Cambia los dos puntos del fichero por espacios", "Guarda en `b` la contraseña"], 0, "La última variable se queda con lo que sobra."]
+  ] },
+  { t: "Escríbelo tú", i: "Una sola línea. Hay más de una forma correcta, y se admiten las más habituales.", cmd: [
+    ["Da permiso de ejecución a `copia.sh`", ["chmod +x copia.sh", "chmod u+x copia.sh", "chmod a+x copia.sh", "chmod 755 copia.sh", "chmod +x ./copia.sh"], "Con `755` además queda como `rwxr-xr-x`."],
+    ["La primera línea de un script de Bash", ["#!/bin/bash", "#!/usr/bin/env bash", "#! /bin/bash"], "Tiene que ser la primera del fichero, sin nada delante."],
+    ["Pregunta `Nombre: ` y guarda la respuesta en `n`", ["read -p \"Nombre: \" n", "read -p 'Nombre: ' n", "read -r -p \"Nombre: \" n", "read -rp \"Nombre: \" n"], "`-p` escribe el texto sin saltar de línea."],
+    ["La condición «`$f` existe y es un fichero normal»", ["[ -f \"$f\" ]", "[[ -f \"$f\" ]]", "[[ -f $f ]]", "test -f \"$f\""], "`-e` valdría también para un directorio."],
+    ["La condición «`$n` es mayor que 10»", ["[ \"$n\" -gt 10 ]", "[[ \"$n\" -gt 10 ]]", "[[ $n -gt 10 ]]", "[ $n -gt 10 ]", "(( n > 10 ))", "((n > 10))", "(( $n > 10 ))", "(($n > 10))", "((n>10))"], "Con `[ ]` no se puede usar `>`, que es una redirección."],
+    ["Suma 1 a la variable `i`", ["((i++))", "((i+=1))", "((i += 1))", "((++i))", "i=$((i+1))", "i=$((i + 1))", "i=$(($i+1))", "i=$(($i + 1))", "let i++", "let i+=1"], "Sin espacios alrededor del `=` cuando es una asignación normal."],
+    ["Guarda en `hoy` la fecha con el formato `2026-11-05`", ["hoy=$(date +%Y-%m-%d)", "hoy=\"$(date +%Y-%m-%d)\"", "hoy=$(date +%F)", "hoy=\"$(date +%F)\"", "hoy=`date +%F`"], "`$( )` guarda lo que escribe el comando."],
+    ["Recorre los parámetros del script con la variable `p` (solo la línea del `for`, hasta el `do`)", ["for p in \"$@\"; do", "for p in \"$@\" ; do", "for p; do"], "Las comillas mantienen juntos los que llevan espacios."],
+    ["Declara un array con nombres que se llame `ips`", ["declare -A ips"], "Con `-a` minúscula sería uno normal, con números."],
+    ["Manda el texto `Error` al canal de errores", ["echo \"Error\" >&2", "echo Error >&2", "echo 'Error' >&2", ">&2 echo \"Error\"", ">&2 echo Error", "echo \"Error\" 1>&2", "echo Error 1>&2"], "Así no se mezcla con la salida buena si alguien la guarda en un fichero."]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>

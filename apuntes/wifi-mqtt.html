@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="iot">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wi-Fi y MQTT con el ESP32, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Internet de las cosas: conectar el ESP32 a una red Wi-Fi, qué es un bróker MQTT, cómo enviar y recibir mensajes con MicroPython y los cinco proyectos de clase resueltos.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="python">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>Wi-Fi y MQTT con el ESP32</h1>
+    <p class="intro">La placa se conecta a la red y se habla con otros dispositivos a través de un intermediario, el bróker. Aquí está cómo se envía, cómo se recibe y los cinco proyectos resueltos.</p>
+  </header>
+<p>Los programas dan por sabido lo de la página de <a href="micropython.html">MicroPython con el ESP32</a>: botones, sensor, pantalla y servo.</p>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="El Wi-Fi del ESP32" data-grupo="Conectarse" data-grupo-texto="La red, el bróker y los mensajes." data-resumen="Qué redes admite, sus tres modos y el código para conectarse" id="wifi">
+<h2>El Wi-Fi del ESP32</h2>
+<p class="intro">Va dentro de la propia placa. No hay que añadir ningún componente ni ningún cable, solo programarlo.</p>
+<ul>
+<li>Usa 802.11 b/g/n y <b>solo en la banda de 2,4 GHz</b>. Las redes de 5 GHz no las ve.</li>
+<li>Admite WEP, WPA y WPA2, y en las versiones compatibles también WPA3.</li>
+<li>Comparte la radio con el Bluetooth, y se turnan para no chocar.</li>
+<li>Transmitir es lo que más gasta: puede pasar de 200 mA. Con batería se envía cada cierto tiempo y entre medias se duerme la placa, lo que se llama <em>deep sleep</em>.</li>
+</ul>
+<h3>Los tres modos</h3>
+<table>
+<thead><tr><th>Modo</th><th>Qué hace</th><th>Para qué</th></tr></thead>
+<tbody>
+<tr><td>Estación, <code>network.STA_IF</code></td><td>Se conecta a un router, como cualquier otro equipo</td><td>Lo normal: enviar datos</td></tr>
+<tr><td>Punto de acceso, <code>network.AP_IF</code></td><td>Crea su propia red, con nombre y contraseña</td><td>Entrar desde el móvil a configurarla</td></tr>
+<tr><td>Mixto</td><td>Las dos cosas a la vez</td><td></td></tr>
+</tbody>
+</table>
+<h3>Conectarse</h3>
+<p>En Wokwi hay una red virtual, <code>Wokwi-GUEST</code>, que no tiene contraseña.</p>
+<pre class="explicado" data-fichero="main.py" data-lang="python">import network
+import time
+
+wlan = network.WLAN(network.STA_IF)     § En modo estación.
+wlan.active(True)                       § Enciende el Wi-Fi.
+wlan.connect("Wokwi-GUEST", "")         § Nombre de la red y contraseña.
+
+while not wlan.isconnected():           § Tarda unos segundos. Hay que esperar antes de seguir.
+    time.sleep(0.2)
+
+print("Wi-Fi OK:", wlan.ifconfig()[0])  § La IP que le ha tocado.</pre>
+<div class="trampa"><b>Hay Wi-Fi, pero no llega al bróker.</b> En la red de un centro o de una empresa puede haber puertos de salida cerrados. La placa se conecta bien a la red y aun así falla al buscar un servidor de fuera.</div>
+</section>
+<section class="tema" data-corto="Qué es MQTT" data-resumen="El bróker, los topics y los tres niveles de calidad" id="mqtt">
+<h2>Qué es MQTT</h2>
+<p class="intro">Un protocolo ligero de mensajes para dispositivos con pocos recursos o redes inestables. Funciona sobre TCP/IP y es el más usado en el Internet de las cosas.</p>
+<p>Con HTTP, el cliente tiene que estar preguntando al servidor. Con MQTT es al revés: quien tiene un dato lo <b>publica</b> y a quien le interesa le llega solo, porque está <b>suscrito</b>. Ninguno de los dos conoce al otro. Los dos hablan únicamente con el bróker.</p>
+<div class="esquema pasos-red"><svg aria-label="El móvil se suscribe a un topic, el ESP32 publica en él y el bróker entrega el mensaje" font-size="13" role="img" viewbox="0 0 540 166"><text font-weight="600" text-anchor="middle" x="52" y="16">ESP32 con sensor</text><path d="M52 26V166" stroke="var(--faint)" stroke-width="1"></path><text font-weight="600" text-anchor="middle" x="270" y="16">Bróker</text><path d="M270 26V166" stroke="var(--faint)" stroke-width="1"></path><text font-weight="600" text-anchor="middle" x="488" y="16">Móvil</text><path d="M488 26V166" stroke="var(--faint)" stroke-width="1"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="379" y="66">suscribirse a casa/salon</text><path d="M488 74H277" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M271 74l9 -4.5v9z" fill="var(--c)"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="161" y="102">publicar en casa/salon: 21 C</text><path d="M52 110H263" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M269 110l-9 -4.5v9z" fill="var(--c)"></path><text paint-order="stroke" stroke="var(--bg)" stroke-width="5" text-anchor="middle" x="379" y="138">entrega: 21 C</text><path d="M270 146H481" fill="none" stroke="var(--c)" stroke-width="1.6"></path><path d="M487 146l-9 -4.5v9z" fill="var(--c)"></path></svg></div>
+<dl>
+<div><dt>Bróker</dt><dd>El servidor intermediario. Recibe los mensajes, los filtra y los reparte.</dd></div>
+<div><dt>Topic</dt><dd>La etiqueta del mensaje, escrita como una ruta: <code>casa/salon/temperatura</code>. Solo llega a quien esté suscrito a ella.</dd></div>
+<div><dt>Publicar</dt><dd>Enviar un mensaje a un topic.</dd></div>
+<div><dt>Suscribirse</dt><dd>Pedir que te lleguen los mensajes de un topic.</dd></div>
+</dl>
+<h3>Calidad de servicio</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué garantiza cada nivel">
+<thead><tr><th>Nivel</th><th>Qué garantiza</th></tr></thead>
+<tbody>
+<tr><td>QoS 0</td><td>Se envía una vez y sin confirmar. Es el más rápido y el menos fiable</td></tr>
+<tr><td>QoS 1</td><td>Llega al menos una vez. Puede llegar repetido</td></tr>
+<tr><td>QoS 2</td><td>Llega exactamente una vez. Es el más seguro y el que más gasta</td></tr>
+</tbody>
+</table>
+<h3>Probarlo desde el navegador</h3>
+<p>En clase se usa el <a href="https://www.hivemq.com/demos/websocket-client/" rel="noopener">cliente web de HiveMQ</a>. Sirve para ver lo que manda la placa y para mandarle mensajes a mano.</p>
+<ol class="pasos">
+<li>En la conexión, el <em>host</em> es <code>broker.hivemq.com</code>. Pulsa conectar.</li>
+<li>En las suscripciones, añade tu topic y elige la calidad.</li>
+<li>En la publicación, escribe el mismo topic y un mensaje para comprobar que funciona.</li>
+<li>Abajo van saliendo los mensajes, con un color para cada topic.</li>
+</ol>
+<div class="aviso"><b>Pon nombres tuyos.</b> Todo el grupo usa el mismo bróker. Si dos personas usan el mismo topic, se mezclan los mensajes, así que cambia <code>mi-esp32</code> y <code>clase/mi-topic</code> por los tuyos.</div>
+</section>
+<section class="tema" data-corto="Enviar mensajes" data-resumen="Los tres bloques del programa que publica" id="enviar">
+<h2>Enviar mensajes</h2>
+<p class="intro">Son siempre tres bloques: conectar el Wi-Fi, conectar con el bróker y publicar.</p>
+<pre class="explicado" data-fichero="main.py" data-lang="python">import network
+import time
+from umqtt.simple import MQTTClient     § El cliente MQTT.
+
+# 1. Wi-Fi
+wlan = network.WLAN(network.STA_IF)
+wlan.active(True)
+wlan.connect("Wokwi-GUEST", "")
+while not wlan.isconnected():
+    time.sleep(0.2)
+print("Wi-Fi OK:", wlan.ifconfig()[0])
+
+# 2. Bróker
+client = MQTTClient("mi-esp32", "broker.hivemq.com")   § El nombre de este cliente y la dirección del bróker.
+client.connect()
+topic = b"clase/mi-topic"               § La `b` hace que se guarde como bytes, que es lo que espera el bróker.
+
+# 3. Publicar
+while True:
+    msg = "Hola"
+    client.publish(topic, msg)
+    print("Enviado:", msg)
+    time.sleep(3)</pre>
+</section>
+<section class="tema" data-corto="Recibir mensajes" data-resumen="La función que se ejecuta con cada mensaje y el bucle que escucha" id="recibir">
+<h2>Recibir mensajes</h2>
+<p class="intro">Se escribe una función con lo que hay que hacer y se le dice al cliente que la llame cada vez que llegue un mensaje.</p>
+<pre class="explicado" data-fichero="main.py" data-lang="python">import time
+import network
+from umqtt.simple import MQTTClient
+from machine import Pin
+
+led = Pin(2, Pin.OUT)
+
+# 1. Wi-Fi
+wlan = network.WLAN(network.STA_IF)
+wlan.active(True)
+wlan.connect("Wokwi-GUEST", "")
+while not wlan.isconnected():
+    time.sleep(0.2)
+
+# 2. Qué hacer con cada mensaje
+def al_recibir(topic, msg):                          § Una función se crea con `def`. Su contenido va tabulado.
+    mensaje = msg.decode("utf-8", "replace").strip() § El mensaje llega en bytes. Esto lo pasa a texto y le quita los espacios de los extremos.
+    print(mensaje)
+    if mensaje == "enciende":
+        led.on()
+    elif mensaje == "apaga":
+        led.off()
+
+# 3. Bróker
+topic = b"clase/mi-topic"
+client = MQTTClient("mi-esp32", "broker.hivemq.com")
+client.set_callback(al_recibir)                      § Une la función con la llegada de mensajes. Va sin paréntesis.
+client.connect()
+client.subscribe(topic)
+print("Esperando mensajes")
+
+while True:
+    client.check_msg()                               § Mira si ha llegado algo.
+    time.sleep(0.1)</pre>
+<p>Para probarlo, publica <code>enciende</code> y <code>apaga</code> desde la web de HiveMQ, en el mismo topic.</p>
+<div class="clave"><b>Lo único que cambia de un proyecto a otro es la función.</b> La conexión y el bucle son siempre iguales.</div>
+</section>
+<section class="tema" data-corto="Proyectos resueltos" data-grupo="Practicar" data-grupo-texto="Los cinco proyectos y unas preguntas." data-resumen="Dos botones, el color del LED, el sensor cada cinco segundos, el servo y la pantalla" id="ejercicios">
+<h2>Proyectos resueltos</h2>
+<p class="intro">Están completos, con la conexión incluida, para que los puedas copiar tal cual.</p>
+<h3>Tarea 5, enviar</h3>
+<section class="ejercicio" data-nivel="Básico" id="t5-1">
+<h4><i>1</i> Dos botones</h4>
+<p>Dos pulsadores, uno rojo y otro azul. Al pulsar cada uno se envía al bróker el mensaje <code>rojo</code> o <code>azul</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>import network
+import time
+from time import sleep_ms
+from machine import Pin
+from umqtt.simple import MQTTClient
+
+# Wi-Fi
+wlan = network.WLAN(network.STA_IF)
+wlan.active(True)
+wlan.connect("Wokwi-GUEST", "")
+while not wlan.isconnected():
+    time.sleep(0.2)
+print("Wi-Fi OK:", wlan.ifconfig()[0])
+
+# bróker
+client = MQTTClient("mi-esp32", "broker.hivemq.com")
+client.connect()
+print("MQTT OK")
+topic = b"clase/mi-topic"
+
+# botones
+boton_rojo = Pin(32, Pin.IN, Pin.PULL_UP)
+boton_azul = Pin(14, Pin.IN, Pin.PULL_UP)
+rojo_antes = 1
+azul_antes = 1
+
+while True:
+    rojo_ahora = boton_rojo.value()
+    azul_ahora = boton_azul.value()
+
+    if rojo_antes == 1 and rojo_ahora == 0:
+        client.publish(topic, "rojo")
+        print("Enviado: rojo")
+
+    if azul_antes == 1 and azul_ahora == 0:
+        client.publish(topic, "azul")
+        print("Enviado: azul")
+
+    rojo_antes = rojo_ahora
+    azul_antes = azul_ahora
+    sleep_ms(50)</code></pre>
+<p>Sin comparar con el valor anterior, mantener el botón pulsado llenaría el bróker de mensajes.</p>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="t5-2">
+<h4><i>2</i> Avisar del color encendido</h4>
+<p>Parte de <a href="micropython.html#t1-2">Rojo, verde, azul</a>: un botón cambia el LED encendido. Ahora, con cada cambio, envía el color que se ha encendido.</p>
+<details><summary>Una pista</summary>
+<p>Guarda el mensaje en una variable dentro de cada <code>if</code> y publica una sola vez al final.</p>
+</details>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>import network
+import time
+from time import sleep_ms
+from machine import Pin
+from umqtt.simple import MQTTClient
+
+# Wi-Fi
+wlan = network.WLAN(network.STA_IF)
+wlan.active(True)
+wlan.connect("Wokwi-GUEST", "")
+while not wlan.isconnected():
+    time.sleep(0.2)
+print("Wi-Fi OK:", wlan.ifconfig()[0])
+
+# bróker
+client = MQTTClient("mi-esp32", "broker.hivemq.com")
+client.connect()
+print("MQTT OK")
+topic = b"clase/mi-topic"
+
+led_rojo = Pin(19, Pin.OUT)
+led_verde = Pin(5, Pin.OUT)
+led_azul = Pin(16, Pin.OUT)
+boton = Pin(14, Pin.IN, Pin.PULL_UP)
+
+color = 0            # 0 rojo, 1 verde, 2 azul
+boton_antes = 1
+led_rojo.value(1)
+
+while True:
+    boton_ahora = boton.value()
+
+    if boton_antes == 1 and boton_ahora == 0:
+        led_rojo.value(0)
+        led_verde.value(0)
+        led_azul.value(0)
+
+        color += 1
+        if color == 3:
+            color = 0
+
+        if color == 0:
+            led_rojo.value(1)
+            msg = "rojo"
+        elif color == 1:
+            led_verde.value(1)
+            msg = "verde"
+        else:
+            led_azul.value(1)
+            msg = "azul"
+
+        client.publish(topic, msg)
+        print("Enviado:", msg)
+        sleep_ms(50)
+
+    boton_antes = boton_ahora
+    sleep_ms(10)</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="t5-3">
+<h4><i>3</i> El sensor, cada cinco segundos</h4>
+<p>Un DHT22 envía al bróker la temperatura y la humedad cada 5 segundos.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>import network
+import time
+import dht
+from machine import Pin
+from umqtt.simple import MQTTClient
+
+# Wi-Fi
+wlan = network.WLAN(network.STA_IF)
+wlan.active(True)
+wlan.connect("Wokwi-GUEST", "")
+while not wlan.isconnected():
+    time.sleep(0.2)
+print("Wi-Fi OK:", wlan.ifconfig()[0])
+
+# bróker
+client = MQTTClient("mi-esp32", "broker.hivemq.com")
+client.connect()
+print("MQTT OK")
+topic = b"clase/mi-topic"
+
+sensor = dht.DHT22(Pin(23))
+
+while True:
+    sensor.measure()
+    temp = sensor.temperature()
+    humedad = sensor.humidity()
+
+    msg = "Temperatura: " + str(int(temp)) + " C, Humedad: " + str(humedad) + "%"
+    client.publish(topic, msg)
+    print("Enviado:", msg)
+
+    time.sleep(5)</code></pre>
+<p>Los números pasan por <code>str()</code> para poder unirlos al texto.</p>
+</details>
+</section>
+<h3>Tarea 6, recibir</h3>
+<section class="ejercicio" data-nivel="Importante" id="t6-1">
+<h4><i>4</i> Mover un servo a distancia</h4>
+<p>Al recibir <code>up</code>, el servo se coloca a 0 grados, y al recibir <code>down</code>, a 180.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>import time
+import network
+from umqtt.simple import MQTTClient
+from machine import Pin, PWM
+
+servo = PWM(Pin(18), freq=50)
+
+# Wi-Fi
+wlan = network.WLAN(network.STA_IF)
+wlan.active(True)
+wlan.connect("Wokwi-GUEST", "")
+while not wlan.isconnected():
+    time.sleep(0.2)
+print("Wi-Fi OK:", wlan.ifconfig()[0])
+
+# qué hacer con cada mensaje
+def al_recibir(topic, msg):
+    mensaje = msg.decode("utf-8", "replace").strip()
+    print(mensaje)
+
+    if mensaje == "up":
+        servo.duty_u16(1638)
+    elif mensaje == "down":
+        servo.duty_u16(7864)
+
+# bróker
+topic = b"clase/mi-topic"
+client = MQTTClient("mi-esp32", "broker.hivemq.com")
+client.set_callback(al_recibir)
+client.connect()
+client.subscribe(topic)
+print("Esperando mensajes")
+
+while True:
+    client.check_msg()
+    time.sleep(0.1)</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Importante" id="t6-2">
+<h4><i>5</i> Cambiar el color de la pantalla</h4>
+<p>Al recibir <code>blanco</code> o <code>negro</code>, toda la pantalla OLED se pone de ese color.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="main.py" data-lang="python"><code>import time
+import network
+import ssd1306
+from umqtt.simple import MQTTClient
+from machine import Pin, I2C
+
+i2c = I2C(0, scl=Pin(22), sda=Pin(21))
+oled = ssd1306.SSD1306_I2C(128, 64, i2c)
+
+# Wi-Fi
+wlan = network.WLAN(network.STA_IF)
+wlan.active(True)
+wlan.connect("Wokwi-GUEST", "")
+while not wlan.isconnected():
+    time.sleep(0.2)
+print("Wi-Fi OK:", wlan.ifconfig()[0])
+
+# qué hacer con cada mensaje
+def al_recibir(topic, msg):
+    mensaje = msg.decode("utf-8", "replace").strip()
+    print(mensaje)
+
+    if mensaje == "blanco":
+        oled.fill(1)
+    elif mensaje == "negro":
+        oled.fill(0)
+    oled.show()
+
+# bróker
+topic = b"clase/mi-topic"
+client = MQTTClient("mi-esp32", "broker.hivemq.com")
+client.set_callback(al_recibir)
+client.connect()
+client.subscribe(topic)
+print("Esperando mensajes")
+
+while True:
+    client.check_msg()
+    time.sleep(0.1)</code></pre>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Test" data-resumen="Diez preguntas sobre el Wi-Fi, el bróker y el código" id="test">
+<h2>Test</h2>
+<p class="intro">Todas salen de esta página.</p>
+<div class="practica" data-ejercicios="TEST"></div>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+TEST: [
+  { t: "Wi-Fi y MQTT", i: "Elige una y mira la explicación.", x: [
+    ["Tu router solo emite en 5 GHz. ¿Se conecta el ESP32?", ["No, solo funciona en 2,4 GHz", "Sí, pero más lento", "Sí, si usas WPA3", "Solo en modo punto de acceso"], 0, ""],
+    ["¿En qué modo se conecta la placa a un router que ya existe?", ["Estación, `network.STA_IF`", "Punto de acceso, `network.AP_IF`", "Mixto", "Deep sleep"], 0, ""],
+    ["¿Qué hace el bróker?", ["Recibe los mensajes y los reparte a quien esté suscrito", "Mide la temperatura", "Asigna la IP a la placa", "Guarda el programa de la placa"], 0, ""],
+    ["En MQTT, ¿qué tiene que saber quien publica sobre quien recibe?", ["Nada, solo habla con el bróker", "Su IP", "Su nombre de cliente", "Su contraseña"], 0, "Es la ventaja de publicar y suscribirse: ninguno conoce al otro."],
+    ["Quieres que el mensaje llegue seguro y sin repetirse", ["QoS 2", "QoS 0", "QoS 1", "Da igual, siempre es así"], 0, "QoS 1 asegura que llega, pero puede llegar dos veces."],
+    ["¿Para qué sirve la `b` de `b\"clase/mi-topic\"`?", ["Para que el texto se trate como bytes", "Para ponerlo en negrita", "Para indicar el bróker", "Para que sea privado"], 0, ""],
+    ["¿Qué pasa si quitas el `while not wlan.isconnected()`?", ["El programa sigue antes de tener red y falla al conectar con el bróker", "Nada, no hace falta", "La placa se reinicia", "Se conecta más rápido"], 0, "Conectarse lleva unos segundos."],
+    ["¿Qué hace `client.set_callback(al_recibir)`?", ["Dice qué función se ejecuta cuando llega un mensaje", "Envía un mensaje de prueba", "Conecta con el bróker", "Se suscribe al topic"], 0, ""],
+    ["Recibes `enciende` y el LED no reacciona. En la consola no sale nada. ¿Qué miras primero?", ["Que el topic sea el mismo en los dos lados", "Que el LED sea azul", "Que la calidad sea 2", "Que haya pantalla"], 0, "Si el topic no coincide, el bróker no te entrega el mensaje."],
+    ["¿Por qué hace falta `client.check_msg()` dentro del bucle?", ["Porque es lo que mira si ha llegado algún mensaje", "Porque mantiene encendido el LED", "Porque publica el siguiente mensaje", "Porque cambia la calidad del servicio"], 0, ""]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>

@@ -1,0 +1,3287 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="iaw">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tareas de PHP resueltas, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Los 39 ejercicios de PHP y de PHP con base de datos resueltos: el código, el resultado, cómo funciona y dónde es fácil fallar.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="php">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>Tareas de PHP resueltas</h1>
+    <p class="intro">39 ejercicios con el enunciado delante y la solución escondida: el código, cómo funciona, dónde es fácil fallar y lo que sale al ejecutarlo con PHP 8.</p>
+  </header>
+  <div class="clave"><b>Para practicar.</b> Escribe tu versión antes de abrir la solución y márcalo cuando te salga sin mirar. La teoría y más ejercicios están en <a href="php-examen.html">PHP para el examen</a>.</div>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="Variables, condicionales y bucles" data-grupo="PHP" data-grupo-texto="Las ocho tareas de PHP, de las variables a las sesiones." data-n="1" data-resumen="if, switch y los tres bucles" id="t0">
+<h2>Variables, condicionales y bucles</h2>
+<h3>Ejercicios</h3>
+<section class="ejercicio" id="x0">
+<h4><i>1</i> Intercambiar dos variables</h4>
+<p>Intercambia el valor de dos variables <code>$x</code> y <code>$y</code>. Imprime los valores antes y después.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="php"><code>$x = 5;
+$y = 10;
+echo "&lt;p&gt;Antes: \$x = $x y \$y = $y&lt;/p&gt;";
+
+$swap = $x;
+$x = $y;
+$y = $swap;
+
+echo "&lt;p&gt;Después: \$x = $x y \$y = $y&lt;/p&gt;";</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Se necesita una variable auxiliar (<code>$swap</code>): si haces <code>$x = $y</code> directamente, pierdes el valor de <code>$x</code>.</li>
+<li><code>\$x</code> dentro de comillas dobles escapa el dólar e imprime el texto <code>$x</code>; <code>$x</code> sin barra imprime su valor.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>ej.php</p><div><p>Antes: $x = 5 y $y = 10</p><p>Después: $x = 10 y $y = 5</p></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x1">
+<h4><i>2</i> Imagen según la edad</h4>
+<p>Dada la edad de una persona, muestra la imagen de un niño, adolescente, adulto o anciano.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="php"><code>$nene = '&lt;img src="img/nene.png" alt="nene"&gt;';
+$nenillo = '&lt;img src="img/nenillo.png" alt="nenillo"&gt;';
+$neno = '&lt;img src="img/neno.png" alt="neno"&gt;';
+$nenon = '&lt;img src="img/nenon.png" alt="nenon"&gt;';
+
+$edad = 30;
+
+if ($edad &lt; 18) {
+    echo "$nene";
+}
+elseif ($edad &lt; 50) {
+    echo "$nenillo";
+}
+elseif ($edad &lt; 80) {
+    echo "$neno";
+}
+else {
+    echo "$nenon";
+}</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Las etiquetas <code>&lt;img&gt;</code> se guardan en variables con comillas simples (el HTML lleva comillas dobles dentro) y se imprimen con <code>echo</code>.</li>
+<li>if / elseif / else: solo se ejecuta el primer bloque cuya condición se cumple.</li>
+</ul>
+<p class="dice"><b>Fácil de fallar</b></p>
+<p>Repetir el límite de abajo con <code>&gt;</code> deja huecos: con 18 o 50 años exactos no se cumple ninguna condición (18 no es &lt; 18 ni &gt; 18) y sale la imagen del else. Como los elseif van en orden, basta con poner el límite de arriba.</p>
+<div class="dif"><div class="mas">elseif ($edad &gt; 18 &amp;&amp; $edad &lt; 50) {</div><div class="menos">elseif ($edad &lt; 50) {</div></div>
+<p>Lo mismo con el 50 y el 80.</p>
+<div class="dif"><div class="mas">elseif ($edad &gt; 50 &amp;&amp; $edad &lt; 80) {</div><div class="menos">elseif ($edad &lt; 80) {</div></div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>ej.php</p><div><p>[imagen: nenillo]</p></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x2">
+<h4><i>3</i> Tipo de triángulo</h4>
+<p>Dados 3 lados imprime si es equilátero (3 iguales), isósceles (2 iguales) o escaleno (ninguno igual).</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="php"><code>$lado1 = 2;
+$lado2 = 3;
+$lado3 = 1;
+
+if ($lado1 == $lado2 &amp;&amp; $lado1 == $lado3) {
+    echo "Pues esto es un equilátero, tres lados iguales!";
+}
+elseif ($lado1 == $lado3 || $lado1 == $lado2 || $lado2 == $lado3) {
+    echo "Esto ya es un isóceles, en plan sí, así";
+}
+else {
+    echo "Hmm esto es escaleno, tiene cualquier tamaño de lados";
+}</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>El equilátero va primero: también cumpliría la condición del isósceles.</li>
+<li>Isósceles: basta con que una pareja sea igual: tres comparaciones unidas con <code>||</code>.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>ej.php</p><div>Hmm esto es escaleno, tiene cualquier tamaño de lados</div></div>
+</details>
+</section>
+<section class="ejercicio" id="x3">
+<h4><i>4</i> Ordenar tres números</h4>
+<p>Dadas 3 variables con números distintos, imprímelos de menor a mayor.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="php"><code>$num1 = 2;
+$num2 = 3;
+$num3 = 1;
+
+if ($num1 &gt; $num2 &amp;&amp; $num2 &gt; $num3) {
+    echo "$num3 - $num2 - $num1";
+}
+elseif ($num1 &gt; $num3 &amp;&amp; $num3 &gt; $num2) {
+    echo "$num2 - $num3 - $num1";
+}
+elseif ($num2 &gt; $num1 &amp;&amp; $num1 &gt; $num3) {
+    echo "$num3 - $num1 - $num2";
+}
+elseif ($num2 &gt; $num3 &amp;&amp; $num3 &gt; $num1) {
+    echo "$num1 - $num3 - $num2";
+}
+elseif ($num3 &gt; $num1 &amp;&amp; $num1 &gt; $num2) {
+    echo "$num2 - $num1 - $num3";
+}
+elseif ($num3 &gt; $num2 &amp;&amp; $num2 &gt; $num1) {
+    echo "$num1 - $num2 - $num3";
+}
+else {
+    echo "No tiene sentido lo que has puesto, nmda que ordenar";
+}</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Hay 6 órdenes posibles: un if/elseif por cada uno.</li>
+<li>Cada condición describe el orden de mayor a menor con <code>&amp;&amp;</code> y el echo lo imprime al revés (de menor a mayor).</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>ej.php</p><div>1 - 2 - 3</div></div>
+</details>
+</section>
+<section class="ejercicio" id="x4">
+<h4><i>5</i> Días del mes (switch)</h4>
+<p>Dado <code>$mes</code> (1–12), muestra el número de días de ese mes.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="php"><code>$mes = 10;
+
+switch ($mes) {
+    case 4:
+    case 6:
+    case 9:
+    case 11:
+        echo "Tiene 30 días";
+        break;
+    case 2:
+        echo "Tiene justo 28 días";
+        break;
+    default:
+        echo "Tiene 31 días";
+}</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Varios <code>case</code> seguidos sin código entre ellos funcionan como un «o»: 4, 6, 9 y 11 comparten el mismo echo.</li>
+<li><code>default</code> recoge el resto de meses (los de 31 días).</li>
+</ul>
+<div class="nota">Con un valor fuera de 1–12 (por ejemplo 13) diría «31 días». El enunciado da por hecho que es 1–12, pero si quieres controlarlo, lista los meses de 31 en sus propios case y usa el default para el error.</div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>ej.php</p><div>Tiene 31 días</div></div>
+</details>
+</section>
+<section class="ejercicio" id="x5">
+<h4><i>6</i> Calificación según la nota (switch)</h4>
+<p><code>$nota</code> entera: 0-4 suspenso (con ánimo), 5-6 aprobado, 7-8 notable, 9-10 sobresaliente.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="php"><code>$nota = 10;
+
+switch ($nota) {
+    case 0:
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+        echo "Suspenso, nt intentalo la próxima vez";
+        break;
+    case 5:
+    case 6:
+        echo "Es un aprobado, sinduda";
+        break;
+    case 7:
+    case 8:
+        echo "Oyee ni tan mal, notable";
+        break;
+    case 9:
+    case 10:
+        echo "Bueniisma sobresaliente";
+        break;
+    default:
+        echo "La nota debe estar entre 0 y 10";
+}</code></pre>
+<pre data-fichero="Otra forma, para rangos y notas con decimales" data-lang="php"><code>switch (true) {
+    case $nota &gt;= 9:
+        echo "Bueniisma sobresaliente";
+        break;
+    case $nota &gt;= 7:
+        echo "Oyee ni tan mal, notable";
+        break;
+    case $nota &gt;= 5:
+        echo "Es un aprobado, sinduda";
+        break;
+    default:
+        echo "Uff suspendo, nt intentalo la próxima vez";
+}</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Mismo truco de agrupar case. El default detecta notas fuera de 0–10.</li>
+<li>La versión comentada con <code>switch (true)</code> sirve para rangos (y para notas con decimales).</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>ej.php</p><div>Bueniisma sobresaliente</div></div>
+</details>
+</section>
+<section class="ejercicio" id="x6">
+<h4><i>7</i> Múltiplos de 8 hasta 500 (los tres bucles)</h4>
+<p>Una sola línea: <code>8 - 16 - 24 …</code>. Hazlo con while, do-while y for.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="php"><code>// Versión con while
+$max = 500;
+$ochos = 8;
+
+while ($ochos &lt;= $max) {
+    echo $ochos;
+    if ($ochos + 8 &lt;= $max) {
+        echo " - ";
+    }
+    $ochos = $ochos + 8;
+}
+echo "&lt;/br&gt;";
+
+// Versión con do-while
+$doochos = 8;
+$salida = "";
+do {
+    $salida .= $doochos;
+    $doochos = $doochos + 8;
+
+    if ($doochos &lt;= 500) {
+        $salida .= " - ";
+    }
+} while ($doochos &lt;= 500);
+
+echo "$salida";
+echo "&lt;/br&gt;";
+
+// Versión con for
+$max = 500;
+$salida = "";
+
+for ($multiplo = 8; $multiplo &lt;= $max; $multiplo = $multiplo + 8) {
+    if ($salida !== "") {
+        $salida .= " - ";
+    }
+    $salida .= $multiplo;
+}
+
+echo $salida;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>El truco para no poner « - » detrás del último: comprobar si el siguiente múltiplo todavía cabe (do-while) o poner el separador antes de cada número salvo el primero (for).</li>
+<li><code>.=</code> va construyendo la línea en <code>$salida</code> y se imprime al final.</li>
+</ul>
+<p class="dice"><b>Fácil de fallar</b></p>
+<p>Empezar en 0 (que no se pide) y poner siempre el separador deja uno suelto al final. Hay que empezar en 8 y ponerlo solo si queda otro número.</p>
+<div class="dif"><div class="mas">$max = 500;</div><div class="mas">$ochos = 0;</div><div class="mas"> </div><div class="mas">while ($ochos &lt;= $max) {</div><div class="mas">    echo «$ochos, »;</div><div class="mas">    $ochos = $ochos + 8;</div><div class="mas"> </div><div class="mas">}</div><div class="menos">$max = 500;</div><div class="menos">$ochos = 8;</div><div class="menos"> </div><div class="menos">while ($ochos &lt;= $max) {</div><div class="menos">    echo $ochos;</div><div class="menos">    if ($ochos + 8 &lt;= $max) {</div><div class="menos">        echo « - »;</div><div class="menos">    }</div><div class="menos">    $ochos = $ochos + 8;</div><div class="menos">}</div></div>
+<p>El tope es 500. Con 1000 saldrían los múltiplos hasta 1000.</p>
+<div class="dif"><div class="mas">$max = 1000;</div><div class="menos">$max = 500;</div></div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>ej.php</p><div>8 - 16 - 24 - 32 - 40 - 48 - 56 - 64 - 72 - 80 - 88 - 96 - 104 - 112 - 120 - 128 - 136 - 144 - 152 - 160 - 168 - 176 - 184 - 192 - 200 - 208 - 216 - 224 - 232 - 240 - 248 - 256 - 264 - 272 - 280 - 288 - 296 - 304 - 312 - 320 - 328 - 336 - 344 - 352 - 360 - 368 - 376 - 384 - 392 - 400 - 408 - 416 - 424 - 432 - 440 - 448 - 456 - 464 - 472 - 480 - 488 - 496<br/>8 - 16 - 24 - 32 - 40 - 48 - 56 - 64 - 72 - 80 - 88 - 96 - 104 - 112 - 120 - 128 - 136 - 144 - 152 - 160 - 168 - 176 - 184 - 192 - 200 - 208 - 216 - 224 - 232 - 240 - 248 - 256 - 264 - 272 - 280 - 288 - 296 - 304 - 312 - 320 - 328 - 336 - 344 - 352 - 360 - 368 - 376 - 384 - 392 - 400 - 408 - 416 - 424 - 432 - 440 - 448 - 456 - 464 - 472 - 480 - 488 - 496<br/>8 - 16 - 24 - 32 - 40 - 48 - 56 - 64 - 72 - 80 - 88 - 96 - 104 - 112 - 120 - 128 - 136 - 144 - 152 - 160 - 168 - 176 - 184 - 192 - 200 - 208 - 216 - 224 - 232 - 240 - 248 - 256 - 264 - 272 - 280 - 288 - 296 - 304 - 312 - 320 - 328 - 336 - 344 - 352 - 360 - 368 - 376 - 384 - 392 - 400 - 408 - 416 - 424 - 432 - 440 - 448 - 456 - 464 - 472 - 480 - 488 - 496</div></div>
+</details>
+</section>
+<section class="ejercicio" id="x7">
+<h4><i>8</i> Tabla de multiplicar</h4>
+<p>Dado un número del 1 al 10, muestra su tabla. Si no está entre 1 y 10, un mensaje de error.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="php"><code>$tabla = 5;
+if ($tabla &gt;= 1 &amp;&amp; $tabla &lt;= 10) {
+    for ($i=1; $i &lt;= 10 ; $i++) { 
+        $resultado = $tabla * $i;
+        echo "$resultado = $tabla * $i &lt;/br&gt;";
+    }
+}
+else {
+    echo "Pon un numero de 1 al 10, que son las tablas de multiplicar";
+}</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Un for de 1 a 10 multiplica el número por el contador.</li>
+</ul>
+<p class="dice"><b>Fácil de fallar</b></p>
+<p>Comprobar solo el máximo: con 0 o un negativo también sacaría la tabla. Hay que mirar los dos extremos.</p>
+<div class="dif"><div class="mas">if ($tabla &lt;= 10) {</div><div class="menos">if ($tabla &gt;= 1 &amp;&amp; $tabla &lt;= 10) {</div></div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>ej.php</p><div>5 = 5 * 1 <br/>10 = 5 * 2 <br/>15 = 5 * 3 <br/>20 = 5 * 4 <br/>25 = 5 * 5 <br/>30 = 5 * 6 <br/>35 = 5 * 7 <br/>40 = 5 * 8 <br/>45 = 5 * 9 <br/>50 = 5 * 10 <br/></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x8">
+<h4><i>9</i> Factorial</h4>
+<p>Si el número es mayor que 10, error. Para 5: <code>5*4*3*2*1 = 120</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="php"><code>$facto = 5;
+$i=$facto;
+$operaçao = "";
+$resultao = 1;
+if ($facto &lt;= 10) {
+    do {
+        $resultao = $resultao * $i;
+        $operaçao .= $i;
+        $i--;
+            if ($i &gt;= 1) {
+                $operaçao .= "*";
+            }
+    } while ($i &gt;= 1);
+
+    echo "$operaçao = $resultao";
+}
+else {
+    echo "Demasiado grande para factorizar, que sea menos de 10 (o diez)";
+}</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>do-while que va bajando <code>$i</code> y multiplicando.</li>
+<li>El <code>*</code> solo se añade si queda algún número más (<code>$i &gt;= 1</code>), así no sale un asterisco al final.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>ej.php</p><div>5*4*3*2*1 = 120</div></div>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Arrays" data-n="2" data-resumen="Simples, asociativos y matrices" id="t1">
+<h2>Arrays</h2>
+<h3>Ejercicios</h3>
+<section class="ejercicio" id="x9">
+<h4><i>1</i> Array de 10 números</h4>
+<p>Muestra el contenido, la suma total y la media de un array de 10 números (con decimales).</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="php"><code>$numericos = array(123, 10, 50, 1.23, 11, 1, 2, 100, 1234567890, 56);
+$suma=0;
+
+for ($i=0; $i &lt; count($numericos); $i++) { 
+    echo("&lt;p&gt;Array nº $i: $numericos[$i]&lt;/p&gt;");
+    $suma += $numericos[$i];
+}
+
+echo("&lt;br&gt;");
+echo("&lt;p&gt;La suma total de todos los numericos es: $suma&lt;/p&gt;");
+
+echo("&lt;br&gt;");
+$media = $suma / count($numericos);
+echo("&lt;p&gt; la media es: $media&lt;/p&gt;");</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li><code>count($numericos)</code> sirve para el límite del for y para dividir en la media.</li>
+<li><code>$suma += …</code> acumula dentro del mismo bucle que imprime.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>ej.php</p><div><p>Array nº 0: 123</p><p>Array nº 1: 10</p><p>Array nº 2: 50</p><p>Array nº 3: 1.23</p><p>Array nº 4: 11</p><p>Array nº 5: 1</p><p>Array nº 6: 2</p><p>Array nº 7: 100</p><p>Array nº 8: 1234567890</p><p>Array nº 9: 56</p><br/><p>La suma total de todos los numericos es: 1234568244.23</p><br/><p> la media es: 123456824.423</p></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x10">
+<h4><i>2</i> Países y habitantes (asociativo)</h4>
+<p>Un array con 5 países y sus habitantes. Muéstralos todos, el que más tiene y el que menos.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="php"><code>$paises = array("España" =&gt; 48592909, "Francia" =&gt; 68373433, "Liechtenstein" =&gt; 39677, "Japón" =&gt; 124516650, "Canadá" =&gt; 40769890);
+
+$habitantesMax= 0;
+$paisGrande = "";
+
+$habitantesMin = 1000000000000000000; // numero de habitantes muy grande, pero podria usarse cualquier pais: $paises["España"]
+$paisPeque = "";
+
+foreach ($paises as $pais =&gt; $habitantes) {
+    echo("&lt;p&gt;$pais tiene: $habitantes habitantes&lt;/p&gt;");
+
+    // El pais que toque en el bucle &gt; 0 y luego con el pais siguiente &gt; anterior
+    if ($habitantes &gt; $habitantesMax) {
+        $habitantesMax = $habitantes;   // Se actualiza el máximo a una variable
+        $paisGrande = $pais;   // El país que tiene más habitantes visto antes se actualiza
+    }
+
+    // respecto el pais o el numero busca el que sea mas pequeño, si se ha puesto el pais mas pequeño el if nunca se aplicara
+    // Pero si es un pais grande sera true cuando haya otro más pequeño
+    if ($habitantes &lt; $habitantesMin) {
+        $habitantesMin = $habitantes;
+        $paisPeque = $pais;
+    }
+}
+
+echo("&lt;br&gt;");
+echo("&lt;p&gt;El pais más grande es: $paisGrande (con $habitantesMax habitantes)&lt;/p&gt;");
+echo("&lt;p&gt;El pais más pequeño es: $paisPeque (con $habitantesMin habitantes)&lt;/p&gt;");</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li><code>foreach ($paises as $pais =&gt; $habitantes)</code> da la clave (país) y el valor.</li>
+<li>Patrón máximo/mínimo: se guarda el valor y la clave cada vez que aparece uno mayor/menor.</li>
+</ul>
+<div class="nota">Para el mínimo, en vez de un número enorme inventado, es más seguro empezar con un valor real del array: <code>$habitantesMin = $paises["España"];</code></div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>ej.php</p><div><p>España tiene: 48592909 habitantes</p><p>Francia tiene: 68373433 habitantes</p><p>Liechtenstein tiene: 39677 habitantes</p><p>Japón tiene: 124516650 habitantes</p><p>Canadá tiene: 40769890 habitantes</p><br/><p>El pais más grande es: Japón (con 124516650 habitantes)</p><p>El pais más pequeño es: Liechtenstein (con 39677 habitantes)</p></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x11">
+<h4><i>3</i> Matriz 5×5</h4>
+<p>Muestra el contenido, la suma de cada fila y la suma total.</p>
+<details><summary>Ver la solución</summary>
+<pre data-lang="php"><code>$nums = [
+    [1, 2, 3, 4, 5],
+    [5, 4, 3, 2, 1],
+    [5, 6, 7, 8, 9],
+    [9, 8, 7, 6, 5],
+    [1.2, 3.4, 5.6, 7.8, 9.10]
+];
+
+$sumatotal = 0;
+$textosumasfilas = "";
+
+echo("&lt;p&gt;Los numeros son:&lt;/p&gt;");
+foreach ($nums as $i =&gt; $fila) {
+    $sumafila = 0; // se pone aqui para que vaya reiniciandose cadabucle
+
+    foreach ($fila as $j =&gt; $numero) {
+        echo("&lt;p&gt;$numero&lt;/p&gt;");
+        $sumatotal += $numero;
+        $sumafila += $numero;
+    }
+
+    // en esta variable van todas las respuetas en vez de hacer un echo por cada fila aunque se podria separar los bucles, uno para mostrar los numeros y otra para las sumas
+    $textosumasfilas .= "&lt;p&gt;La suma de los numeros de la fila \"$i\" es: $sumafila&lt;/p&gt;";
+}
+
+echo("&lt;br&gt;");
+echo($textosumasfilas);
+echo("&lt;p&gt;La suma total de todos los numeros es: $sumatotal&lt;/p&gt;");</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>foreach anidado: el de fuera recorre filas y el de dentro los números de cada fila.</li>
+<li><code>$sumafila = 0</code> va dentro del primer foreach para que se reinicie en cada fila; <code>$sumatotal</code> fuera.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>ej.php</p><div><p>Los numeros son:</p><p>1</p><p>2</p><p>3</p><p>4</p><p>5</p><p>5</p><p>4</p><p>3</p><p>2</p><p>1</p><p>5</p><p>6</p><p>7</p><p>8</p><p>9</p><p>9</p><p>8</p><p>7</p><p>6</p><p>5</p><p>1.2</p><p>3.4</p><p>5.6</p><p>7.8</p><p>9.1</p><br/><p>La suma de los numeros de la fila «0» es: 15</p><p>La suma de los numeros de la fila «1» es: 15</p><p>La suma de los numeros de la fila «2» es: 35</p><p>La suma de los numeros de la fila «3» es: 35</p><p>La suma de los numeros de la fila «4» es: 27.1</p><p>La suma total de todos los numeros es: 127.1</p></div></div>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Formularios" data-n="3" data-resumen="GET y POST, en uno o dos ficheros" id="t2">
+<h2>Formularios</h2>
+<h3>Ejercicios</h3>
+<section class="ejercicio" id="x12">
+<h4><i>1</i> Sueldo anual (GET, dos ficheros)</h4>
+<p>Formulario con nombre, apellidos, sueldo al mes y radio 12/14 pagas en un fichero; el otro calcula y muestra el sueldo anual.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="1recibir.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;tarea3&lt;/title&gt;
+&lt;/head&gt;
+
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 3&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 1&lt;/h3&gt;
+
+    &lt;?php
+    $nombre = $_GET["nombre"];
+    $apellido = $_GET["apellido"];
+    $sueldo = $_GET["sueldo"];
+    $pagas= $_GET["pagas"];
+
+    $sueldo_total = $sueldo * $pagas;
+
+    echo "&lt;p&gt;Saludos Sr/Sra $nombre $apellido&lt;/p&gt;";
+    echo "&lt;p&gt;Tu sueldo es de $sueldo_total&lt;/p&gt;";
+    ?&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<pre data-fichero="1.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;tarea3&lt;/title&gt;
+&lt;/head&gt;
+
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 3&lt;/h1&gt;&lt;br&gt;
+
+    &lt;form action="1recibir.php" method="get"&gt;
+        &lt;label for="nombre"&gt;Nombre&lt;/label&gt;
+        &lt;input type="text" name="nombre"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;label for="apellido"&gt;Apellidos&lt;/label&gt;
+        &lt;input type="text" name="apellido"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;label for="sueldo"&gt;Sueldo al mes&lt;/label&gt;
+        &lt;input type="number" name="sueldo"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;input type="radio" name="pagas" value="12" checked&gt;
+        &lt;label for="pagas"&gt;12 pagas&lt;/label&gt;
+        
+        &lt;input type="radio" name="pagas" value="14"&gt;
+        &lt;label for="pagas"&gt;14 pagas&lt;/label&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;button type="submit"&gt;Calcular sueldo&lt;/button&gt;
+    &lt;/form&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>El <code>action</code> manda los datos a <code>1recibir.php</code>, que los lee de <code>$_GET</code> con el <b>name</b> de cada input.</li>
+<li>El radio envía el <code>value</code> del marcado (12 o 14). <code>"1500" * "14"</code> funciona aunque lleguen como cadenas.</li>
+<li>Es GET: los datos se ven en la URL (<code>1recibir.php?nombre=Ana&amp;…</code>).</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>GET 1.php</p><div><b class="t">Tarea 3</b><br/>
+<div>
+<span>Nombre</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/><br/><br/>
+<span>Apellidos</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/><br/><br/>
+<span>Sueldo al mes</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/><br/><br/>
+<input aria-label="campo" checked="" disabled="" tabindex="-1" type="radio"/>
+<span>12 pagas</span>
+<input aria-label="campo" disabled="" tabindex="-1" type="radio"/>
+<span>14 pagas</span><br/><br/>
+<i class="bt">Calcular sueldo</i>
+</div></div></div>
+<div class="sale"><p>GET 1recibir.php?nombre=Ana&amp;apellido=López&amp;sueldo=1500&amp;pagas=14</p><div><b class="t">Tarea 3</b>
+<b class="t">ej 1</b>
+<p>Saludos Sr/Sra Ana López</p><p>Tu sueldo es de 21000</p></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x13">
+<h4><i>2</i> Tabla de multiplicar (POST, dos ficheros)</h4>
+<p>Un campo para el número y, en la página de destino, su tabla. Si no está entre 1 y 10, error.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="2recibir.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;tarea3&lt;/title&gt;
+&lt;/head&gt;
+
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 3&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 2&lt;/h3&gt;
+
+    &lt;?php
+    $tabla = $_POST["numero"];
+    if ($tabla &gt;= 1 &amp;&amp; $tabla &lt;= 10) {
+        for ($i=1; $i &lt;= 10 ; $i++) { 
+            $resultado = $tabla * $i;
+            echo "$resultado = $tabla * $i &lt;br&gt;";
+        }
+    }
+    else {
+        echo "Pon un numero de 1 al 10, que son las tablas de multiplicar";
+    }
+    ?&gt;
+    
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Con POST los datos van en el cuerpo de la petición, no en la URL, y se leen con <code>$_POST</code>.</li>
+</ul>
+<p class="dice"><b>Fácil de fallar</b></p>
+<p>Igual que en la Tarea 1: con 0 o un negativo sacaría la tabla. Comprueba también el mínimo.</p>
+<div class="dif"><div class="mas">if ($tabla &lt;= 10) {</div><div class="menos">if ($tabla &gt;= 1 &amp;&amp; $tabla &lt;= 10) {</div></div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>GET 2.php</p><div><b class="t">Tarea 3</b>
+<b class="t">ej 2</b>
+<div>
+<span>Número</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/><br/><br/>
+<i class="bt">Sacar tabla  de multiplicar</i>
+</div></div></div>
+<div class="sale"><p>POST 2recibir.php, con numero=7</p><div><b class="t">Tarea 3</b>
+<b class="t">ej 2</b>
+    7 = 7 * 1 <br/>14 = 7 * 2 <br/>21 = 7 * 3 <br/>28 = 7 * 4 <br/>35 = 7 * 5 <br/>42 = 7 * 6 <br/>49 = 7 * 7 <br/>56 = 7 * 8 <br/>63 = 7 * 9 <br/>70 = 7 * 10 <br/></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x14">
+<h4><i>3</i> Tres números (POST, un solo fichero)</h4>
+<p>Dados tres números, devuelve cuál es el mayor. Todo en el mismo fichero; cuando se muestra el resultado, el formulario no aparece.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="3.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;tarea3&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 3&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 3&lt;/h3&gt;
+
+    &lt;?php
+    if (isset($_POST["numero1"], $_POST["numero2"], $_POST["numero3"])) {
+        
+    $n1 = $_POST["numero1"];
+    $n2 = $_POST["numero2"];
+    $n3 = $_POST["numero3"];
+
+        if ($n1 &gt;= $n2 &amp;&amp; $n2 &gt;= $n3) {
+            echo "&lt;p&gt;El orden de mayor a menor es: $n1 $n2 $n3&lt;/p&gt;";
+        } elseif ($n1 &gt;= $n3 &amp;&amp; $n3 &gt;= $n2) {
+            echo "&lt;p&gt;El orden de mayor a menor es: $n1 $n3 $n2&lt;/p&gt;";
+        } elseif ($n2 &gt;= $n1 &amp;&amp; $n1 &gt;= $n3) {
+            echo "&lt;p&gt;El orden de mayor a menor es: $n2 $n1 $n3&lt;/p&gt;";
+        } elseif ($n2 &gt;= $n3 &amp;&amp; $n3 &gt;= $n1) {
+            echo "&lt;p&gt;El orden de mayor a menor es: $n2 $n3 $n1&lt;/p&gt;";
+        } elseif ($n3 &gt;= $n1 &amp;&amp; $n1 &gt;= $n2) {
+            echo "&lt;p&gt;El orden de mayor a menor es: $n3 $n1 $n2&lt;/p&gt;";
+        } elseif ($n3 &gt;= $n2 &amp;&amp; $n2 &gt;= $n1) {
+            echo "&lt;p&gt;El orden de mayor a menor es: $n3 $n2 $n1&lt;/p&gt;";
+        } else {
+            echo "&lt;p&gt;Algo has puesto mal... pon numeros para ordenar.&lt;/p&gt;";
+        }
+
+    } else {
+    ?&gt;
+
+    &lt;form action="3.php" method="post"&gt;
+
+        &lt;label for="numero1"&gt;Número 1&lt;/label&gt;
+        &lt;input type="number" name="numero1"&gt;
+
+        &lt;label for="numero2"&gt;Número 2&lt;/label&gt;
+        &lt;input type="number" name="numero2"&gt;
+
+        &lt;label for="numero3"&gt;Número 3&lt;/label&gt;
+        &lt;input type="number" name="numero3"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;button type="submit"&gt;Mayor a menor&lt;/button&gt;
+    &lt;/form&gt;
+    
+    &lt;?php
+    }
+    ?&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Patrón de un solo fichero: <code>if (isset($_POST[…])) { resultado } else { formulario }</code>. El formulario está en HTML normal cerrando <code>?&gt;</code> y volviendo a abrir <code>&lt;?php }</code>.</li>
+<li><code>isset</code> con varias variables a la vez: es true solo si existen todas.</li>
+</ul>
+<div class="nota">El enunciado pide <b>cuál es el mayor</b>. Esta solución los ordena de mayor a menor, así que el primero que sale es el mayor. Si solo quieres ese, bastan tres condiciones: <code>if ($n1 &gt;= $n2 &amp;&amp; $n1 &gt;= $n3) … elseif ($n2 &gt;= $n3) … else …</code></div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST 3.php, con numero1=4&amp;numero2=9&amp;numero3=2</p><div><b class="t">Tarea 3</b>
+<b class="t">ej 3</b>
+<p>El orden de mayor a menor es: 9 4 2</p></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x15">
+<h4><i>4</i> Calculadora (GET, un fichero)</h4>
+<p>Dos números y radio de operación. El formulario siempre se muestra y debajo un párrafo con el resultado. Controla la división entre 0.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="4.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;tarea3&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 3&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 1&lt;/h3&gt;
+
+    &lt;form action="4.php" method="get"&gt;
+
+        &lt;label for="numero1"&gt;Número 1:&lt;/label&gt;
+        &lt;input type="number" name="numero1" id="numero1"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;label for="numero2"&gt;Número 2:&lt;/label&gt;
+        &lt;input type="number" name="numero2" id="numero2"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;p&gt;Operación:&lt;/p&gt;
+        &lt;input type="radio" name="operacion" id="suma" value="+"&gt;
+        &lt;label for="suma"&gt;Sumar&lt;/label&gt;&lt;br&gt;
+
+        &lt;input type="radio" name="operacion" id="resta" value="-"&gt;
+        &lt;label for="resta"&gt;Restar&lt;/label&gt;&lt;br&gt;
+
+        &lt;input type="radio" name="operacion" id="multi" value="*"&gt;
+        &lt;label for="multi"&gt;Multiplicar&lt;/label&gt;&lt;br&gt;
+
+        &lt;input type="radio" name="operacion" id="divi" value="/"&gt;
+        &lt;label for="divi"&gt;Dividir&lt;/label&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;button type="submit"&gt;Calcular&lt;/button&gt;
+    &lt;/form&gt;
+
+    &lt;?php
+    // El formulario siempre se muestra; el resultado sale debajo
+    if (isset($_GET["numero1"], $_GET["numero2"], $_GET["operacion"])) {
+
+        $n1 = $_GET["numero1"];
+        $n2 = $_GET["numero2"];
+        $operacion = $_GET["operacion"];
+
+        if ($n1 === "" || $n2 === "") {
+            echo "&lt;p&gt;Resultado: Error: introduce los dos números.&lt;/p&gt;";
+        } else {
+            switch ($operacion) {
+                case "+":
+                    $resultado = $n1 + $n2;
+                    echo "&lt;p&gt;Resultado: $resultado&lt;/p&gt;";
+                    break;
+                case "-":
+                    $resultado = $n1 - $n2;
+                    echo "&lt;p&gt;Resultado: $resultado&lt;/p&gt;";
+                    break;
+                case "*":
+                    $resultado = $n1 * $n2;
+                    echo "&lt;p&gt;Resultado: $resultado&lt;/p&gt;";
+                    break;
+                case "/":
+                    if ($n2 == 0) {
+                        echo "&lt;p&gt;Resultado: Error: no se puede dividir entre 0.&lt;/p&gt;";
+                    } else {
+                        $resultado = $n1 / $n2;
+                        echo "&lt;p&gt;Resultado: $resultado&lt;/p&gt;";
+                    }
+                    break;
+                default:
+                    echo "&lt;p&gt;Resultado: Error: elige una operación.&lt;/p&gt;";
+            }
+        }
+    } elseif (isset($_GET["numero1"])) {
+        // Se envió el formulario sin elegir operación
+        echo "&lt;p&gt;Resultado: Error: elige una operación.&lt;/p&gt;";
+    }
+    ?&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>El formulario va siempre; el PHP de debajo solo actúa si ha llegado todo (<code>isset</code> con los tres).</li>
+<li><code>=== ""</code> detecta un campo vacío (los input vacíos sí se envían, llegan como cadena vacía).</li>
+<li>switch por la operación; en «/» se comprueba el 0 antes de dividir. El <code>elseif</code> final cubre que no marque ninguna operación (un radio sin marcar no se envía).</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>GET 4.php?numero1=8&amp;numero2=0&amp;operacion=/</p><div><b class="t">Tarea 3</b>
+<b class="t">ej 1</b>
+<div>
+<span>Número 1:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/><br/><br/>
+<span>Número 2:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/><br/><br/>
+<p>Operación:</p>
+<input aria-label="campo" disabled="" tabindex="-1" type="radio"/>
+<span>Sumar</span><br/>
+<input aria-label="campo" disabled="" tabindex="-1" type="radio"/>
+<span>Restar</span><br/>
+<input aria-label="campo" disabled="" tabindex="-1" type="radio"/>
+<span>Multiplicar</span><br/>
+<input aria-label="campo" disabled="" tabindex="-1" type="radio"/>
+<span>Dividir</span><br/><br/>
+<i class="bt">Calcular</i>
+</div>
+<p>Resultado: Error: no se puede dividir entre 0.</p></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x16">
+<h4><i>5</i> Calculadora que conserva los datos</h4>
+<p>Como la 4, pero el resultado va en un input text y los datos no se pierden al pulsar Calcular.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="5.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;tarea3&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 3&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 5&lt;/h3&gt;
+
+    &lt;?php
+    // Valores por defecto (primera vez que se carga la página)
+    $n1 = "";
+    $n2 = "";
+    $operacion = "";
+    $resultado = "";
+
+    if (isset($_GET["numero1"], $_GET["numero2"])) {
+
+        $n1 = $_GET["numero1"];
+        $n2 = $_GET["numero2"];
+
+        if (isset($_GET["operacion"])) {
+            $operacion = $_GET["operacion"];
+        }
+
+        if ($n1 === "" || $n2 === "") {
+            $resultado = "Error: introduce los dos números";
+        } else {
+            switch ($operacion) {
+                case "+":
+                    $resultado = $n1 + $n2;
+                    break;
+                case "-":
+                    $resultado = $n1 - $n2;
+                    break;
+                case "*":
+                    $resultado = $n1 * $n2;
+                    break;
+                case "/":
+                    if ($n2 == 0) {
+                        $resultado = "Error: no se puede dividir entre 0";
+                    } else {
+                        $resultado = $n1 / $n2;
+                    }
+                    break;
+                default:
+                    $resultado = "Error: elige una operación";
+            }
+        }
+    }
+    ?&gt;
+
+    &lt;form action="5.php" method="get"&gt;
+
+        &lt;label for="numero1"&gt;Número 1:&lt;/label&gt;
+        &lt;input type="number" name="numero1" id="numero1" value="&lt;?php echo $n1; ?&gt;"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;label for="numero2"&gt;Número 2:&lt;/label&gt;
+        &lt;input type="number" name="numero2" id="numero2" value="&lt;?php echo $n2; ?&gt;"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;p&gt;Operación:&lt;/p&gt;
+        &lt;input type="radio" name="operacion" id="suma" value="+" &lt;?php if ($operacion == "+") echo "checked"; ?&gt;&gt;
+        &lt;label for="suma"&gt;Sumar&lt;/label&gt;&lt;br&gt;
+
+        &lt;input type="radio" name="operacion" id="resta" value="-" &lt;?php if ($operacion == "-") echo "checked"; ?&gt;&gt;
+        &lt;label for="resta"&gt;Restar&lt;/label&gt;&lt;br&gt;
+
+        &lt;input type="radio" name="operacion" id="multi" value="*" &lt;?php if ($operacion == "*") echo "checked"; ?&gt;&gt;
+        &lt;label for="multi"&gt;Multiplicar&lt;/label&gt;&lt;br&gt;
+
+        &lt;input type="radio" name="operacion" id="divi" value="/" &lt;?php if ($operacion == "/") echo "checked"; ?&gt;&gt;
+        &lt;label for="divi"&gt;Dividir&lt;/label&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;label for="resultado"&gt;RESULTADO:&lt;/label&gt;
+        &lt;input type="text" name="resultado" id="resultado" value="&lt;?php echo $resultado; ?&gt;" readonly&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;button type="submit"&gt;Calcular&lt;/button&gt;
+    &lt;/form&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Las variables se inicializan a <code>""</code> <b>antes</b> del formulario: así la primera vez no hay warnings.</li>
+<li><code>value="&lt;?php echo $n1; ?&gt;"</code> vuelve a escribir lo enviado; <code>checked</code> marca el radio elegido; el resultado va en un input <code>readonly</code>.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>GET 5.php?numero1=6&amp;numero2=7&amp;operacion=*</p><div><b class="t">Tarea 3</b>
+<b class="t">ej 5</b>
+<div>
+<span>Número 1:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text" value="6"/><br/><br/>
+<span>Número 2:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text" value="7"/><br/><br/>
+<p>Operación:</p>
+<input aria-label="campo" disabled="" tabindex="-1" type="radio"/>
+<span>Sumar</span><br/>
+<input aria-label="campo" disabled="" tabindex="-1" type="radio"/>
+<span>Restar</span><br/>
+<input aria-label="campo" checked="" disabled="" tabindex="-1" type="radio"/>
+<span>Multiplicar</span><br/>
+<input aria-label="campo" disabled="" tabindex="-1" type="radio"/>
+<span>Dividir</span><br/><br/>
+<span>RESULTADO:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text" value="42"/><br/><br/>
+<i class="bt">Calcular</i>
+</div></div></div>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Más formularios" data-n="4" data-resumen="Conservar los datos y crear un select" id="t3">
+<h2>Más formularios</h2>
+<h3>Ejercicios</h3>
+<section class="ejercicio" id="x17">
+<h4><i>1</i> Tabla de filas × columnas (GET, un fichero)</h4>
+<p>Pide filas y columnas y crea la tabla numerando las celdas desde 1. Los números no se deben borrar al pulsar Crear.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="1.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;title&gt;tarea4&lt;/title&gt;
+    &lt;style&gt;
+        table { border-collapse: collapse; }
+        td, th { border: 1px solid #333; padding: 10px; text-align: center; }
+        th { background-color: #f2f2f2; }
+    &lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 4&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 1&lt;/h3&gt;
+
+    &lt;?php
+    $filas = "";
+    $columnas = "";
+    if (isset($_GET["filas"], $_GET["columnas"])) {
+        $filas = $_GET["filas"];
+        $columnas = $_GET["columnas"];
+    }
+    ?&gt;
+
+    &lt;form action="1.php" method="get"&gt;
+        &lt;label for="filas"&gt;Número de filas:&lt;/label&gt;
+        &lt;input type="number" name="filas" id="filas" value="&lt;?php echo $filas; ?&gt;"&gt;
+
+        &lt;label for="columnas"&gt;Número de columnas:&lt;/label&gt;
+        &lt;input type="number" name="columnas" id="columnas" value="&lt;?php echo $columnas; ?&gt;"&gt;
+
+        &lt;button type="submit"&gt;Crear&lt;/button&gt;
+    &lt;/form&gt;
+
+    &lt;?php
+        if ($filas &gt;= 1 &amp;&amp; $columnas &gt;= 1) {
+
+            echo "&lt;p&gt;Tabla de $filas filas y $columnas columnas&lt;/p&gt;";
+
+            $numero = 1;
+
+            echo "&lt;table&gt;";
+            for ($i = 1; $i &lt;= $filas; $i++) {
+                echo "&lt;tr&gt;";
+                for ($j = 1; $j &lt;= $columnas; $j++) {
+                    echo "&lt;td&gt;$numero&lt;/td&gt;";
+                    $numero++;
+                }
+                echo "&lt;/tr&gt;";
+            }
+            echo "&lt;/table&gt;";
+
+        } elseif ($filas !== "" || $columnas !== "") {
+            echo "&lt;p&gt;Tienes que poner un numero de filas y/o columnas mayor que 0 si o si porque si no hay nada que mostrar.&lt;/p&gt;";
+        }
+    
+    ?&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Dos for anidados: el de fuera crea las filas (<code>&lt;tr&gt;</code>) y el de dentro las celdas (<code>&lt;td&gt;</code>).</li>
+<li><code>$numero</code> se declara fuera de los bucles para que siga contando de una fila a la siguiente.</li>
+</ul>
+<p class="dice"><b>Fácil de fallar</b></p>
+<p>Leer <code>$_GET</code> sin mirar si existe: la primera vez que se abre la página no hay nada y sale el aviso «Undefined array key». Inicializa y comprueba con isset.</p>
+<div class="dif"><div class="mas">&lt;?php</div><div class="mas">    $filas = $_GET[«filas»];</div><div class="mas">    $columnas = $_GET[«columnas»];</div><div class="mas">    ?&gt;</div><div class="menos">&lt;?php</div><div class="menos">    $filas = "";</div><div class="menos">    $columnas = "";</div><div class="menos">    if (isset($_GET[«filas»], $_GET[«columnas»])) {</div><div class="menos">        $filas = $_GET[«filas»];</div><div class="menos">        $columnas = $_GET[«columnas»];</div><div class="menos">    }</div><div class="menos">    ?&gt;</div></div>
+<p>Para que los números no se borren, en el value tiene que ir la variable y no un texto fijo.</p>
+<div class="dif"><div class="mas">value=«filas»</div><div class="menos">value=«&lt;?php echo $filas; ?&gt;»</div></div>
+<p>Lo mismo con las columnas.</p>
+<div class="dif"><div class="mas">value=«columnas»</div><div class="menos">value=«&lt;?php echo $columnas; ?&gt;»</div></div>
+<p>Con lo anterior, la primera vez saldría el mensaje de error sin haber enviado nada. Que solo salga si se ha escrito algo.</p>
+<div class="dif"><div class="mas">} else {</div><div class="mas">            echo "&lt;p&gt;Tienes que poner</div><div class="menos">} elseif ($filas !== "" || $columnas !== "") {</div><div class="menos">            echo "&lt;p&gt;Tienes que poner</div></div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>GET 1.php</p><div><b class="t">Tarea 4</b>
+<b class="t">ej 1</b>
+<div>
+<span>Número de filas:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+<span>Número de columnas:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+<i class="bt">Crear</i>
+</div></div></div>
+<div class="sale"><p>GET 1.php?filas=3&amp;columnas=4</p><div><b class="t">Tarea 4</b>
+<b class="t">ej 1</b>
+<div>
+<span>Número de filas:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text" value="3"/>
+<span>Número de columnas:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text" value="4"/>
+<i class="bt">Crear</i>
+</div>
+<p>Tabla de 3 filas y 4 columnas</p><table><tr><td>1</td><td>2</td><td>3</td><td>4</td></tr><tr><td>5</td><td>6</td><td>7</td><td>8</td></tr><tr><td>9</td><td>10</td><td>11</td><td>12</td></tr></table></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x18">
+<h4><i>2</i> Equipo favorito (POST, select desde array)</h4>
+<p>Crea el select a partir de un array. Todo en el mismo fichero, pero el formulario <b>solo se muestra al principio</b>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="2.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;title&gt;tarea4&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 4&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 2&lt;/h3&gt;
+
+    &lt;?php
+    $equipos = ["Barcelona", "Real Madrid", "Atlético de Madrid", "Sevilla", "Valencia", "Real Sociedad", "Betis", "Villarreal", "MuchachitosFCofficial"];
+    ?&gt;
+
+    &lt;?php if (!$_POST) { ?&gt;
+    &lt;form action="2.php" method="post"&gt;
+
+        &lt;label for="equipo"&gt;SELECT tu equipo:&lt;/label&gt;
+        &lt;select name="equipo" id="equipo"&gt;
+            &lt;option value=""&gt;-- Selecciona un equipo --&lt;/option&gt;
+            &lt;?php
+            foreach ($equipos as $equipo) { // en el bucle el array cada vuelta convierte el equipo en la palabra equipo
+                echo "&lt;option value=\"$equipo\"&gt;$equipo&lt;/option&gt;"; // se tienen que ponre comillas porque hay espacios
+            }
+            ?&gt;
+        &lt;/select&gt;
+
+        &lt;button type="submit"&gt;Enviar&lt;/button&gt;
+    &lt;/form&gt;
+    &lt;?php } ?&gt;
+
+    &lt;?php
+    if (isset($_POST["equipo"])) {
+        $equipo_elegido = $_POST["equipo"];
+
+        if ($equipo_elegido == "") {
+            echo "&lt;p&gt;No has puesto ningún equipo.&lt;/p&gt;";
+        } else {
+            echo "&lt;p&gt;Tu equipo favorito es $equipo_elegido&lt;/p&gt;";
+        }
+    }
+    ?&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>El foreach crea un <code>&lt;option&gt;</code> por equipo. Las comillas del value van escapadas (<code>\"</code>) porque hay nombres con espacios.</li>
+<li>La opción vacía (<code>value=""</code>) permite detectar que no ha elegido nada.</li>
+</ul>
+<p class="dice"><b>Fácil de fallar</b></p>
+<p>Dejar el formulario siempre a la vista. Para que solo salga al principio, envuélvelo en un <code>if (!$_POST)</code>.</p>
+<div class="dif"><div class="mas">    &lt;form action=«2.php» method=«post»&gt;</div><div class="menos">    &lt;?php if (!$_POST) { ?&gt;</div><div class="menos">    &lt;form action=«2.php» method=«post»&gt;</div></div>
+<p>Y cierra la llave después del formulario.</p>
+<div class="dif"><div class="mas">    &lt;/form&gt;</div><div class="menos">    &lt;/form&gt;</div><div class="menos">    &lt;?php } ?&gt;</div></div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST 2.php, con equipo=Betis</p><div><b class="t">Tarea 4</b>
+<b class="t">ej 2</b>
+<p>Tu equipo favorito es Betis</p></div></div>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Funciones de PHP" data-n="5" data-resumen="Texto, fechas, conversiones y números al azar" id="t4">
+<h2>Funciones de PHP</h2>
+<h3>Ejercicios</h3>
+<section class="ejercicio" id="x19">
+<h4><i>1</i> Buscar un texto dentro de otro (+ contar)</h4>
+<p>Dos cajas: texto y texto a buscar. Indica si lo contiene. Avanzado: cuántas veces aparece.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="1.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;tarea5&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 5&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 1&lt;/h3&gt;
+
+    &lt;form action="1.php" method="post"&gt;
+
+        &lt;label for="texto"&gt;Texto principal:&lt;/label&gt;&lt;br&gt;
+        &lt;input type="text" name="texto" id="texto"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;label for="buscar"&gt;Texto a buscar:&lt;/label&gt;&lt;br&gt;
+        &lt;input type="text" name="buscar" id="buscar"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;button type="submit"&gt;Contar&lt;/button&gt;
+    &lt;/form&gt;
+
+    &lt;?php
+    if (isset($_POST["texto"], $_POST["buscar"])) {
+
+        $texto = $_POST["texto"];
+        $buscar = $_POST["buscar"];
+
+        if ($texto === "" || $buscar === "") {
+            echo "&lt;p&gt;Pero no lo dejes en blanco, rellena los campos.&lt;/p&gt;";
+        } else {
+
+            if (strpos($texto, $buscar) !== false) {
+                echo "&lt;p&gt;&lt;strong&gt;El texto '$buscar' se encuentra en el texto '$texto'&lt;/strong&gt;&lt;/p&gt;";
+            } else {
+                echo "&lt;p&gt;&lt;strong&gt;El texto '$buscar' NO se encuentra en el texto '$texto'&lt;/strong&gt;&lt;/p&gt;";
+            }
+
+            // lo extra
+            $veces = 0;
+            $posicion = strpos($texto, $buscar);
+
+            while ($posicion !== false) {
+                $veces++;
+                $posicion = strpos($texto, $buscar, $posicion + strlen($buscar));
+            }
+
+            echo "&lt;p&gt;Texto Principal: $texto&lt;/p&gt;";
+            echo "&lt;p&gt;Texto a buscar: $buscar&lt;/p&gt;";
+            echo "&lt;p&gt;La cadena '&lt;b&gt;$buscar&lt;/b&gt;' aparece &lt;b&gt;$veces&lt;/b&gt; veces en el texto.&lt;/p&gt;";
+        }
+    }
+    ?&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li><code>strpos(...) !== false</code>: si el texto está en la posición 0, strpos devuelve 0, que con <code>!= false</code> o en un if a secas sería falso.</li>
+<li>Para contar, se vuelve a buscar desde justo después de la última aparición (<code>$posicion + strlen($buscar)</code>) hasta que strpos devuelva false.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST 1.php, con texto=la casa de la playa&amp;buscar=la</p><div><b class="t">Tarea 5</b>
+<b class="t">ej 1</b>
+<div>
+<span>Texto principal:</span><br/>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/><br/><br/>
+<span>Texto a buscar:</span><br/>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/><br/><br/>
+<i class="bt">Contar</i>
+</div>
+<p><strong>El texto 'la' se encuentra en el texto 'la casa de la playa'</strong></p><p>Texto Principal: la casa de la playa</p><p>Texto a buscar: la</p><p>La cadena '<b>la</b>' aparece <b>3</b> veces en el texto.</p></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x20">
+<h4><i>2</i> Validar fecha, día de la semana y +3 meses</h4>
+<p>Día, mes y año por separado. Si es correcta: qué día de la semana es y la fecha + 3 meses en día-mes-año.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="2.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;tarea5&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 5&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 2&lt;/h3&gt;
+
+    &lt;form action="2.php" method="post"&gt;
+
+        &lt;label for="dia"&gt;Día:&lt;/label&gt;&lt;br&gt;
+        &lt;input type="number" name="dia" id="dia"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;label for="mes"&gt;Mes:&lt;/label&gt;&lt;br&gt;
+        &lt;input type="number" name="mes" id="mes"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;label for="anio"&gt;Año:&lt;/label&gt;&lt;br&gt;
+        &lt;input type="number" name="anio" id="anio"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;button type="submit"&gt;Verificar Fecha&lt;/button&gt;
+    &lt;/form&gt;
+
+    &lt;?php
+    if (isset($_POST["dia"], $_POST["mes"], $_POST["anio"])) {
+
+        $dia = $_POST["dia"];
+        $mes = $_POST["mes"];
+        $anio = $_POST["anio"];
+
+        if ($dia === "" || $mes === "" || $anio === "") {
+            echo "&lt;p&gt;Error: rellena el día, el mes y el año.&lt;/p&gt;";
+        } else {
+
+            if (checkdate($mes, $dia, $anio)) {
+                echo "&lt;p&gt;La fecha es válida.&lt;/p&gt;";
+
+                $tiempo = mktime(0, 0, 0, $mes, $dia, $anio);
+
+                echo "&lt;p&gt;" . date("D", $tiempo) . "&lt;/p&gt;";
+
+                $tiempo_mas_3 = strtotime("+3 months", $tiempo);
+                echo "&lt;p&gt;" . date("d-m-Y", $tiempo_mas_3) . "&lt;/p&gt;";
+
+            } else {
+                echo "&lt;p&gt;La fecha no es válida.&lt;/p&gt;";
+            }
+        }
+    }
+    ?&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li><code>checkdate(mes, día, año)</code>: el orden es mes primero.</li>
+<li><code>mktime(0, 0, 0, $mes, $dia, $anio)</code> pasa la fecha a timestamp; <code>date("D")</code> da el día de la semana y <code>strtotime("+3 months", $tiempo)</code> suma desde esa fecha.</li>
+</ul>
+<div class="nota"><code>date("D")</code> lo da en inglés y abreviado (Wed). Si lo quieres en español: <code>$dias = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];</code> y <code>echo $dias[date("w", $tiempo)];</code></div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST 2.php, con dia=15&amp;mes=1&amp;anio=2025</p><div><b class="t">Tarea 5</b>
+<b class="t">ej 2</b>
+<div>
+<span>Día:</span><br/>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/><br/><br/>
+<span>Mes:</span><br/>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/><br/><br/>
+<span>Año:</span><br/>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/><br/><br/>
+<i class="bt">Verificar Fecha</i>
+</div>
+<p>La fecha es válida.</p><p>Wed</p><p>15-04-2025</p></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x21">
+<h4><i>3</i> Conversor binario ↔ decimal</h4>
+<p>Un campo para el número y un select para elegir: de binario a decimal o de decimal a binario. Avanzado: comprobar que es binario.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="3.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;tarea5&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 5&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 3&lt;/h3&gt;
+
+    &lt;form action="3.php" method="post"&gt;
+
+        &lt;label for="numero"&gt;Número:&lt;/label&gt;&lt;br&gt;
+        &lt;input type="text" name="numero" id="numero"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;select name="conversion" id="conversion"&gt;
+            &lt;option value="dec_bin"&gt;Decimal → Binario&lt;/option&gt;
+            &lt;option value="bin_dec"&gt;Binario → Decimal&lt;/option&gt;
+        &lt;/select&gt;
+
+        &lt;button type="submit"&gt;Convertir&lt;/button&gt;
+    &lt;/form&gt;
+
+    &lt;?php
+    if (isset($_POST["numero"], $_POST["conversion"])) {
+
+        $numero = $_POST["numero"];
+        $conversion = $_POST["conversion"];
+
+        if ($numero === "") {
+            echo "&lt;p&gt;Error: introduce un número.&lt;/p&gt;";
+        } else {
+
+            if ($conversion == "dec_bin") {
+
+                if (is_numeric($numero) &amp;&amp; $numero &gt;= 0) {
+                    echo "&lt;p&gt;El número binario es: " . decbin($numero) . "&lt;/p&gt;";
+                } else {
+                    echo "&lt;p&gt;El número no es decimal, no puedo hacer el cálculo.&lt;/p&gt;";
+                }
+
+            } else {
+
+                $esbin = true;
+                for ($i = 0; $i &lt; strlen($numero); $i++) {
+                    if ($numero[$i] !== "0" &amp;&amp; $numero[$i] !== "1") {
+                        $esbin = false;
+                    }
+                }
+
+                if ($esbin) {
+                    echo "&lt;p&gt;El número decimal es: " . bindec($numero) . "&lt;/p&gt;";
+                } else {
+                    echo "&lt;p&gt;El número no es binario, no puedo hacer el cálculo.&lt;/p&gt;";
+                }
+            }
+        }
+    }
+    ?&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li><code>decbin()</code> y <code>bindec()</code> hacen la conversión.</li>
+<li>Para saber si es binario se recorre la cadena como un array (<code>$numero[$i]</code>) y si algún carácter no es «0» ni «1», no lo es.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST 3.php, con numero=145&amp;conversion=bin_dec</p><div><b class="t">Tarea 5</b>
+<b class="t">ej 3</b>
+<div>
+<span>Número:</span><br/>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/><br/><br/>
+<select aria-label="lista" tabindex="-1">
+<option value="dec_bin">Decimal → Binario</option>
+<option value="bin_dec">Binario → Decimal</option>
+</select>
+<i class="bt">Convertir</i>
+</div>
+<p>El número no es binario, no puedo hacer el cálculo.</p></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x22">
+<h4><i>4</i> Número aleatorio en un intervalo</h4>
+<p>Pide el intervalo y genera un número aleatorio cada vez que se pulsa Enviar. Comprueba que inferior &lt; superior.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="4.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;tarea5&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 5&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 4&lt;/h3&gt;
+
+    &lt;form action="4.php" method="post"&gt;
+
+        &lt;label for="minimo"&gt;Número mínimo:&lt;/label&gt;&lt;br&gt;
+        &lt;input type="number" name="minimo" id="minimo"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;label for="maximo"&gt;Número máximo:&lt;/label&gt;&lt;br&gt;
+        &lt;input type="number" name="maximo" id="maximo"&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;button type="submit"&gt;Generar&lt;/button&gt;
+    &lt;/form&gt;
+
+    &lt;?php
+    if (isset($_POST["minimo"], $_POST["maximo"])) {
+
+        $minimo = $_POST["minimo"];
+        $maximo = $_POST["maximo"];
+
+        if ($minimo === "" || $maximo === "") {
+            echo "&lt;p&gt;Noo, pon el número mínimo y el máximo.&lt;/p&gt;";
+        } else {
+
+            if ($minimo &lt; $maximo) {
+                $numero = random_int($minimo, $maximo);
+                echo "&lt;p&gt;Número aleatorio: &lt;b&gt;$numero&lt;/b&gt;&lt;/p&gt;";
+            } else {
+                echo "&lt;p&gt;El intervalo no está bien, el número mínimo tiene que ser menor que el máximo.&lt;/p&gt;";
+            }
+        }
+    }
+    ?&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li><code>random_int($min, $max)</code> incluye los dos extremos.</li>
+<li>La comprobación <code>$minimo &lt; $maximo</code> va antes de generar.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST 4.php, con minimo=1&amp;maximo=100</p><div><b class="t">Tarea 5</b>
+<b class="t">ej 4</b>
+<div>
+<span>Número mínimo:</span><br/>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/><br/><br/>
+<span>Número máximo:</span><br/>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/><br/><br/>
+<i class="bt">Generar</i>
+</div>
+<p>Número aleatorio: <b>22</b></p></div></div>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Ficheros" data-n="6" data-resumen="Escribir y leer ficheros, y subirlos" id="t5">
+<h2>Ficheros</h2>
+<h3>Ejercicios</h3>
+<section class="ejercicio" id="x23">
+<h4><i>1</i> Top 10 películas a fichero</h4>
+<p>Un array con 10 películas. Guárdalas en <code>peliculas.txt</code>, una por fila.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="1.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;tarea6&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 6&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 1&lt;/h3&gt;
+
+    &lt;?php
+    $peliculas = array(
+        "El Rey León",
+        "La Bella y la Bestia",
+        "Aladdín",
+        "Frozen: El reino del hielo",
+        "Toy Story",
+        "Mulán",
+        "La Sirenita",
+        "Coco",
+        "Enredados",
+        "Vaiana"
+    );
+
+    $fichero = fopen("peliculas.txt", "w");
+
+    echo "&lt;p&gt;TOP 10 pelis disney:&lt;/p&gt;";
+
+    for ($i = 0; $i &lt; count($peliculas); $i++) {
+        echo "&lt;p&gt;$peliculas[$i]&lt;/p&gt;";
+
+        $linea = $peliculas[$i] . "\n";
+        fwrite($fichero, $linea);
+    }
+
+    fclose($fichero);
+
+    echo "&lt;p&gt;El top 10 se ha guardado en: peliculas.txt&lt;/p&gt;";
+    ?&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li><code>fopen("peliculas.txt", "w")</code> crea el fichero (o lo sobrescribe si existe).</li>
+<li>Cada película se escribe con <code>"\n"</code> al final para que vaya en su propia línea. Al terminar, <code>fclose</code>.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>GET 1.php</p><div><b class="t">Tarea 6</b>
+<b class="t">ej 1</b>
+<p>TOP 10 pelis disney:</p><p>El Rey León</p><p>La Bella y la Bestia</p><p>Aladdín</p><p>Frozen: El reino del hielo</p><p>Toy Story</p><p>Mulán</p><p>La Sirenita</p><p>Coco</p><p>Enredados</p><p>Vaiana</p><p>El top 10 se ha guardado en: peliculas.txt</p></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x24">
+<h4><i>2</i> Mostrar un fichero subido como lista numerada</h4>
+<p>Formulario que pide un fichero e imprime su contenido en una lista <code>&lt;ol&gt;</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="2.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;tarea6&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 6&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 2&lt;/h3&gt;
+
+    &lt;form action="2.php" method="post" enctype="multipart/form-data"&gt;
+
+        &lt;label for="fichero"&gt;Selecciona el fichero:&lt;/label&gt;&lt;br&gt;
+        &lt;input type="file" name="fichero" id="fichero" required&gt;&lt;br&gt;&lt;br&gt;
+
+        &lt;button type="submit"&gt;Enviar&lt;/button&gt;
+    &lt;/form&gt;
+
+    &lt;?php
+    if (isset($_FILES["fichero"])) {
+
+        $fichero_selec = $_FILES["fichero"]["tmp_name"];
+
+        if (file_exists($fichero_selec)) {
+
+            $fichero = fopen($fichero_selec, "r");
+
+            echo "&lt;p&gt;Contenido:&lt;/p&gt;";
+            echo "&lt;ol&gt;";
+
+            while (!feof($fichero)) {
+                $linea = trim(fgets($fichero));
+
+                if ($linea !== "") {
+                    echo "&lt;li&gt;$linea&lt;/li&gt;";
+                }
+            }
+
+            echo "&lt;/ol&gt;";
+
+            fclose($fichero);
+
+        } else {
+            echo "&lt;p&gt;No se puede subir que has puesto, revisa que sea: peliculas.txt.&lt;/p&gt;";
+        }
+    }
+    ?&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Para subir ficheros: <code>method="post"</code> + <code>enctype="multipart/form-data"</code> + <code>type="file"</code>.</li>
+<li><code>$_FILES["fichero"]["tmp_name"]</code> es la ruta del temporal en el servidor; es lo que se abre con fopen.</li>
+<li><code>trim(fgets(...))</code> quita el salto de línea y el <code>if ($linea !== "")</code> evita un &lt;li&gt; vacío al final.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST 2.php, con el fichero peliculas.txt</p><div><b class="t">Tarea 6</b>
+<b class="t">ej 2</b>
+<div>
+<span>Selecciona el fichero:</span><br/>
+<input aria-label="campo" disabled="" tabindex="-1" type="file"/><br/><br/>
+<i class="bt">Enviar</i>
+</div>
+<p>Contenido:</p><ol><li>El Rey León</li><li>La Bella y la Bestia</li><li>Aladdín</li><li>Frozen: El reino del hielo</li><li>Toy Story</li><li>Mulán</li><li>La Sirenita</li><li>Coco</li><li>Enredados</li><li>Vaiana</li></ol></div></div>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Cookies y sesiones" data-n="7" data-resumen="Login con cookie y datos que se quedan en la sesión" id="t6">
+<h2>Cookies y sesiones</h2>
+<h3>Ejercicios</h3>
+<section class="ejercicio" id="x25">
+<h4><i>1</i> Login con cookie (login.php + logueado.php)</h4>
+<ul>
+<li><b>login.php</b>: un formulario con el nombre, que lleva a logueado.php.</li>
+<li><b>logueado.php</b>: muestra «Bienvenido nombre» y la <b>fecha actual</b>. Guarda una cookie de 1 minuto.</li>
+<li>Si ya hay cookie y entras en login.php, te lleva a logueado.php. Si entras en logueado.php sin ella, te lleva a login.php.</li>
+</ul>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="logueado.php" data-lang="php"><code>&lt;?php
+// Todo lo de cookies y header va antes del HTML
+$nombre = "";
+
+if (isset($_POST["nombre"]) &amp;&amp; $_POST["nombre"] !== "") {
+    // Vengo del formulario: guardo el nombre en una cookie que dura 1 minuto
+    $nombre = $_POST["nombre"];
+    setcookie("usuario", $nombre, time() + 60);
+
+} elseif (isset($_COOKIE["usuario"])) {
+    // Ya estaba logueado: recupero el nombre de la cookie
+    $nombre = $_COOKIE["usuario"];
+
+} else {
+    // No hay sesión activa: lo mando a loguearse
+    header("Location: login.php");
+    exit();
+}
+?&gt;
+&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;tarea7&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 7&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 1 - logueado&lt;/h3&gt;
+
+    &lt;?php
+    echo "&lt;p&gt;Bienvenido $nombre&lt;/p&gt;";
+    echo "&lt;p&gt;Fecha actual: " . date("d/m/Y") . "&lt;/p&gt;";
+    ?&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<pre data-fichero="login.php" data-lang="php"><code>&lt;?php
+// Si ya hay cookie (sesión activa) lo mando directamente a logueado.php
+// Esto va antes de cualquier HTML, si no header() da error
+if (isset($_COOKIE["usuario"])) {
+    header("Location: logueado.php");
+    exit();
+}
+?&gt;
+&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;title&gt;tarea7&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 7&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 1 - login&lt;/h3&gt;
+
+    &lt;form action="logueado.php" method="post"&gt;
+
+        &lt;label for="nombre"&gt;Nombre:&lt;/label&gt;
+        &lt;input type="text" name="nombre" id="nombre"&gt;
+
+        &lt;button type="submit"&gt;Guardar&lt;/button&gt;
+    &lt;/form&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Todo lo de <code>setcookie</code> y <code>header</code> va arriba, antes del <code>&lt;!DOCTYPE&gt;</code>: son cabeceras HTTP y tienen que salir antes que el HTML.</li>
+<li>En logueado.php el nombre se coge del <code>$_POST</code> (acaba de llegar) o, si no, de <code>$_COOKIE</code>; si no hay ninguno, <code>header("Location: login.php")</code> + <code>exit()</code>.</li>
+<li>Justo después de <code>setcookie()</code>, <code>$_COOKIE</code> aún no tiene el valor: por eso se usa <code>$nombre</code>.</li>
+</ul>
+<p class="dice"><b>Fácil de fallar</b></p>
+<p>Olvidar la fecha actual, que también se pide.</p>
+<div class="dif"><div class="mas">    echo «&lt;p&gt;Bienvenido $nombre&lt;/p&gt;»;</div><div class="menos">    echo «&lt;p&gt;Bienvenido $nombre&lt;/p&gt;»;</div><div class="menos">    echo «&lt;p&gt;Fecha actual: » . date(«d/m/Y») . «&lt;/p&gt;»;</div></div>
+<div class="nota"><b>Una letra lo rompe.</b> El nombre del fichero tiene que ser el mismo en el <code>action</code>, en el <code>header</code> y en la carpeta. Si uno dice <code>logueado.php</code> y el fichero se llama <code>logeado.php</code>, sale un <b>404 Not Found</b>.</div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>GET login.php</p><div><b class="t">Tarea 7</b>
+<b class="t">ej 1 - login</b>
+<div>
+<span>Nombre:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+<i class="bt">Guardar</i>
+</div></div></div>
+<div class="sale"><p>POST logueado.php, con nombre=Ana</p><div><b class="t">Tarea 7</b>
+<b class="t">ej 1 - logueado</b>
+<p>Bienvenido Ana</p><p>Fecha actual: 17/12/2026</p></div></div>
+<div class="sale"><p>GET login.php, que redirige a logueado.php</p><div><b class="t">Tarea 7</b>
+<b class="t">ej 1 - logueado</b>
+<p>Bienvenido Ana</p><p>Fecha actual: 17/12/2026</p></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x26">
+<h4><i>2</i> Cadenas en mayúsculas con sesión (cadenas.php)</h4>
+<p>Formulario que pide una cadena. Cada cadena se guarda en un array en la sesión y aparecen todas <b>en mayúscula</b>. Al volver a abrir la página siguen ahí.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="cadenas.php" data-lang="php"><code>&lt;?php
+// Recupero la sesión (o la creo si es la primera vez), siempre antes del HTML
+session_start();
+
+// Si todavía no existe el array en la sesión, lo creo vacío
+if (!isset($_SESSION["cadenas"])) {
+    $_SESSION["cadenas"] = array();
+}
+
+// Si se ha enviado una cadena, la añado al final del array
+if (isset($_POST["cadena"]) &amp;&amp; $_POST["cadena"] !== "") {
+    $_SESSION["cadenas"][] = $_POST["cadena"];
+}
+?&gt;
+&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;tarea7&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1 style="color: blue;"&gt;Tarea 7&lt;/h1&gt;
+    &lt;h3 style="color: blue;"&gt;ej 2&lt;/h3&gt;
+
+    &lt;form action="cadenas.php" method="post"&gt;
+
+        &lt;label for="cadena"&gt;Introduce una cadena:&lt;/label&gt;
+        &lt;input type="text" name="cadena" id="cadena"&gt;
+
+        &lt;button type="submit"&gt;Guardar&lt;/button&gt;
+    &lt;/form&gt;
+
+    &lt;p&gt;Cadenas introducidas hasta el momento&lt;/p&gt;
+
+    &lt;?php
+    $cadenas = $_SESSION["cadenas"];
+
+    for ($i = 0; $i &lt; count($cadenas); $i++) {
+        echo "&lt;p&gt;".mb_strtoupper($cadenas[$i])."&lt;/p&gt;";
+    }
+    ?&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li><code>session_start()</code> lo primero; si el array no existe en la sesión se crea vacío.</li>
+<li><code>$_SESSION["cadenas"][] = …</code> añade al final. En la sesión los arrays se guardan sin serializar.</li>
+</ul>
+<p class="dice"><b>Fácil de fallar</b></p>
+<p>Olvidar las mayúsculas. Con <code>mb_strtoupper</code> también cambian las letras con tilde: <code>strtoupper("Adiós")</code> daría «ADIóS».</p>
+<div class="dif"><div class="mas">echo «&lt;p&gt;».($cadenas[$i]).«&lt;/p&gt;»;</div><div class="menos">echo «&lt;p&gt;».mb_strtoupper($cadenas[$i]).«&lt;/p&gt;»;</div></div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST cadenas.php, con cadena=hola</p><div><b class="t">Tarea 7</b>
+<b class="t">ej 2</b>
+<div>
+<span>Introduce una cadena:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+<i class="bt">Guardar</i>
+</div>
+<p>Cadenas introducidas hasta el momento</p>
+<p>HOLA</p></div></div>
+<div class="sale"><p>POST cadenas.php, con cadena=Qué tal?</p><div><b class="t">Tarea 7</b>
+<b class="t">ej 2</b>
+<div>
+<span>Introduce una cadena:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+<i class="bt">Guardar</i>
+</div>
+<p>Cadenas introducidas hasta el momento</p>
+<p>HOLA</p><p>QUÉ TAL?</p></div></div>
+<div class="sale"><p>POST cadenas.php, con cadena=Adiós</p><div><b class="t">Tarea 7</b>
+<b class="t">ej 2</b>
+<div>
+<span>Introduce una cadena:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+<i class="bt">Guardar</i>
+</div>
+<p>Cadenas introducidas hasta el momento</p>
+<p>HOLA</p><p>QUÉ TAL?</p><p>ADIÓS</p></div></div>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Sesiones y cookies" data-n="8" data-resumen="El mismo ejercicio con sesión y con cookies" id="t7">
+<h2>Sesiones y cookies</h2>
+<h3>Ejercicios</h3>
+<section class="ejercicio" id="x27">
+<h4><i>1</i> Productos con sesión (sesion.php)</h4>
+<p>Formulario nombre + precio, siempre visible. Guarda todos los productos en la sesión y muéstralos en una tabla HTML.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="sesion.php" data-lang="php"><code>&lt;?php
+session_start();
+
+if (!isset($_SESSION["productos"])) {
+    $_SESSION["productos"] = array();
+}
+
+// esto es para que si se ha enviado una cadena, la añado al final del array (como ej sesion tarea 7)
+// es un array asociativo, con el indice nombre y lo que hay dentro del formulario donde esta nombre e igual con precio
+if (isset($_POST["nombre"]) &amp;&amp; $_POST["nombre"] != "" &amp;&amp; isset($_POST["precio"]) &amp;&amp; $_POST["precio"] != "") {
+    $_SESSION["productos"][] = array(
+        "nombre" =&gt; $_POST["nombre"],
+        "precio" =&gt; $_POST["precio"]
+    );
+}
+?&gt;
+&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Tarea 8 - Sesión&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Sesion&lt;/h1&gt;
+    &lt;h2&gt;Tarea 8 ejercicio sesion&lt;/h2&gt;
+
+    &lt;form action="sesion.php" method="post"&gt;
+        &lt;label for="nombre"&gt;Pon el nombre:&lt;/label&gt;
+        &lt;input type="text" name="nombre" id="nombre"&gt;
+
+        &lt;label for="precio"&gt;Pon el precio:&lt;/label&gt;
+        &lt;input type="number" step="0.01" name="precio" id="precio"&gt;
+
+        &lt;button type="submit"&gt;Guardar&lt;/button&gt;
+    &lt;/form&gt;
+
+    &lt;p&gt;Productos introducidos hasta el momento&lt;/p&gt;
+
+    &lt;?php
+    if (count($_SESSION["productos"]) &gt; 0) { // para comprobar que no esta vacio, cuenta lo que hay y si es 0 no hace nada
+        echo "&lt;table&gt;";
+        foreach ($_SESSION["productos"] as $producto) {
+            echo "&lt;tr&gt;";
+            echo "&lt;td&gt;".$producto["nombre"]."&lt;/td&gt;";
+            echo "&lt;td&gt;".$producto["precio"]."&lt;/td&gt;";
+            echo "&lt;/tr&gt;";
+        }
+        echo "&lt;/table&gt;";
+    }
+    ?&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Mismo patrón que cadenas.php, pero cada elemento es un array asociativo <code>["nombre" =&gt; …, "precio" =&gt; …]</code>.</li>
+<li>Al recorrer: <code>$producto["nombre"]</code> y <code>$producto["precio"]</code>.</li>
+</ul>
+<p class="dice"><b>Fácil de fallar</b></p>
+<p><code>type="number"</code> sin <code>step</code> solo admite enteros: el navegador no deja enviar un precio como 1.50.</p>
+<div class="dif"><div class="mas">&lt;input type=«number» name=«precio» id=«precio»&gt;</div><div class="menos">&lt;input type=«number» step=«0.01» name=«precio» id=«precio»&gt;</div></div>
+<p>Abrir una etiqueta con h2 y cerrarla con h1.</p>
+<div class="dif"><div class="mas">&lt;h2&gt;Tarea 8 ejercicio sesion&lt;/h1&gt;</div><div class="menos">&lt;h2&gt;Tarea 8 ejercicio sesion&lt;/h2&gt;</div></div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST sesion.php, con nombre=Pan&amp;precio=1</p><div><b class="t">Sesion</b>
+<b class="t">Tarea 8 ejercicio sesion</b>
+<div>
+<span>Pon el nombre:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+<span>Pon el precio:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+<i class="bt">Guardar</i>
+</div>
+<p>Productos introducidos hasta el momento</p>
+<table><tr><td>Pan</td><td>1</td></tr></table></div></div>
+<div class="sale"><p>POST sesion.php, con nombre=Leche&amp;precio=2</p><div><b class="t">Sesion</b>
+<b class="t">Tarea 8 ejercicio sesion</b>
+<div>
+<span>Pon el nombre:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+<span>Pon el precio:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+<i class="bt">Guardar</i>
+</div>
+<p>Productos introducidos hasta el momento</p>
+<table><tr><td>Pan</td><td>1</td></tr><tr><td>Leche</td><td>2</td></tr></table></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x28">
+<h4><i>2</i> Productos con cookies (cookie.php)</h4>
+<p>El mismo ejercicio con cookies. Recuerda serializar y deserializar el array.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="cookie.php" data-lang="php"><code>&lt;?php
+// Recupero el array de la cookie (si existe) deserializándolo, siempre antes del HTML
+$productos = array();
+if (isset($_COOKIE["productos"])) {
+    $productos = unserialize($_COOKIE["productos"]);
+}
+
+// Si se ha enviado un producto, lo añado al final del array (como en sesion.php)
+if (isset($_POST["nombre"]) &amp;&amp; $_POST["nombre"] != "" &amp;&amp; isset($_POST["precio"]) &amp;&amp; $_POST["precio"] != "") {
+    $productos[] = array(
+        "nombre" =&gt; $_POST["nombre"],
+        "precio" =&gt; $_POST["precio"]
+    );
+}
+
+// Guardo el array en la cookie serializado (una cookie solo guarda texto). Dura 1 hora
+setcookie("productos", serialize($productos), time() + 3600);
+?&gt;
+&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Tarea 8 - Cookie&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Cookie&lt;/h1&gt;
+    &lt;h2&gt;Tarea 8 ejercicio cookie&lt;/h2&gt;
+
+    &lt;form action="cookie.php" method="post"&gt;
+        &lt;label for="nombre"&gt;Pon el nombre:&lt;/label&gt;
+        &lt;input type="text" name="nombre" id="nombre"&gt;
+
+        &lt;label for="precio"&gt;Pon el precio:&lt;/label&gt;
+        &lt;input type="number" step="0.01" name="precio" id="precio"&gt;
+
+        &lt;button type="submit"&gt;Guardar&lt;/button&gt;
+    &lt;/form&gt;
+
+    &lt;p&gt;Productos introducidos hasta el momento&lt;/p&gt;
+
+    &lt;?php
+    // Uso $productos y no $_COOKIE: la cookie nueva no llega hasta la siguiente petición
+    if (count($productos) &gt; 0) {
+        echo "&lt;table&gt;";
+        foreach ($productos as $producto) {
+            echo "&lt;tr&gt;";
+            echo "&lt;td&gt;".$producto["nombre"]."&lt;/td&gt;";
+            echo "&lt;td&gt;".$producto["precio"]."&lt;/td&gt;";
+            echo "&lt;/tr&gt;";
+        }
+        echo "&lt;/table&gt;";
+    }
+    ?&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li><code>serialize($productos)</code> convierte el array en texto para guardarlo en la cookie; <code>unserialize($_COOKIE["productos"])</code> lo vuelve a convertir en array.</li>
+<li><code>setcookie</code> va antes del HTML. La tabla se pinta con <code>$productos</code>, que ya tiene el producto nuevo.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST cookie.php, con nombre=Pan&amp;precio=1.20</p><div><b class="t">Cookie</b>
+<b class="t">Tarea 8 ejercicio cookie</b>
+<div>
+<span>Pon el nombre:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+<span>Pon el precio:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+<i class="bt">Guardar</i>
+</div>
+<p>Productos introducidos hasta el momento</p>
+<table><tr><td>Pan</td><td>1.20</td></tr></table></div></div>
+<div class="sale"><p>POST cookie.php, con nombre=Leche&amp;precio=0.95</p><div><b class="t">Cookie</b>
+<b class="t">Tarea 8 ejercicio cookie</b>
+<div>
+<span>Pon el nombre:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+<span>Pon el precio:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+<i class="bt">Guardar</i>
+</div>
+<p>Productos introducidos hasta el momento</p>
+<table><tr><td>Pan</td><td>1.20</td></tr><tr><td>Leche</td><td>0.95</td></tr></table></div></div>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Consultas y modificaciones" data-grupo="PHP con base de datos" data-grupo-texto="Las tres tareas con MySQL y la base de datos tienda." data-n="1" data-resumen="Leer, listar, modificar y ordenar" id="t8">
+<h2>Consultas y modificaciones</h2>
+<h3>Ejercicios</h3>
+<section class="ejercicio" id="x29">
+<h4><i>1</i> Precio medio de Almacenamiento</h4>
+<p>Muestra el precio medio de todos los productos de la categoría «Almacenamiento».</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="1.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Document&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;?php
+
+        try {
+
+            //Conexión a la base de datos
+            //servidor, usuario, clave, base de datos
+            $conexion = mysqli_connect("db", "dbuser", "redes", "tienda");
+
+            //cambiar el juego de caracteres
+            mysqli_set_charset($conexion, "utf8");
+
+            //consulta
+            $sql = "SELECT AVG(precio) AS precio_medio
+            FROM productos 
+            WHERE categoria_id = 3;";
+            
+            $resultado = mysqli_query($conexion, $sql);
+            //Esta consulta sólo devuelve una fila
+            $fila = mysqli_fetch_assoc($resultado);
+            //accedo a $fila con el nombre del alias
+            echo "Precio medio de la categoria \"almacenamiento\": " .$fila["precio_medio"]."&lt;br&gt;";
+            
+        } catch (mysqli_sql_exception $e) {
+            echo "Error al acceder a la base de datos";
+
+        } finally {
+            //Si existe conexión cierrala
+            if (isset($conexion)) {
+                //Cerrar conexión
+                mysqli_close($conexion);
+
+            }
+
+        }
+
+?&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Una sola fila de resultado, así que sin while: un <code>mysqli_fetch_assoc</code> y se lee por el alias <code>precio_medio</code>.</li>
+<li>Sin el alias la clave sería <code>"AVG(precio)"</code>.</li>
+</ul>
+<div class="nota">Sale <code>69.990000</code> porque AVG de un DECIMAL devuelve 4 decimales más. Para que salga 69.99: <code>round($fila["precio_medio"], 2)</code>. Y si te cambian los ids de las categorías, filtrar por nombre con un JOIN es más seguro: <code>... FROM productos p JOIN categoria c ON p.categoria_id = c.id WHERE c.nombre_categoria = 'Almacenamiento'</code>.</div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>GET 1.php</p><div>Precio medio de la categoria «almacenamiento»: 69.990000<br/></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x30">
+<h4><i>2</i> Lista de categorías</h4>
+<p>Listado no ordenado (ul, li) de todas las categorías.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="2.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Document&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Categorias de productos&lt;/h1&gt;
+    &lt;ul&gt;
+    &lt;?php
+
+        try {
+
+            //Conexión a la base de datos
+            //servidor, usuario, clave, base de datos
+            $conexion = mysqli_connect("db", "dbuser", "redes", "tienda");
+
+            //cambiar el juego de caracteres
+            mysqli_set_charset($conexion, "utf8");
+
+            //Consulta
+            $sql = "SELECT nombre_categoria FROM categoria;"; 
+
+            //Ejecuta la consulta y en $resultado devuelve la tabla resultado
+            $resultado = mysqli_query($conexion, $sql);
+
+            //mysqli_fetch_assoc devuelve una fila
+            while ($fila = mysqli_fetch_assoc($resultado)) {
+                //$fila es un array, dónde cada elemento es un campo de la fila
+                echo "&lt;li&gt;".$fila["nombre_categoria"]."&lt;/li&gt;";
+            }
+            //Libero la tabla de resultados de la select
+            mysqli_free_result($resultado);
+
+        } catch (mysqli_sql_exception $e) {
+            echo "Error al acceder a la base de datos";
+
+        } finally {
+            //Si existe conexión cierrala
+            if (isset($conexion)) {
+                //Cerrar conexión
+                mysqli_close($conexion);
+
+            }
+
+        }
+
+?&gt;
+&lt;/ul&gt;
+
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>El <code>&lt;ul&gt;</code> va fuera del PHP y cada fila del while imprime un <code>&lt;li&gt;</code>.</li>
+<li>No hay datos del usuario: <code>mysqli_query</code> normal, sin preparada.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>GET 2.php</p><div><b class="t">Categorias de productos</b>
+<ul>
+<li>Ordenadores</li><li>Periféricos</li><li>Almacenamiento</li><li>Componentes</li><li>Redes</li></ul></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x31">
+<h4><i>3</i> Subir precios (+2 € o +5 %)</h4>
+<p>Formulario con dos opciones: aumentar 2 euros o un 5 % el precio de todos los productos.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="3.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Document&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;form action="3.php" method="post"&gt;
+        &lt;input type="radio" id="euros" name="opcion" value="euros" checked&gt;
+        &lt;label for="euros"&gt;2 euros&lt;/label&gt;
+
+        &lt;input type="radio" id="porc" name="opcion" value="porc"&gt;
+        &lt;label for="porc"&gt;5%&lt;/label&gt;
+
+        &lt;button type="submit"&gt;Aumentar precio&lt;/button&gt;
+    &lt;/form&gt;
+        
+    &lt;?php
+        if ($_POST) {
+        
+            try {
+
+                //Conexión a la base de datos
+                //servidor, usuario, clave, base de datos
+                $conexion = mysqli_connect("db", "dbuser", "redes", "tienda");
+
+                //cambiar el juego de caracteres
+                mysqli_set_charset($conexion, "utf8");
+                
+                if (isset($_POST["opcion"])) {
+                    $opcion = $_POST["opcion"];
+                    $sql = "";
+
+                    if ($opcion == "porc") {
+                        $sql = "UPDATE productos SET precio = precio+(precio*0.05)";       
+                        echo "Se le ha aumentado un 5%";
+
+                    } elseif ($opcion == "euros") {
+                        $sql = "UPDATE productos SET precio = precio+2";
+                        echo "Se ha aumentado 2 euricos";
+
+                    } else {
+                        echo "No se capasao pero no se ha hecho nada";
+                    }
+                }
+
+                mysqli_query($conexion, $sql);
+
+                echo "&lt;/br&gt;Registros modificados: " . mysqli_affected_rows($conexion)."&lt;br&gt;";
+
+                $sql = "SELECT * FROM productos"; 
+
+                //Ejecuta la consulta y en $resultado devuelve la tabla resultado
+                $resultado = mysqli_query($conexion, $sql);
+
+                //mysqli_fetch_assoc devuelve una fila
+                while ($fila = mysqli_fetch_assoc($resultado)) {
+                    //$fila es un array, dónde cada elemento es un campo de la fila
+                    echo "ID: ".$fila["id"]."&lt;br&gt;";
+                    echo "Nombre: ".$fila["nombre_producto"]."&lt;br&gt;";
+                    echo "Precio: ".$fila["precio"]." euros&lt;br&gt;";
+                    echo "&lt;hr&gt;";
+                }
+            //Libero la tabla de resultados de la select
+            mysqli_free_result($resultado);
+
+            } catch (mysqli_sql_exception $e) {
+                echo "Error al acceder a la base de datos";
+
+            } finally {
+                //Si existe conexión cierrala
+                if (isset($conexion)) {
+                    //Cerrar conexión
+                    mysqli_close($conexion);
+
+                }
+
+            }
+        }
+    ?&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>La opción elegida decide cuál de dos SQL fijos se ejecuta: no se pega nada del usuario en la consulta, así que no hace falta preparada.</li>
+<li><code>mysqli_affected_rows($conexion)</code> dice cuántos productos se han modificado (20).</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST 3.php, con opcion=porc</p><div><div>
+<input aria-label="campo" checked="" disabled="" tabindex="-1" type="radio"/>
+<span>2 euros</span>
+<input aria-label="campo" disabled="" tabindex="-1" type="radio"/>
+<span>5%</span>
+<i class="bt">Aumentar precio</i>
+</div>
+    Se le ha aumentado un 5%<br/>Registros modificados: 20<br/>ID: 1<br/>Nombre: Laptop<br/>Precio: 839.99 euros<br/><hr/>ID: 2<br/>Nombre: Smartphone<br/>Precio: 524.99 euros<br/><hr/>ID: 3<br/>Nombre: Tablet<br/>Precio: 314.99 euros<br/><hr/>ID: 4<br/>Nombre: Auriculares<br/>Precio: 52.49 euros<br/><hr/>ID: 5<br/>Nombre: Teclado mecánico<br/>Precio: 94.49 euros<br/><hr/>ID: 6<br/>Nombre: Ratón inalámbrico<br/>Precio: 31.49 euros<br/><hr/>ID: 7<br/>Nombre: Monitor 24"<br/>Precio: 157.49 euros<br/><hr/>ID: 8<br/>Nombre: Monitor 27"<br/>Precio: 209.99 euros<br/><hr/>ID: 9<br/>Nombre: Impresora láser<br/>Precio: 136.49 euros<br/><hr/>ID: 10<br/>Nombre: Disco duro 1TB<br/>Precio: 62.99 euros<br/><hr/>ID: 11<br/>Nombre: SSD 512GB<br/>Precio: 83.99 euros<br/><hr/>ID: 12<br/>Nombre: Memoria RAM 16GB<br/>Precio: 73.49 euros<br/><hr/>ID: 13<br/>Nombre: Placa base<br/>Precio: 167.99 euros<br/><hr/>ID: 14<br/>Nombre: Procesador i5<br/>Precio: 241.49 euros<br/><hr/>ID: 15<br/>Nombre: Procesador i7<br/>Precio: 367.49 euros<br/><hr/>ID: 16<br/>Nombre: Fuente de alimentación 650W<br/>Precio: 94.49 euros<br/><hr/>ID: 17<br/>Nombre: Caja PC<br/>Precio: 83.99 euros<br/><hr/>ID: 18<br/>Nombre: Webcam HD<br/>Precio: 41.99 euros<br/><hr/>ID: 19<br/>Nombre: Altavoces 2.1<br/>Precio: 62.99 euros<br/><hr/>ID: 20<br/>Nombre: Router WiFi<br/>Precio: 52.49 euros<br/><hr/></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x32">
+<h4><i>4</i> Productos ordenados por precio</h4>
+<p>Formulario con dos opciones (mayor a menor / menor a mayor). Muestra los productos en una tabla ordenados por la opción marcada.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="4.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Document&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;form action="4.php" method="post"&gt;
+        &lt;input type="radio" id="mayor" name="opcion" value="mayor" checked&gt;
+        &lt;label for="mayor"&gt;Ordenar precio de mayor a menor&lt;/label&gt;
+
+        &lt;input type="radio" id="menor" name="opcion" value="menor"&gt;
+        &lt;label for="menor"&gt;Ordenar precop de menor a mayor&lt;/label&gt;
+
+        &lt;button type="submit"&gt;Ordenar&lt;/button&gt;
+    &lt;/form&gt;
+        
+    &lt;?php
+        if ($_POST) { //importante esto
+        
+            try {
+
+                //Conexión a la base de datos
+                //servidor, usuario, clave, base de datos
+                $conexion = mysqli_connect("db", "dbuser", "redes", "tienda");
+
+                //cambiar el juego de caracteres
+                mysqli_set_charset($conexion, "utf8");
+                
+                if (isset($_POST["opcion"])) {
+                    $opcion = $_POST["opcion"];
+                    
+                    if ($opcion == "mayor") {
+                        $sql = "SELECT * FROM productos ORDER BY precio DESC";
+
+                    } elseif ($opcion == "menor") {
+                        $sql = "SELECT * FROM productos ORDER BY precio ASC";
+
+                    } else {
+                        echo "No se capasao pero no se ha hecho nada";
+                    }
+                }
+
+                //Ejecuta la consulta y en $resultado devuelve la tabla resultado
+                $resultado = mysqli_query($conexion, $sql);
+
+                //mysqli_fetch_assoc devuelve una fila
+                echo "&lt;table&gt;";
+                while ($fila = mysqli_fetch_assoc($resultado)) {
+                    echo "&lt;tr&gt;";
+                    echo "&lt;td&gt;".$fila["nombre_producto"]."&lt;/td&gt;";
+                    echo "&lt;td&gt;".$fila["precio"]."&lt;/td&gt;";
+                    echo "&lt;/tr&gt;";
+                }
+                echo "&lt;/table&gt;";
+
+                //Libero la tabla de resultados de la select
+                mysqli_free_result($resultado);
+
+            } catch (mysqli_sql_exception $e) {
+                echo "Error al acceder a la base de datos";
+
+            } finally {
+                //Si existe conexión cierrala
+                if (isset($conexion)) {
+                    //Cerrar conexión
+                    mysqli_close($conexion);
+
+                }
+
+            }
+        }
+    ?&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>ASC/DESC no se puede meter con un <code>?</code>: por eso se elige el SQL completo con un if.</li>
+</ul>
+<p class="dice"><b>Fácil de fallar</b></p>
+<p>Cerrar cada fila con <code>&lt;tr&gt;</code> en vez de <code>&lt;/tr&gt;</code>: se van abriendo filas vacías.</p>
+<div class="dif"><div class="mas">echo «&lt;td&gt;».$fila[«precio»].«&lt;/td&gt;»;</div><div class="mas">                    echo «&lt;tr&gt;»;</div><div class="menos">echo «&lt;td&gt;».$fila[«precio»].«&lt;/td&gt;»;</div><div class="menos">                    echo «&lt;/tr&gt;»;</div></div>
+<p>Ejecutar la consulta dos veces: la primera no se usa.</p>
+<div class="dif"><div class="mas">                mysqli_query($conexion, $sql);</div><div class="mas"> </div><div class="mas">                //Ejecuta</div><div class="menos">                //Ejecuta</div></div>
+<p>Copiar el formulario de otro ejercicio y dejar el texto del botón antiguo.</p>
+<div class="dif"><div class="mas">&lt;button type=«submit»&gt;Aumentar precio&lt;/button&gt;</div><div class="menos">&lt;button type=«submit»&gt;Ordenar&lt;/button&gt;</div></div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST 4.php, con opcion=menor</p><div><div>
+<input aria-label="campo" checked="" disabled="" tabindex="-1" type="radio"/>
+<span>Ordenar precio de mayor a menor</span>
+<input aria-label="campo" disabled="" tabindex="-1" type="radio"/>
+<span>Ordenar precop de menor a mayor</span>
+<i class="bt">Ordenar</i>
+</div>
+<table><tr><td>Ratón inalámbrico</td><td>29.99</td></tr><tr><td>Webcam HD</td><td>39.99</td></tr><tr><td>Router WiFi</td><td>49.99</td></tr><tr><td>Auriculares</td><td>49.99</td></tr><tr><td>Altavoces 2.1</td><td>59.99</td></tr><tr><td>Disco duro 1TB</td><td>59.99</td></tr><tr><td>Memoria RAM 16GB</td><td>69.99</td></tr><tr><td>Caja PC</td><td>79.99</td></tr><tr><td>SSD 512GB</td><td>79.99</td></tr><tr><td>Fuente de alimentación 650W</td><td>89.99</td></tr><tr><td>Teclado mecánico</td><td>89.99</td></tr><tr><td>Impresora láser</td><td>129.99</td></tr><tr><td>Monitor 24"</td><td>149.99</td></tr><tr><td>Placa base</td><td>159.99</td></tr><tr><td>Monitor 27"</td><td>199.99</td></tr><tr><td>Procesador i5</td><td>229.99</td></tr><tr><td>Tablet</td><td>299.99</td></tr><tr><td>Procesador i7</td><td>349.99</td></tr><tr><td>Smartphone</td><td>499.99</td></tr><tr><td>Laptop</td><td>799.99</td></tr></table></div></div>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Consultas preparadas" data-n="2" data-resumen="Consultas preparadas: buscar, enlazar y añadir" id="t9">
+<h2>Consultas preparadas</h2>
+<h3>Ejercicios</h3>
+<section class="ejercicio" id="x33">
+<h4><i>1</i> Buscador por rango de precio</h4>
+<p>Precio mínimo y máximo → tabla con nombre, precio y nombre de la categoría de los productos de ese rango.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="1.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Document&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Productos&lt;/h1&gt;
+    &lt;form action="1.php" method="post"&gt;
+        &lt;p&gt;
+            &lt;label for="minimo"&gt;Precio mínimo:&lt;/label&gt;
+            &lt;input type="number" step="0.01" id="minimo" name="minimo"&gt;
+        &lt;/p&gt;
+        &lt;p&gt;
+            &lt;label for="maximo"&gt;Precio máximo:&lt;/label&gt;
+            &lt;input type="number" step="0.01" id="maximo" name="maximo"&gt;
+        &lt;/p&gt;
+        &lt;button type="submit"&gt;Buscar productos&lt;/button&gt;
+    &lt;/form&gt;
+
+    &lt;?php
+        if ($_POST) { //importante esto
+
+            try {
+
+                //Conexión a la base de datos
+                //servidor, usuario, clave, base de datos
+                $conexion = mysqli_connect("db", "dbuser", "redes", "tienda");
+
+                //cambiar el juego de caracteres
+                mysqli_set_charset($conexion, "utf8");
+
+                //Recogemos lo que ha escrito el usuario
+                $minimo = $_POST["minimo"];
+                $maximo = $_POST["maximo"];
+
+                echo "&lt;h3&gt;Productos con precio entre ".$minimo." y ".$maximo."&lt;/h3&gt;";
+
+                //Consulta preparada, los "?" son el mínimo y el máximo
+                //JOIN con categoria para sacar el nombre de la categoría
+                $sql = "SELECT p.nombre_producto, p.precio, c.nombre_categoria
+                FROM productos p
+                JOIN categoria c ON p.categoria_id = c.id
+                WHERE p.precio BETWEEN ? AND ?";
+
+                //preparamos el statement
+                $stmt = mysqli_prepare($conexion, $sql);
+                //añadimos los dos decimales
+                mysqli_stmt_bind_param($stmt, "dd", $minimo, $maximo);
+                //ejecutamos la consulta
+                mysqli_stmt_execute($stmt);
+                //Recogemos el resultado de la consulta
+                $resultado = mysqli_stmt_get_result($stmt);
+
+                echo "&lt;table&gt;";
+                echo "&lt;tr&gt;";
+                echo "&lt;th&gt;Nombre de producto&lt;/th&gt;";
+                echo "&lt;th&gt;Precio&lt;/th&gt;";
+                echo "&lt;th&gt;Nombre categoría&lt;/th&gt;";
+                echo "&lt;/tr&gt;";
+                //Recorremos fila por fila la tabla resultado
+                while ($fila = mysqli_fetch_assoc($resultado)) {
+                    echo "&lt;tr&gt;";
+                    echo "&lt;td&gt;".$fila["nombre_producto"]."&lt;/td&gt;";
+                    echo "&lt;td&gt;".$fila["precio"]."&lt;/td&gt;";
+                    echo "&lt;td&gt;".$fila["nombre_categoria"]."&lt;/td&gt;";
+                    echo "&lt;/tr&gt;";
+                }
+                echo "&lt;/table&gt;";
+
+                //cerramos el statement
+                mysqli_stmt_close($stmt);
+
+            } catch (mysqli_sql_exception $e) {
+                echo "Error al acceder a la base de datos";
+
+            } finally {
+                //Si existe conexión cierrala
+                if (isset($conexion)) {
+                    //Cerrar conexión
+                    mysqli_close($conexion);
+
+                }
+
+            }
+        }
+    ?&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Los precios vienen del usuario, así que consulta preparada con dos <code>?</code> y tipos <code>"dd"</code>.</li>
+<li>JOIN con categoria para sacar <code>nombre_categoria</code>. BETWEEN incluye los dos extremos.</li>
+<li>En un SELECT preparado el resultado se recoge con <code>mysqli_stmt_get_result</code> y luego se recorre igual que siempre.</li>
+</ul>
+<div class="nota"><b>Mejora opcional.</b> Si no hay productos en ese rango sale solo la cabecera de la tabla. Puedes avisar con <code>if (mysqli_num_rows($resultado) == 0) echo "&lt;p&gt;No hay productos en ese rango&lt;/p&gt;";</code> justo después del get_result.</div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST 1.php, con minimo=10&amp;maximo=100</p><div><b class="t">Productos</b>
+<div>
+<p>
+<span>Precio mínimo:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+</p>
+<p>
+<span>Precio máximo:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+</p>
+<i class="bt">Buscar productos</i>
+</div>
+<b class="t">Productos con precio entre 10 y 100</b><table><tr><th>Nombre de producto</th><th>Precio</th><th>Nombre categoría</th></tr><tr><td>Auriculares</td><td>49.99</td><td>Periféricos</td></tr><tr><td>Teclado mecánico</td><td>89.99</td><td>Periféricos</td></tr><tr><td>Ratón inalámbrico</td><td>29.99</td><td>Periféricos</td></tr><tr><td>Webcam HD</td><td>39.99</td><td>Periféricos</td></tr><tr><td>Altavoces 2.1</td><td>59.99</td><td>Periféricos</td></tr><tr><td>Disco duro 1TB</td><td>59.99</td><td>Almacenamiento</td></tr><tr><td>SSD 512GB</td><td>79.99</td><td>Almacenamiento</td></tr><tr><td>Memoria RAM 16GB</td><td>69.99</td><td>Componentes</td></tr><tr><td>Fuente de alimentación 650W</td><td>89.99</td><td>Componentes</td></tr><tr><td>Caja PC</td><td>79.99</td><td>Componentes</td></tr><tr><td>Router WiFi</td><td>49.99</td><td>Redes</td></tr></table></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x34">
+<h4><i>2</i> Listado con enlaces + infoProducto.php</h4>
+<p>Cada nombre es un enlace a <code>infoProducto.php?id=…</code>, que lee el id por GET y muestra nombre, precio y categoría.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="infoProducto.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Document&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;?php
+        if (isset($_GET["id"])) {
+
+            try {
+
+                //Conexión a la base de datos
+                //servidor, usuario, clave, base de datos
+                $conexion = mysqli_connect("db", "dbuser", "redes", "tienda");
+
+                //cambiar el juego de caracteres
+                mysqli_set_charset($conexion, "utf8");
+
+                //Leemos el id que viene en la URL (infoProducto.php?id=9)
+                $id = $_GET["id"];
+
+                //Consulta preparada, el id lo puede cambiar el usuario en la URL
+                //LEFT JOIN por si el producto no tiene categoría
+                $sql = "SELECT p.nombre_producto, p.precio, c.nombre_categoria
+                FROM productos p
+                LEFT JOIN categoria c ON p.categoria_id = c.id
+                WHERE p.id = ?";
+
+                //preparamos el statement
+                $stmt = mysqli_prepare($conexion, $sql);
+                //añadimos el entero
+                mysqli_stmt_bind_param($stmt, "i", $id);
+                //ejecutamos la consulta
+                mysqli_stmt_execute($stmt);
+                //Recogemos el resultado de la consulta
+                $resultado = mysqli_stmt_get_result($stmt);
+
+                //Esta consulta sólo devuelve una fila (o ninguna)
+                if ($fila = mysqli_fetch_assoc($resultado)) {
+                    echo "&lt;h3&gt;Producto: ".$fila["nombre_producto"]."&lt;/h3&gt;";
+                    echo "&lt;h3&gt;Precio: ".$fila["precio"]."&lt;/h3&gt;";
+                    echo "&lt;h3&gt;Categoria: ".$fila["nombre_categoria"]."&lt;/h3&gt;";
+                } else {
+                    echo "No existe ningún producto con ese id";
+                }
+
+                //cerramos el statement
+                mysqli_stmt_close($stmt);
+
+            } catch (mysqli_sql_exception $e) {
+                echo "Error al acceder a la base de datos";
+
+            } finally {
+                //Si existe conexión cierrala
+                if (isset($conexion)) {
+                    //Cerrar conexión
+                    mysqli_close($conexion);
+
+                }
+
+            }
+        } else {
+            echo "No se ha indicado ningún producto";
+        }
+    ?&gt;
+    &lt;br&gt;
+    &lt;a href="2.php"&gt;Volver al listado&lt;/a&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<pre data-fichero="2.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Document&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Productos&lt;/h1&gt;
+    &lt;?php
+
+        try {
+
+            //Conexión a la base de datos
+            //servidor, usuario, clave, base de datos
+            $conexion = mysqli_connect("db", "dbuser", "redes", "tienda");
+
+            //cambiar el juego de caracteres
+            mysqli_set_charset($conexion, "utf8");
+
+            //Consulta (aquí no hay datos del usuario, no hace falta preparada)
+            $sql = "SELECT id, nombre_producto FROM productos";
+
+            //Ejecuta la consulta y en $resultado devuelve la tabla resultado
+            $resultado = mysqli_query($conexion, $sql);
+
+            //mysqli_fetch_assoc devuelve una fila
+            while ($fila = mysqli_fetch_assoc($resultado)) {
+                //Cada nombre es un enlace a infoProducto.php con su id
+                echo "&lt;a href='infoProducto.php?id=".$fila["id"]."'&gt;".$fila["nombre_producto"]."&lt;/a&gt;&lt;br&gt;";
+            }
+            //Libero la tabla de resultados de la select
+            mysqli_free_result($resultado);
+
+        } catch (mysqli_sql_exception $e) {
+            echo "Error al acceder a la base de datos";
+
+        } finally {
+            //Si existe conexión cierrala
+            if (isset($conexion)) {
+                //Cerrar conexión
+                mysqli_close($conexion);
+
+            }
+
+        }
+
+    ?&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>El enlace se monta concatenando el id: <code>&lt;a href='infoProducto.php?id=".$fila["id"]."'&gt;</code>. Comillas simples en el href porque el echo usa dobles.</li>
+<li>En infoProducto.php el id viene en la URL y el usuario lo puede cambiar: preparada <code>"i"</code>.</li>
+<li><code>if ($fila = mysqli_fetch_assoc(...))</code> distingue si existe el producto o no. LEFT JOIN para que salga aunque no tenga categoría.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>GET 2.php</p><div><b class="t">Productos</b>
+<u>Laptop</u><br/><u>Smartphone</u><br/><u>Tablet</u><br/><u>Auriculares</u><br/><u>Teclado mecánico</u><br/><u>Ratón inalámbrico</u><br/><u>Monitor 24"</u><br/><u>Monitor 27"</u><br/><u>Impresora láser</u><br/><u>Disco duro 1TB</u><br/><u>SSD 512GB</u><br/><u>Memoria RAM 16GB</u><br/><u>Placa base</u><br/><u>Procesador i5</u><br/><u>Procesador i7</u><br/><u>Fuente de alimentación 650W</u><br/><u>Caja PC</u><br/><u>Webcam HD</u><br/><u>Altavoces 2.1</u><br/><u>Router WiFi</u><br/></div></div>
+<div class="sale"><p>GET infoProducto.php?id=9</p><div><b class="t">Producto: Impresora láser</b><b class="t">Precio: 129.99</b><b class="t">Categoria: Periféricos</b> <br/>
+<u>Volver al listado</u></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x35">
+<h4><i>3</i> Añadir productos</h4>
+<p>Formulario para añadir productos (categorías en un select). Informa cuando se haya insertado.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="3.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Document&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Productos&lt;/h1&gt;
+    &lt;?php
+
+        try {
+
+            //Conexión a la base de datos
+            //servidor, usuario, clave, base de datos
+            $conexion = mysqli_connect("db", "dbuser", "redes", "tienda");
+
+            //cambiar el juego de caracteres
+            mysqli_set_charset($conexion, "utf8");
+
+        ?&gt;
+            &lt;form action="3.php" method="post"&gt;
+                &lt;p&gt;
+                    &lt;label for="nombre"&gt;Nombre:&lt;/label&gt;
+                    &lt;input type="text" id="nombre" name="nombre" required&gt;
+                &lt;/p&gt;
+                &lt;p&gt;
+                    &lt;label for="precio"&gt;Precio:&lt;/label&gt;
+                    &lt;input type="number" step="0.01" id="precio" name="precio" required&gt;
+                &lt;/p&gt;
+                &lt;p&gt;
+                    &lt;label for="categoria"&gt;Categorías:&lt;/label&gt;
+                    &lt;select name="categoria" id="categoria"&gt;
+                        &lt;?php
+                            //Las categorías las sacamos de la base de datos
+                            $sql = "SELECT * FROM categoria";
+                            //Ejecuta la consulta y en $resultado devuelve la tabla resultado
+                            $resultado = mysqli_query($conexion, $sql);
+
+                            //mysqli_fetch_assoc devuelve una fila
+                            while ($fila = mysqli_fetch_assoc($resultado)) {
+                                echo "&lt;option value='".$fila["id"]."'&gt;".$fila["nombre_categoria"]."&lt;/option&gt;";
+                            }
+                            //Libero la tabla de resultados de la select
+                            mysqli_free_result($resultado);
+                        ?&gt;
+                    &lt;/select&gt;
+                &lt;/p&gt;
+                &lt;button type="submit"&gt;Guardar Producto&lt;/button&gt;
+            &lt;/form&gt;
+        &lt;?php
+            if ($_POST) { //importante esto
+
+                //Recogemos lo que ha escrito el usuario
+                $nombre = $_POST["nombre"];
+                $precio = $_POST["precio"];
+                $categoria_id = $_POST["categoria"];
+
+                //indicamos con "?" dónde van los parámetros
+                $sql = "INSERT INTO productos (nombre_producto, precio, categoria_id) VALUES (?, ?, ?)";
+                //preparamos el statement
+                $stmt = mysqli_prepare($conexion, $sql);
+                //añadimos la cadena, decimal y entero
+                mysqli_stmt_bind_param($stmt, "sdi", $nombre, $precio, $categoria_id);
+                //ejecutamos la consulta
+                mysqli_stmt_execute($stmt);
+
+                //Si se ha insertado una fila, todo ha ido bien
+                if (mysqli_stmt_affected_rows($stmt) == 1) {
+                    echo "&lt;p&gt;El producto \"".$nombre."\" se ha insertado correctamente&lt;/p&gt;";
+                } else {
+                    echo "&lt;p&gt;No se ha podido insertar el producto&lt;/p&gt;";
+                }
+
+                //cerramos el statement
+                mysqli_stmt_close($stmt);
+            }
+
+        } catch (mysqli_sql_exception $e) {
+            echo "Error al acceder a la base de datos";
+
+        } finally {
+            //Si existe conexión cierrala
+            if (isset($conexion)) {
+                //Cerrar conexión
+                mysqli_close($conexion);
+
+            }
+
+        }
+
+    ?&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>El formulario va <b>dentro del try</b> porque el select de categorías necesita la conexión (se cierra <code>?&gt;</code> y se vuelve a abrir).</li>
+<li>INSERT preparado <code>"sdi"</code>: nombre (cadena), precio (decimal), categoria_id (entero), en el orden de los <code>?</code>.</li>
+<li><code>mysqli_stmt_affected_rows($stmt) == 1</code> confirma que se ha insertado.</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST 3.php, con nombre=Producto nuevo&amp;precio=13.5&amp;categoria=3</p><div><b class="t">Productos</b>
+<div>
+<p>
+<span>Nombre:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+</p>
+<p>
+<span>Precio:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+</p>
+<p>
+<span>Categorías:</span>
+<select aria-label="lista" tabindex="-1">
+<option value="1">Ordenadores</option><option value="2">Periféricos</option><option value="3">Almacenamiento</option><option value="4">Componentes</option><option value="5">Redes</option> </select>
+</p>
+<i class="bt">Guardar Producto</i>
+</div>
+<p>El producto «Producto nuevo» se ha insertado correctamente</p></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x36">
+<h4><i>4</i> Añadir solo si no existe</h4>
+<p>Antes de añadir, comprueba si ya hay un producto con el mismo nombre.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="4.php" data-lang="php"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Document&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Productos&lt;/h1&gt;
+    &lt;?php
+
+        try {
+
+            //Conexión a la base de datos
+            //servidor, usuario, clave, base de datos
+            $conexion = mysqli_connect("db", "dbuser", "redes", "tienda");
+
+            //cambiar el juego de caracteres
+            mysqli_set_charset($conexion, "utf8");
+
+        ?&gt;
+            &lt;form action="4.php" method="post"&gt;
+                &lt;p&gt;
+                    &lt;label for="nombre"&gt;Nombre:&lt;/label&gt;
+                    &lt;input type="text" id="nombre" name="nombre" required&gt;
+                &lt;/p&gt;
+                &lt;p&gt;
+                    &lt;label for="precio"&gt;Precio:&lt;/label&gt;
+                    &lt;input type="number" step="0.01" id="precio" name="precio" required&gt;
+                &lt;/p&gt;
+                &lt;p&gt;
+                    &lt;label for="categoria"&gt;Categorías:&lt;/label&gt;
+                    &lt;select name="categoria" id="categoria"&gt;
+                        &lt;?php
+                            //Las categorías las sacamos de la base de datos
+                            $sql = "SELECT * FROM categoria";
+                            //Ejecuta la consulta y en $resultado devuelve la tabla resultado
+                            $resultado = mysqli_query($conexion, $sql);
+
+                            //mysqli_fetch_assoc devuelve una fila
+                            while ($fila = mysqli_fetch_assoc($resultado)) {
+                                echo "&lt;option value='".$fila["id"]."'&gt;".$fila["nombre_categoria"]."&lt;/option&gt;";
+                            }
+                            //Libero la tabla de resultados de la select
+                            mysqli_free_result($resultado);
+                        ?&gt;
+                    &lt;/select&gt;
+                &lt;/p&gt;
+                &lt;button type="submit"&gt;Guardar Producto&lt;/button&gt;
+            &lt;/form&gt;
+        &lt;?php
+            if ($_POST) { //importante esto
+
+                //Recogemos lo que ha escrito el usuario
+                $nombre = $_POST["nombre"];
+                $precio = $_POST["precio"];
+                $categoria_id = $_POST["categoria"];
+
+                //1º Comprobamos si ya hay un producto con ese nombre
+                $sql = "SELECT COUNT(*) AS total FROM productos WHERE nombre_producto = ?";
+                //preparamos el statement
+                $stmt = mysqli_prepare($conexion, $sql);
+                //añadimos la cadena
+                mysqli_stmt_bind_param($stmt, "s", $nombre);
+                //ejecutamos la consulta
+                mysqli_stmt_execute($stmt);
+                //Recogemos el resultado, sólo devuelve una fila
+                $resultado = mysqli_stmt_get_result($stmt);
+                $fila = mysqli_fetch_assoc($resultado);
+                //cerramos el statement (importante, después hay otra consulta)
+                mysqli_stmt_close($stmt);
+
+                if ($fila["total"] &gt; 0) {
+                    echo "&lt;p&gt;El producto \"".$nombre."\" ya existe, no se ha añadido&lt;/p&gt;";
+
+                } else {
+                    //2º Si no existe, lo insertamos
+                    //indicamos con "?" dónde van los parámetros
+                    $sql = "INSERT INTO productos (nombre_producto, precio, categoria_id) VALUES (?, ?, ?)";
+                    //preparamos el statement
+                    $stmt = mysqli_prepare($conexion, $sql);
+                    //añadimos la cadena, decimal y entero
+                    mysqli_stmt_bind_param($stmt, "sdi", $nombre, $precio, $categoria_id);
+                    //ejecutamos la consulta
+                    mysqli_stmt_execute($stmt);
+
+                    //Si se ha insertado una fila, todo ha ido bien
+                    if (mysqli_stmt_affected_rows($stmt) == 1) {
+                        echo "&lt;p&gt;El producto \"".$nombre."\" se ha insertado correctamente&lt;/p&gt;";
+                    } else {
+                        echo "&lt;p&gt;No se ha podido insertar el producto&lt;/p&gt;";
+                    }
+
+                    //cerramos el statement
+                    mysqli_stmt_close($stmt);
+                }
+            }
+
+        } catch (mysqli_sql_exception $e) {
+            echo "Error al acceder a la base de datos";
+
+        } finally {
+            //Si existe conexión cierrala
+            if (isset($conexion)) {
+                //Cerrar conexión
+                mysqli_close($conexion);
+
+            }
+
+        }
+
+    ?&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Primero un <code>SELECT COUNT(*) AS total … WHERE nombre_producto = ?</code>; si total &gt; 0, ya existe.</li>
+<li>Se cierra el primer <code>$stmt</code> antes de preparar el INSERT.</li>
+<li>En el resultado se envía dos veces el mismo producto: la primera se inserta y la segunda dice que ya existe.</li>
+</ul>
+<div class="nota">La comparación no distingue mayúsculas («laptop» = «Laptop») por el cotejamiento de la tabla, que es lo lógico para nombres de producto.</div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>POST 4.php, con nombre=Producto nuevo&amp;precio=13.5&amp;categoria=3</p><div><b class="t">Productos</b>
+<div>
+<p>
+<span>Nombre:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+</p>
+<p>
+<span>Precio:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+</p>
+<p>
+<span>Categorías:</span>
+<select aria-label="lista" tabindex="-1">
+<option value="1">Ordenadores</option><option value="2">Periféricos</option><option value="3">Almacenamiento</option><option value="4">Componentes</option><option value="5">Redes</option> </select>
+</p>
+<i class="bt">Guardar Producto</i>
+</div>
+<p>El producto «Producto nuevo» se ha insertado correctamente</p></div></div>
+<div class="sale"><p>POST 4.php, con nombre=Producto nuevo&amp;precio=13.5&amp;categoria=3</p><div><b class="t">Productos</b>
+<div>
+<p>
+<span>Nombre:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+</p>
+<p>
+<span>Precio:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+</p>
+<p>
+<span>Categorías:</span>
+<select aria-label="lista" tabindex="-1">
+<option value="1">Ordenadores</option><option value="2">Periféricos</option><option value="3">Almacenamiento</option><option value="4">Componentes</option><option value="5">Redes</option> </select>
+</p>
+<i class="bt">Guardar Producto</i>
+</div>
+<p>El producto «Producto nuevo» ya existe, no se ha añadido</p></div></div>
+</details>
+</section>
+</section>
+<section class="tema" data-corto="Login y pedidos" data-n="3" data-resumen="Login con password_verify y pedidos del cliente" id="t10">
+<h2>Login y pedidos</h2>
+<h3>Ejercicios</h3>
+<section class="ejercicio" id="x37">
+<h4><i>A</i> Login + pedidos con SESIÓN</h4>
+<p><b>login.php</b>: formulario con email y password. Comprueba que existe en <code>clientes</code> un email con esa password. Las passwords están hasheadas: compara con <code>password_verify($passwordIntroducida, $passwordBBDD)</code>, que devuelve true/false. Si es válido, guarda en una sesión o cookie el nombre y el id del cliente y redirige a pedidos.php con <code>header("Location: pedidos.php")</code>.</p><p><b>pedidos.php</b>: muestra el nombre y el id del cliente (leídos de la sesión/cookie) y una tabla con sus pedidos: ID pedido, fecha, nombre producto, cantidad y precio. Si no hay pedidos, un mensaje. Si se entra sin sesión/cookie, vuelve a login.php.</p><p>Para probar: pon a los clientes la clave <code>$2y$10$TY3CYxq36U0RPQe6qWOSQeLoIgxBDkybWmHNZIy.aSbX3n1Yi5oFq</code>, que es el hash de <code>123456</code>.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="logout.php" data-lang="php"><code>&lt;?php
+// Extra: cerrar la sesión y volver al login
+session_start();
+unset($_SESSION);
+session_destroy();
+header("Location: login.php");
+exit();
+?&gt;</code></pre>
+<pre data-fichero="pedidos.php" data-lang="php"><code>&lt;?php
+session_start();
+
+// Si no hay sesión (no se ha logueado), vuelve al login
+if (!isset($_SESSION["id_cliente"])) {
+    header("Location: login.php");
+    exit();
+}
+
+// Leo de la sesión el id y el nombre del cliente
+$id_cliente = $_SESSION["id_cliente"];
+$nombre = $_SESSION["nombre"];
+?&gt;
+&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Pedidos&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Pedido Cliente &lt;?php echo $nombre; ?&gt; con id &lt;?php echo $id_cliente; ?&gt;&lt;/h1&gt;
+    &lt;?php
+
+        try {
+
+            //Conexión a la base de datos
+            //servidor, usuario, clave, base de datos
+            $conexion = mysqli_connect("db", "dbuser", "redes", "tienda");
+
+            //cambiar el juego de caracteres
+            mysqli_set_charset($conexion, "utf8");
+
+            //Pedidos del cliente con sus líneas y el producto de cada línea
+            $sql = "SELECT pe.id_pedido, pe.fecha, p.nombre_producto, l.cantidad, p.precio
+            FROM pedidos pe
+            JOIN linea_pedidos l ON l.pedido_id = pe.id_pedido
+            JOIN productos p ON l.producto_id = p.id
+            WHERE pe.cliente_id = ?
+            ORDER BY pe.fecha, pe.id_pedido";
+
+            //preparamos el statement
+            $stmt = mysqli_prepare($conexion, $sql);
+            //añadimos el entero
+            mysqli_stmt_bind_param($stmt, "i", $id_cliente);
+            //ejecutamos la consulta
+            mysqli_stmt_execute($stmt);
+            //Recogemos el resultado de la consulta
+            $resultado = mysqli_stmt_get_result($stmt);
+
+            if (mysqli_num_rows($resultado) &gt; 0) {
+                echo "&lt;table&gt;";
+                echo "&lt;tr&gt;";
+                echo "&lt;th&gt;ID PEDIDO&lt;/th&gt;";
+                echo "&lt;th&gt;FECHA&lt;/th&gt;";
+                echo "&lt;th&gt;NOMBRE PRODUCTO&lt;/th&gt;";
+                echo "&lt;th&gt;CANTIDAD&lt;/th&gt;";
+                echo "&lt;th&gt;PRECIO&lt;/th&gt;";
+                echo "&lt;/tr&gt;";
+                //Recorremos fila por fila la tabla resultado
+                while ($fila = mysqli_fetch_assoc($resultado)) {
+                    echo "&lt;tr&gt;";
+                    echo "&lt;td&gt;".$fila["id_pedido"]."&lt;/td&gt;";
+                    echo "&lt;td&gt;".$fila["fecha"]."&lt;/td&gt;";
+                    echo "&lt;td&gt;".$fila["nombre_producto"]."&lt;/td&gt;";
+                    echo "&lt;td&gt;".$fila["cantidad"]."&lt;/td&gt;";
+                    echo "&lt;td&gt;".$fila["precio"]."&lt;/td&gt;";
+                    echo "&lt;/tr&gt;";
+                }
+                echo "&lt;/table&gt;";
+            } else {
+                echo "&lt;p&gt;Este cliente todavía no tiene pedidos&lt;/p&gt;";
+            }
+
+            //cerramos el statement
+            mysqli_stmt_close($stmt);
+
+        } catch (mysqli_sql_exception $e) {
+            echo "Error al acceder a la base de datos";
+
+        } finally {
+            //Si existe conexión cierrala
+            if (isset($conexion)) {
+                //Cerrar conexión
+                mysqli_close($conexion);
+            }
+        }
+    ?&gt;
+    &lt;p&gt;&lt;a href="logout.php"&gt;Cerrar sesión&lt;/a&gt;&lt;/p&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<pre data-fichero="login.php" data-lang="php"><code>&lt;?php
+// Recupero la sesión (o la creo), siempre antes del HTML
+session_start();
+
+// Si ya está logueado, lo mando directamente a pedidos.php
+if (isset($_SESSION["id_cliente"])) {
+    header("Location: pedidos.php");
+    exit();
+}
+
+$mensaje = "";
+$valido = false;
+
+if ($_POST) { //importante esto
+
+    try {
+
+        //Conexión a la base de datos
+        //servidor, usuario, clave, base de datos
+        $conexion = mysqli_connect("db", "dbuser", "redes", "tienda");
+
+        //cambiar el juego de caracteres
+        mysqli_set_charset($conexion, "utf8");
+
+        //Recogemos lo que ha escrito el usuario
+        $email = $_POST["email"];
+        $password = $_POST["password"];
+
+        //Busco el cliente SOLO por email (la clave está hasheada, no se puede comparar en el WHERE)
+        $sql = "SELECT id_cliente, nombre, clave FROM clientes WHERE email = ?";
+
+        //preparamos el statement
+        $stmt = mysqli_prepare($conexion, $sql);
+        //añadimos la cadena
+        mysqli_stmt_bind_param($stmt, "s", $email);
+        //ejecutamos la consulta
+        mysqli_stmt_execute($stmt);
+        //Recogemos el resultado, sólo devuelve una fila (el email es UNIQUE) o ninguna
+        $resultado = mysqli_stmt_get_result($stmt);
+        $fila = mysqli_fetch_assoc($resultado);
+        //cerramos el statement
+        mysqli_stmt_close($stmt);
+
+        //Si existe el email y la password coincide con el hash guardado
+        if ($fila &amp;&amp; password_verify($password, $fila["clave"])) {
+            //Guardo en la sesión el id y el nombre del cliente
+            $_SESSION["id_cliente"] = $fila["id_cliente"];
+            $_SESSION["nombre"] = $fila["nombre"];
+            $valido = true;
+        } else {
+            $mensaje = "Email o password incorrectos";
+        }
+
+    } catch (mysqli_sql_exception $e) {
+        $mensaje = "Error al acceder a la base de datos";
+
+    } finally {
+        //Si existe conexión cierrala
+        if (isset($conexion)) {
+            //Cerrar conexión
+            mysqli_close($conexion);
+        }
+    }
+
+    //La redirección fuera del try, cuando ya se ha cerrado la conexión
+    if ($valido) {
+        header("Location: pedidos.php");
+        exit();
+    }
+}
+?&gt;
+&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Login&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Credenciales Cliente&lt;/h1&gt;
+    &lt;form action="login.php" method="post"&gt;
+        &lt;p&gt;
+            &lt;label for="email"&gt;Email:&lt;/label&gt;
+            &lt;input type="email" id="email" name="email" required&gt;
+        &lt;/p&gt;
+        &lt;p&gt;
+            &lt;label for="password"&gt;Password:&lt;/label&gt;
+            &lt;input type="password" id="password" name="password" required&gt;
+        &lt;/p&gt;
+        &lt;button type="submit"&gt;Guardar&lt;/button&gt;
+    &lt;/form&gt;
+    &lt;?php
+        if ($mensaje != "") {
+            echo "&lt;p&gt;$mensaje&lt;/p&gt;";
+        }
+    ?&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li><b>Por qué se busca solo por email:</b> la clave está guardada como hash, así que <code>WHERE email = ? AND clave = ?</code> nunca coincidiría. Se trae la fila del email y se comprueba con <code>password_verify($password, $fila["clave"])</code>.</li>
+<li><code>if ($fila &amp;&amp; password_verify(...))</code>: si el email no existe, <code>$fila</code> es null y ni se llega a llamar a password_verify.</li>
+<li>El email viene del usuario, así que consulta preparada <code>"s"</code> (si no, inyección SQL en el login).</li>
+<li>La redirección se hace <b>después</b> del try/finally con una variable <code>$valido</code>: <code>exit()</code> dentro del try se saltaría el finally y la conexión no se cerraría a mano.</li>
+<li><code>session_start()</code> lo primero en las dos páginas. pedidos.php lee <code>$_SESSION["id_cliente"]</code> y <code>$_SESSION["nombre"]</code>; si no existen, <code>header("Location: login.php")</code> + <code>exit()</code>.</li>
+<li>El SQL de pedidos une pedidos, linea_pedidos y productos y filtra por <code>pe.cliente_id = ?</code> con el id de la sesión.</li>
+<li>logout.php es un extra (no lo pide): borra la sesión y vuelve al login.</li>
+</ul>
+<div class="nota">En el ejemplo del enunciado salen todos los pedidos del cliente (1 y 2), así que se muestran todos. Si te piden solo el último, cambia el WHERE por: <code>WHERE pe.id_pedido = (SELECT id_pedido FROM pedidos WHERE cliente_id = ? ORDER BY fecha DESC, id_pedido DESC LIMIT 1)</code> (sigue siendo un solo <code>?</code> de tipo <code>"i"</code>).</div>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>GET pedidos.php, que redirige a login.php</p><div><b class="t">Credenciales Cliente</b>
+<div>
+<p>
+<span>Email:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+</p>
+<p>
+<span>Password:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+</p>
+<i class="bt">Guardar</i>
+</div></div></div>
+<div class="sale"><p>POST login.php, con email=ana@correo.com&amp;password=1234</p><div><b class="t">Credenciales Cliente</b>
+<div>
+<p>
+<span>Email:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+</p>
+<p>
+<span>Password:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+</p>
+<i class="bt">Guardar</i>
+</div>
+<p>Email o password incorrectos</p></div></div>
+<div class="sale"><p>POST login.php, con email=ana@correo.com&amp;password=123456, que redirige a pedidos.php</p><div><b class="t">Pedido Cliente Ana Pérez con id 1</b>
+<table><tr><th>ID PEDIDO</th><th>FECHA</th><th>NOMBRE PRODUCTO</th><th>CANTIDAD</th><th>PRECIO</th></tr><tr><td>1</td><td>2025-01-10</td><td>Laptop</td><td>1</td><td>799.99</td></tr><tr><td>1</td><td>2025-01-10</td><td>Auriculares</td><td>2</td><td>49.99</td></tr><tr><td>2</td><td>2025-01-15</td><td>Teclado mecánico</td><td>1</td><td>89.99</td></tr><tr><td>2</td><td>2025-01-15</td><td>Ratón inalámbrico</td><td>1</td><td>29.99</td></tr><tr><td>2</td><td>2025-01-15</td><td>Disco duro 1TB</td><td>2</td><td>59.99</td></tr></table> <p><u>Cerrar sesión</u></p></div></div>
+</details>
+</section>
+<section class="ejercicio" id="x38">
+<h4><i>B</i> Login + pedidos con COOKIES</h4>
+<p>Misma tarea guardando el id y el nombre en cookies en vez de en la sesión. Cambian solo las líneas de guardar, leer y comprobar.</p>
+<details><summary>Ver la solución</summary>
+<pre data-fichero="logout.php" data-lang="php"><code>&lt;?php
+// Extra: borrar las cookies (fecha en el pasado) y volver al login
+setcookie("id_cliente", "", time() - 3600);
+setcookie("nombre", "", time() - 3600);
+header("Location: login.php");
+exit();
+?&gt;</code></pre>
+<pre data-fichero="pedidos.php" data-lang="php"><code>&lt;?php
+// Si no hay cookie (no se ha logueado), vuelve al login
+if (!isset($_COOKIE["id_cliente"])) {
+    header("Location: login.php");
+    exit();
+}
+
+// Leo de las cookies el id y el nombre del cliente
+$id_cliente = $_COOKIE["id_cliente"];
+$nombre = $_COOKIE["nombre"];
+?&gt;
+&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Pedidos&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Pedido Cliente &lt;?php echo $nombre; ?&gt; con id &lt;?php echo $id_cliente; ?&gt;&lt;/h1&gt;
+    &lt;?php
+
+        try {
+
+            //Conexión a la base de datos
+            //servidor, usuario, clave, base de datos
+            $conexion = mysqli_connect("db", "dbuser", "redes", "tienda");
+
+            //cambiar el juego de caracteres
+            mysqli_set_charset($conexion, "utf8");
+
+            //Pedidos del cliente con sus líneas y el producto de cada línea
+            $sql = "SELECT pe.id_pedido, pe.fecha, p.nombre_producto, l.cantidad, p.precio
+            FROM pedidos pe
+            JOIN linea_pedidos l ON l.pedido_id = pe.id_pedido
+            JOIN productos p ON l.producto_id = p.id
+            WHERE pe.cliente_id = ?
+            ORDER BY pe.fecha, pe.id_pedido";
+
+            //preparamos el statement
+            $stmt = mysqli_prepare($conexion, $sql);
+            //añadimos el entero
+            mysqli_stmt_bind_param($stmt, "i", $id_cliente);
+            //ejecutamos la consulta
+            mysqli_stmt_execute($stmt);
+            //Recogemos el resultado de la consulta
+            $resultado = mysqli_stmt_get_result($stmt);
+
+            if (mysqli_num_rows($resultado) &gt; 0) {
+                echo "&lt;table&gt;";
+                echo "&lt;tr&gt;";
+                echo "&lt;th&gt;ID PEDIDO&lt;/th&gt;";
+                echo "&lt;th&gt;FECHA&lt;/th&gt;";
+                echo "&lt;th&gt;NOMBRE PRODUCTO&lt;/th&gt;";
+                echo "&lt;th&gt;CANTIDAD&lt;/th&gt;";
+                echo "&lt;th&gt;PRECIO&lt;/th&gt;";
+                echo "&lt;/tr&gt;";
+                //Recorremos fila por fila la tabla resultado
+                while ($fila = mysqli_fetch_assoc($resultado)) {
+                    echo "&lt;tr&gt;";
+                    echo "&lt;td&gt;".$fila["id_pedido"]."&lt;/td&gt;";
+                    echo "&lt;td&gt;".$fila["fecha"]."&lt;/td&gt;";
+                    echo "&lt;td&gt;".$fila["nombre_producto"]."&lt;/td&gt;";
+                    echo "&lt;td&gt;".$fila["cantidad"]."&lt;/td&gt;";
+                    echo "&lt;td&gt;".$fila["precio"]."&lt;/td&gt;";
+                    echo "&lt;/tr&gt;";
+                }
+                echo "&lt;/table&gt;";
+            } else {
+                echo "&lt;p&gt;Este cliente todavía no tiene pedidos&lt;/p&gt;";
+            }
+
+            //cerramos el statement
+            mysqli_stmt_close($stmt);
+
+        } catch (mysqli_sql_exception $e) {
+            echo "Error al acceder a la base de datos";
+
+        } finally {
+            //Si existe conexión cierrala
+            if (isset($conexion)) {
+                //Cerrar conexión
+                mysqli_close($conexion);
+            }
+        }
+    ?&gt;
+    &lt;p&gt;&lt;a href="logout.php"&gt;Cerrar sesión&lt;/a&gt;&lt;/p&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<pre data-fichero="login.php" data-lang="php"><code>&lt;?php
+// Todo lo de cookies y header va antes del HTML
+// Si ya hay cookie (ya está logueado), lo mando directamente a pedidos.php
+if (isset($_COOKIE["id_cliente"])) {
+    header("Location: pedidos.php");
+    exit();
+}
+
+$mensaje = "";
+$valido = false;
+
+if ($_POST) { //importante esto
+
+    try {
+
+        //Conexión a la base de datos
+        //servidor, usuario, clave, base de datos
+        $conexion = mysqli_connect("db", "dbuser", "redes", "tienda");
+
+        //cambiar el juego de caracteres
+        mysqli_set_charset($conexion, "utf8");
+
+        //Recogemos lo que ha escrito el usuario
+        $email = $_POST["email"];
+        $password = $_POST["password"];
+
+        //Busco el cliente SOLO por email (la clave está hasheada, no se puede comparar en el WHERE)
+        $sql = "SELECT id_cliente, nombre, clave FROM clientes WHERE email = ?";
+
+        //preparamos el statement
+        $stmt = mysqli_prepare($conexion, $sql);
+        //añadimos la cadena
+        mysqli_stmt_bind_param($stmt, "s", $email);
+        //ejecutamos la consulta
+        mysqli_stmt_execute($stmt);
+        //Recogemos el resultado, sólo devuelve una fila (el email es UNIQUE) o ninguna
+        $resultado = mysqli_stmt_get_result($stmt);
+        $fila = mysqli_fetch_assoc($resultado);
+        //cerramos el statement
+        mysqli_stmt_close($stmt);
+
+        //Si existe el email y la password coincide con el hash guardado
+        if ($fila &amp;&amp; password_verify($password, $fila["clave"])) {
+            //Guardo en cookies el id y el nombre del cliente (1 hora)
+            setcookie("id_cliente", $fila["id_cliente"], time() + 3600);
+            setcookie("nombre", $fila["nombre"], time() + 3600);
+            $valido = true;
+        } else {
+            $mensaje = "Email o password incorrectos";
+        }
+
+    } catch (mysqli_sql_exception $e) {
+        $mensaje = "Error al acceder a la base de datos";
+
+    } finally {
+        //Si existe conexión cierrala
+        if (isset($conexion)) {
+            //Cerrar conexión
+            mysqli_close($conexion);
+        }
+    }
+
+    //La redirección fuera del try, cuando ya se ha cerrado la conexión
+    if ($valido) {
+        header("Location: pedidos.php");
+        exit();
+    }
+}
+?&gt;
+&lt;!DOCTYPE html&gt;
+&lt;html lang="es"&gt;
+&lt;head&gt;
+    &lt;meta charset="UTF-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1.0"&gt;
+    &lt;title&gt;Login&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+    &lt;h1&gt;Credenciales Cliente&lt;/h1&gt;
+    &lt;form action="login.php" method="post"&gt;
+        &lt;p&gt;
+            &lt;label for="email"&gt;Email:&lt;/label&gt;
+            &lt;input type="email" id="email" name="email" required&gt;
+        &lt;/p&gt;
+        &lt;p&gt;
+            &lt;label for="password"&gt;Password:&lt;/label&gt;
+            &lt;input type="password" id="password" name="password" required&gt;
+        &lt;/p&gt;
+        &lt;button type="submit"&gt;Guardar&lt;/button&gt;
+    &lt;/form&gt;
+    &lt;?php
+        if ($mensaje != "") {
+            echo "&lt;p&gt;$mensaje&lt;/p&gt;";
+        }
+    ?&gt;
+&lt;/body&gt;
+&lt;/html&gt;</code></pre>
+<p class="dice"><b>Cómo funciona</b></p>
+<ul>
+<li>Guardar: <code>setcookie("id_cliente", $fila["id_cliente"], time() + 3600);</code> y lo mismo con el nombre. Va antes del HTML (y antes del header).</li>
+<li>Leer en pedidos.php: <code>$_COOKIE["id_cliente"]</code> y <code>$_COOKIE["nombre"]</code>; si no existe la cookie, a login.php.</li>
+<li>Cerrar sesión: <code>setcookie("id_cliente", "", time() - 3600);</code> (fecha en el pasado).</li>
+<li>Con sesión es más seguro: una cookie la puede cambiar el usuario desde el navegador (por ejemplo poner otro id y ver los pedidos de otro cliente).</li>
+</ul>
+</details>
+<details><summary>Ver el resultado</summary>
+<div class="sale"><p>GET pedidos.php, que redirige a login.php</p><div><b class="t">Credenciales Cliente</b>
+<div>
+<p>
+<span>Email:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+</p>
+<p>
+<span>Password:</span>
+<input aria-label="campo" readonly="" tabindex="-1" type="text"/>
+</p>
+<i class="bt">Guardar</i>
+</div></div></div>
+<div class="sale"><p>POST login.php, con email=luis@correo.com&amp;password=123456, que redirige a pedidos.php</p><div><b class="t">Pedido Cliente Luis Gómez con id 2</b>
+<table><tr><th>ID PEDIDO</th><th>FECHA</th><th>NOMBRE PRODUCTO</th><th>CANTIDAD</th><th>PRECIO</th></tr><tr><td>3</td><td>2025-01-12</td><td>Smartphone</td><td>1</td><td>499.99</td></tr><tr><td>3</td><td>2025-01-12</td><td>Webcam HD</td><td>1</td><td>39.99</td></tr><tr><td>4</td><td>2025-01-20</td><td>Procesador i5</td><td>1</td><td>229.99</td></tr><tr><td>4</td><td>2025-01-20</td><td>Memoria RAM 16GB</td><td>2</td><td>69.99</td></tr><tr><td>4</td><td>2025-01-20</td><td>Router WiFi</td><td>1</td><td>49.99</td></tr></table> <p><u>Cerrar sesión</u></p></div></div>
+</details>
+</section>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>

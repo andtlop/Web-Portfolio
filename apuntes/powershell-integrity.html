@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="aso">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Integrity en PowerShell, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Script de PowerShell que detecta los archivos nuevos o cambiados comparando su hash, explicado línea a línea y con ejercicios.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="powershell">
+<section class="inicio" id="inicio">
+<header class="cabecera">
+<h1>Integrity en PowerShell</h1>
+<p class="intro">Un script que guarda una «foto» de una carpeta (hash MD5, tamaño y ruta de cada fichero) y después avisa de qué ficheros se han creado o han cambiado.</p>
+</header>
+<div class="clave"><b>Mapa mental: cinco bloques, siempre en este orden.</b> Param, las tres comprobaciones, <code>generate</code>, <code>check</code> y la llamada. Las tres comprobaciones, en una frase: uno de los dos modos, ni ambos ni ninguno; la carpeta existe (<code>Container</code>); y si es <code>-Check</code>, el fichero también existe (<code>Leaf</code>).</div>
+<div class="guion"></div>
+</section>
+<section class="tema" data-corto="Esqueleto y plan" data-grupo="El script" data-resumen="El esqueleto, lo que se deja fuera y en qué orden estudiarlo" id="plan">
+<h2>Antes de empezar</h2>
+<p class="intro">El esqueleto del script, qué se ha dejado fuera y en qué orden estudiarlo.</p>
+<h3>Esqueleto para escribir lo primero</h3>
+<p>Con el esqueleto en el papel, rellenar cada hueco es mucho más fácil que escribir de arriba abajo.</p>
+<pre data-lang="powershell"><code>Param( ... )                                      # 4 parametros
+if (-not ($Generate -xor $Check)) {...exit 1}
+if (-not (Test-Path ... Container)) {...exit 1}
+if ($Check -and -not (Test-Path ... Leaf)) {...exit 1}
+function generate { borrar; foreach { hash; Add-Content } }
+function check    { foreach { buscar linea; CREADO / CAMBIADO } }
+if ($Generate) { generate } else { check }</code></pre>
+<h3>Solo lo que pide el enunciado</h3>
+<p>Esta versión hace lo que pide el enunciado y nada más. Esto es lo que se ha dejado fuera respecto a una versión más completa, y por qué:</p>
+<table>
+<thead><tr><th>Quitado</th><th>Motivo</th></tr></thead>
+<tbody>
+<tr><td>Códigos de salida en <code>check</code>, <code>$cambios</code> y <code>return</code></td><td>El enunciado no los pide</td></tr>
+<tr><td>Una hashtable para buscar la línea</td><td><code>Where-Object</code> lo hace en una línea</td></tr>
+<tr><td><code>-ErrorAction</code> y saltar ficheros ilegibles</td><td>No lo pide; se ejecuta como administrador</td></tr>
+<tr><td><code>-LiteralPath</code>, <code>[char]0x2192</code>, <code>-split '\|'</code></td><td>Se escribe la ruta normal, la → tal cual y <code>.Split('|')</code></td></tr>
+</tbody>
+</table>
+<p>Si hace falta algo de esto, está explicado en <a href="#conceptos">Conceptos</a>.</p>
+<h3>Plan de estudio</h3>
+<ol class="pasos">
+<li><a href="#enunciado">Enunciado</a>: entiende qué pide y marca cada requisito.</li>
+<li><a href="#completo">Script completo</a>: léelo entero. Después tapa las explicaciones y di cada línea en voz alta.</li>
+<li><a href="#script">Paso a paso</a>: por qué se escribe así cada línea.</li>
+<li><a href="#extras">Extras</a>: lo que se le puede añadir al enunciado, con su código y dónde va.</li>
+<li><a href="#conceptos">Conceptos</a>: una ficha por herramienta. Las primeras son del script; las demás, por si cae otro.</li>
+<li><a href="#bash">PowerShell y Bash</a>: si ya dominas Bash, ancla lo nuevo a lo que conoces.</li>
+<li><a href="#practica">Practicar</a>: con huecos, cada vez más difícil, y después de memoria.</li>
+<li><a href="#repaso">Tarjetas y test</a>: unos diez minutos al día. Repite hoy, mañana, a los tres días y a los siete.</li>
+</ol>
+</section>
+<section class="tema" data-corto="Enunciado" data-resumen="Qué pide, punto por punto, y qué significan las pistas" id="enunciado">
+<h2>Enunciado y script</h2>
+<p class="intro">Qué pide la práctica, punto por punto, y qué parte del script lo resuelve.</p>
+<h3>Qué pide</h3>
+<p>Marca cada requisito cuando sepas escribir su código sin mirar. Lo que marques se queda guardado.</p>
+<ul class="repaso">
+<li>Recibe 3 parámetros con nombre: un switch (<code>-Generate</code> o <code>-Check</code>), <code>-Directory</code> e <code>-IntegrityFile</code>. <a href="#script-1">Ver el código</a></li>
+<li>Comprueba que se pasó <code>-Generate</code> o <code>-Check</code> (al menos uno, pero no los dos). <a href="#script-2">Ver el código</a></li>
+<li>Comprueba que existe el directorio <code>-Directory</code>. <a href="#script-3">Ver el código</a></li>
+<li>Si es <code>-Check</code>, comprueba que existe <code>-IntegrityFile</code>. <a href="#script-4">Ver el código</a></li>
+<li>generate: borra el fichero de integridad si existe. <a href="#script-5">Ver el código</a></li>
+<li>generate: por cada fichero (recursivo) calcula MD5 y tamaño y escribe <code>HASH|SIZE|PATH</code>. <a href="#script-5">Ver el código</a></li>
+<li>check: por cada fichero, obtiene la línea con la misma ruta. <a href="#script-6">Ver el código</a></li>
+<li>check: si no existe, muestra <code>FICHERO CREADO: $ruta</code> y continúa. <a href="#script-6">Ver el código</a></li>
+<li>check: si el hash difiere, muestra <code>FICHERO CAMBIADO: $ruta</code> (antiguo → nuevo). <a href="#script-6">Ver el código</a></li>
+<li>El script llama a generate o a check según los parámetros. <a href="#script-7">Ver el código</a></li>
+</ul>
+<h3>Las pistas del enunciado, traducidas</h3>
+<table><thead><tr><th>Pista del enunciado</th><th>Para qué sirve</th></tr></thead><tbody><tr><td><code>Test-Path x -PathType Leaf</code></td><td>¿existe y es un fichero? (fichero de integridad)</td></tr><tr><td><code>Test-Path x -PathType Container</code></td><td>¿existe y es un directorio? (-Directory)</td></tr><tr><td><code>Get-FileHash r -Algorithm MD5</code></td><td>Hash MD5; el texto está en la propiedad .Hash</td></tr><tr><td><code>($file).length</code></td><td>Tamaño en bytes: <code>$f.Length</code></td></tr><tr><td><code>Get-ChildItem r -Recurse -File</code></td><td>Todos los ficheros, también los de subcarpetas</td></tr><tr><td><code>Get-Content f | Select-String c</code></td><td>Buscar la línea de una ruta. El script usa Where-Object (ver abajo).</td></tr></tbody></table>
+<h3>Ojo con el enunciado</h3>
+<div class="trampa"><b>Errata:</b> el ejemplo de llamada dice <code>integrity.sh</code>, pero es un error: el fichero es <code>integrity.ps1</code>.</div>
+<div class="clave"><b>Los mensajes, exactos.</b> Los mensajes deben salir exactos: <code>FICHERO CREADO: $ruta</code> y <code>FICHERO CAMBIADO: $ruta (antiguo → nuevo)</code>, con la flecha y los espacios. Los mensajes de error y los códigos de salida no los fija el enunciado: cualquier texto y <code>exit 1</code> valen.</div>
+<div class="nota"><b>Por qué Where-Object y no Select-String.</b> El enunciado pide “la línea que tiene la <i>misma</i> ruta”. <code>Select-String</code> busca el texto en cualquier parte de la línea: <code>C:\datos\a.txt</code> también encuentra la línea de <code>C:\datos\a.txt.bak</code>. <code>Where-Object { $_.Split('|')[2] -eq $ruta }</code> compara la ruta entera y es una sola línea. La versión con la pista está en <a href="#apuntes">De dónde sale cada pieza</a>.</div>
+<div class="nota"><b>La flecha →.</b> En papel se escribe tal cual. Si lo ejecutas en PowerShell 5.1, guarda el .ps1 en el Bloc de notas como <b>“UTF-8 con BOM”</b>; si no, la → sale rara, igual que pasa con la ñ.</div>
+</section>
+<section class="tema" data-corto="Script completo" data-resumen="El script entero, con lo que hace cada bloque" id="completo">
+<h2>El script completo</h2>
+<p class="intro">Tal cual lo escribirías, con lo que hace cada bloque al lado.</p>
+<pre class="explicado memoria" data-descarga="integrity.ps1" data-fichero="integrity.ps1" data-lang="powershell">Param( § Los parámetros: dos switches y dos rutas obligatorias
+    [Switch]$Generate,
+    [Switch]$Check,
+    [Parameter(Mandatory)][String]$Directory,
+    [Parameter(Mandatory)][String]$IntegrityFile
+)
+if (-not ($Generate -xor $Check)) { § Comprobaciones. Un modo y solo uno (`-xor`)
+    Write-Host "Hay que pasar -Generate o -Check (solo uno)"
+    exit 1
+}
+if (-not (Test-Path $Directory -PathType Container)) { § El directorio existe (`Container` = carpeta)
+    Write-Host "No existe el directorio $Directory"
+    exit 1
+}
+if ($Check -and -not (Test-Path $IntegrityFile -PathType Leaf)) { § En `-Check`, el fichero de integridad existe (`Leaf` = fichero)
+    Write-Host "No existe el fichero $IntegrityFile"
+    exit 1
+}
+function generate { § `generate`: una línea HASH|SIZE|PATH por fichero
+    if (Test-Path $IntegrityFile) { § `Add-Content` añade al final: por eso se borra antes
+        Remove-Item $IntegrityFile
+    }
+    foreach ($f in Get-ChildItem $Directory -Recurse -File) {
+        $hash = (Get-FileHash $f.FullName -Algorithm MD5).Hash
+        Add-Content $IntegrityFile "$hash|$($f.Length)|$($f.FullName)"
+    }
+}
+function check { § `check`: CREADO si no hay línea, CAMBIADO si el hash es otro
+    foreach ($f in Get-ChildItem $Directory -Recurse -File) {
+        $ruta = $f.FullName
+        $linea = Get-Content $IntegrityFile | Where-Object { $_.Split('|')[2] -eq $ruta } § La línea cuyo tercer trozo (la ruta) es igual a `$ruta`
+        if (-not $linea) {
+            Write-Host "FICHERO CREADO: $ruta"
+            continue
+        }
+        $campos = $linea.Split('|') § `[0]` hash, `[1]` tamaño, `[2]` ruta
+        $hash = (Get-FileHash $ruta -Algorithm MD5).Hash
+        if ($hash -ne $campos[0]) {
+            Write-Host "FICHERO CAMBIADO: $ruta ($($campos[1]) → $($f.Length))"
+        }
+    }
+}
+if ($Generate) { generate } else { check } § La llamada</pre>
+<div class="truco"><b>Cómo estudiarlo así.</b> Léelo entero con las explicaciones: dicen qué hace cada bloque. Después tápalas y di qué hace cada parte. Cuando te salga, practica con huecos y acaba escribiéndolo de memoria.</div>
+<h3>Con PowerShell 5.1 en Windows 10</h3>
+<ol>
+<li><b>Guarda con BOM.</b> En el Bloc de notas, Guardar como, Codificación: <b>UTF-8 con BOM</b>. Sin BOM, PowerShell 5.1 lee mal la flecha y escribe <code>â†’</code> en vez de <code>→</code>. El botón de descargar ya lo guarda así.</li>
+<li><b>PowerShell como administrador</b>, para poder leer todos los ficheros de <code>C:\windows\system32\drivers</code>.</li>
+<li>Si no deja ejecutar scripts: <code>Set-ExecutionPolicy Unrestricted</code>.</li>
+<li>Si avisa de que el script viene de Internet (pasa con el descargado): <code>Unblock-File .\integrity.ps1</code>.</li>
+<li>Se ejecuta así, y luego lo mismo con <code>-Check</code>:<pre>.\integrity.ps1 -Generate -Directory "C:\windows\system32\drivers" -IntegrityFile "ficheros.txt"</pre></li>
+</ol>
+<div class="nota"><b>Plan B</b> si no puedes guardar con BOM: escribe la flecha como <code>$([char]0x2192)</code> dentro del texto: <code>"FICHERO CAMBIADO: $ruta ($($campos[1]) $([char]0x2192) $($f.Length))"</code>.</div>
+<h3>Dos detalles que conviene ver</h3>
+<p>El guion de <code>-eq</code> es un operador y el de <code>-Recurse</code>, un parámetro de un comando. Y dentro de <code>"$($f.Length)"</code>, la parte de <code>$( )</code> vuelve a ser código.</p>
+<table>
+<thead><tr><th>Ejemplo</th><th>Qué es</th></tr></thead>
+<tbody>
+<tr><td><code>foreach</code></td><td>Palabras del lenguaje: <code>if</code>, <code>else</code>, <code>foreach</code>, <code>in</code>, <code>function</code>, <code>continue</code>, <code>exit</code>, <code>Param</code></td></tr>
+<tr><td><code>Get-FileHash</code></td><td>Comandos (Verbo-Nombre), funciones propias (<code>generate</code>, <code>check</code>) y métodos como <code>.Split()</code></td></tr>
+<tr><td><code>$ruta</code></td><td>Variables y propiedades (<code>.Hash</code>, <code>.Length</code>, <code>.FullName</code>)</td></tr>
+<tr><td><code>"FICHERO…"</code></td><td>Textos entre comillas. Las variables de dentro se sustituyen</td></tr>
+<tr><td><code>[Switch]</code></td><td>Tipos y atributos entre corchetes: <code>[Switch]</code>, <code>[String]</code>, <code>[Parameter]</code></td></tr>
+<tr><td><code>-Recurse</code></td><td>Parámetros de un comando: <code>-Recurse</code>, <code>-File</code>, <code>-PathType</code>, <code>-Algorithm</code></td></tr>
+<tr><td><code>-eq</code></td><td>Operadores: <code>-xor</code>, <code>-not</code>, <code>-and</code>, <code>-eq</code>, <code>-ne</code></td></tr>
+<tr><td><code># nota</code></td><td>Comentarios</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Paso a paso" data-resumen="Siete bloques, con el porqué de cada línea" id="script">
+<h2>El script paso a paso</h2>
+<p class="intro">Cada bloque con el porqué de sus líneas y su equivalente en Bash.</p>
+<h3 id="script-1">Los parámetros</h3>
+<p>Param(...) siempre es lo primero del script: declara los 4 parámetros con nombre.</p>
+<pre class="explicado" data-lang="powershell">Param(
+    [Switch]$Generate, § Interruptor: vale `$true` si lo escribes (`-Generate`) y `$false` si no.
+    [Switch]$Check, § Otro interruptor independiente: por eso luego hay que comprobar que venga solo uno.
+    [Parameter(Mandatory)][String]$Directory, § Obligatorio: si falta, PowerShell lo pide antes de empezar. Sin él, en PowerShell 5.1 `Test-Path` con un valor vacío da un error rojo en vez de tu mensaje.
+    [Parameter(Mandatory)][String]$IntegrityFile
+)</pre>
+<details><summary>Lo mismo en Bash</summary>
+<pre data-lang="bash"><code>opcion="$1"
+dir="$2"
+fich="$3"</code></pre>
+<p>Bash no declara ni valida nada: solo copia las posiciones $1 $2 $3 a variables con nombre.</p></details>
+<h3 id="script-2">Comprobar el modo</h3>
+<p>Debe venir exactamente uno de los dos switches.</p>
+<pre class="explicado" data-lang="powershell">if (-not ($Generate -xor $Check)) { § `-xor` es verdadero solo si UNO de los dos lo es. Con `-not` delante, entra al error si vienen los dos o ninguno.
+    Write-Host "Hay que pasar -Generate o -Check (solo uno)"
+    exit 1 § El enunciado no fija el código: cualquiera distinto de 0 indica error.
+}</pre>
+<details><summary>Lo mismo en Bash</summary>
+<pre data-lang="bash"><code>if [ "$opcion" != "--generate" ] &amp;&amp; [ "$opcion" != "--check" ]; then
+    echo "Hay que pasar --generate o --check"
+    exit 1
+fi</code></pre>
+<p>Bash compara el texto de $1 con los dos valores permitidos; si no es ninguno, error.</p></details>
+<h3 id="script-3">¿Existe el directorio?</h3>
+<p>Si <code>-Directory</code> no existe o no es un directorio, error.</p>
+<pre class="explicado" data-lang="powershell">if (-not (Test-Path $Directory -PathType Container)) { § Container = directorio. Los paréntesis hacen que primero se ejecute `Test-Path` y luego `-not` invierta el resultado.
+    Write-Host "No existe el directorio $Directory"
+    exit 1
+}</pre>
+<details><summary>Lo mismo en Bash</summary>
+<pre data-lang="bash"><code>if [ ! -d "$dir" ]; then
+    echo "No existe el directorio $dir"
+    exit 1
+fi</code></pre>
+<p>-d = es un directorio; ! niega y va dentro de los corchetes.</p></details>
+<h3 id="script-4">¿Existe el fichero?</h3>
+<p>Solo en modo <code>-Check</code>, el fichero de integridad debe existir.</p>
+<pre class="explicado" data-lang="powershell">if ($Check -and -not (Test-Path $IntegrityFile -PathType Leaf)) { § Solo se exige en `-Check`: con `-Generate` el fichero lo crea el propio script. Leaf = fichero.
+    Write-Host "No existe el fichero $IntegrityFile"
+    exit 1
+}</pre>
+<details><summary>Lo mismo en Bash</summary>
+<pre data-lang="bash"><code>if [ "$opcion" = "--check" ] &amp;&amp; [ ! -f "$fich" ]; then
+    echo "No existe el fichero $fich"
+    exit 1
+fi</code></pre>
+<p>Casi idéntico, salvo que en bash hay que comparar el texto de $1 con "--check".</p></details>
+<h3 id="script-5">La función generate</h3>
+<p>Borra la foto anterior y escribe una línea HASH|SIZE|PATH por cada fichero.</p>
+<pre class="explicado" data-lang="powershell">function generate {
+    if (Test-Path $IntegrityFile) { § Si existe, se borra...
+        Remove-Item $IntegrityFile § ...porque `Add-Content` AÑADE al final y las líneas se duplicarían.
+    }
+    foreach ($f in Get-ChildItem $Directory -Recurse -File) { § `-Recurse` = subcarpetas; `-File` = solo ficheros. `$f` es el objeto fichero de cada vuelta.
+        $hash = (Get-FileHash $f.FullName -Algorithm MD5).Hash § (comando)`.Hash` = “ejecuta y dame la propiedad Hash”. `-Algorithm` MD5 porque por defecto sería SHA256.
+        Add-Content $IntegrityFile "$hash|$($f.Length)|$($f.FullName)" § Escribe HASH|SIZE|PATH. Una propiedad dentro de un texto va con `$( )`.
+    }
+}</pre>
+<details><summary>Lo mismo en Bash</summary>
+<pre data-lang="bash"><code>function generate(){
+    if [ -e "$fich" ]; then
+        rm "$fich"
+    fi
+    while read -r f; do
+        md5=$(md5sum "$f" | cut -d' ' -f1)
+        tam=$(du -b "$f" | cut -f1)
+        echo "$md5|$tam|$f" &gt;&gt; "$fich"
+    done &lt; &lt;(find "$dir" -type f)
+}</code></pre>
+<p>find da texto y md5sum/du hay que recortarlos con cut; en PowerShell las propiedades salen directas. &gt;&gt; añade al final, como <code>Add-Content</code>.</p></details>
+<h3 id="script-6">La función check</h3>
+<p>Recorre el directorio: sin línea = CREADO; hash distinto = CAMBIADO.</p>
+<pre class="explicado" data-lang="powershell">function check {
+    foreach ($f in Get-ChildItem $Directory -Recurse -File) {
+        $ruta = $f.FullName
+        $linea = Get-Content $IntegrityFile | Where-Object { $_.Split('|')[2] -eq $ruta } § Lee el fichero y se queda con la línea cuyo tercer trozo (la ruta) es IGUAL a `$ruta`. `$_` = la línea que se está mirando. Exacto: a.txt no se confunde con a.txt.bak.
+        if (-not $linea) { § Ninguna línea = vacío = falso: el fichero es nuevo.
+            Write-Host "FICHERO CREADO: $ruta"
+            continue § Salta al siguiente fichero del foreach.
+        }
+        $campos = $linea.Split('|') § `[0]` hash, `[1]` tamaño, `[2]` ruta. `.Split` es texto literal: el | no se escapa.
+        $hash = (Get-FileHash $ruta -Algorithm MD5).Hash
+        if ($hash -ne $campos[0]) { § `-ne` = distinto. Si el hash cambió, el fichero cambió.
+            Write-Host "FICHERO CAMBIADO: $ruta ($($campos[1]) → $($f.Length))" § Tamaño guardado → tamaño actual. Cada elemento o propiedad dentro del texto lleva `$( )`.
+        }
+    }
+}</pre>
+<details><summary>Lo mismo en Bash</summary>
+<pre data-lang="bash"><code>function check(){
+    while read -r f; do
+        linea=$(grep "|$f$" "$fich")
+        if [ -z "$linea" ]; then
+            echo "FICHERO CREADO: $f"
+            continue
+        fi
+        md5_ant=$(echo "$linea" | cut -d'|' -f1)
+        tam_ant=$(echo "$linea" | cut -d'|' -f2)
+        md5_act=$(md5sum "$f" | cut -d' ' -f1)
+        if [ "$md5_act" != "$md5_ant" ]; then
+            echo "FICHERO CAMBIADO: $f ($tam_ant → $(du -b "$f" | cut -f1))"
+        fi
+    done &lt; &lt;(find "$dir" -type f)
+}</code></pre>
+<p>grep "|$f$" busca la línea que termina en la ruta (el $ final evita rutas que empiezan igual). Es la misma idea que <code>Where-Object</code> con <code>-eq</code>.</p></details>
+<h3 id="script-7">La llamada</h3>
+<p>Llama a generate o a check según el switch.</p>
+<pre class="explicado" data-lang="powershell">if ($Generate) { generate } else { check } § Si no es `-Generate`, por las comprobaciones solo puede ser `-Check`. Las funciones se llaman por su nombre, sin paréntesis.</pre>
+<details><summary>Lo mismo en Bash</summary>
+<pre data-lang="bash"><code>if [ "$opcion" = "--generate" ]; then
+    generate
+else
+    check
+fi</code></pre>
+<p>Igual: si no es --generate, solo puede ser --check.</p></details>
+</section>
+<section class="tema" data-corto="Extras" data-resumen="Once cosas que se le pueden añadir y dónde van" id="extras">
+<h2>Extras que pueden caer</h2>
+<p class="intro">Cosas que se le pueden añadir al enunciado, de más a menos probables. Todo funciona en PowerShell 5.1.</p>
+<div class="clave"><b>Por dónde empezar:</b> la comprobación de administrador, los ficheros borrados y los códigos de salida. Los demás son una línea cada uno.</div>
+<h3>De más a menos probables</h3>
+<section class="ejercicio" data-nivel="Muy probable" id="extra1">
+<h4><i>1</i> Comprobar que se ejecuta como administrador</h4>
+<p>La versión de Bash comprueba root con <code>$EUID</code>. En PowerShell hay dos formas: una línea especial o la de comprobar con net session.</p>
+<p><b>Dónde va.</b> #Requires: se pone como primera línea (PowerShell la lee antes de ejecutar nada). La otra: justo después de Param, porque Param tiene que ser lo primero.</p>
+<pre data-lang="powershell"><code>#Requires -RunAsAdministrator</code></pre>
+<p>o, después de Param:</p>
+<pre data-lang="powershell"><code>net session &gt; $null 2&gt;&amp;1
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "Hay que ser administrador"
+    exit 1
+}</code></pre>
+<p>Con #Requires, si no eres administrador PowerShell no ejecuta nada y muestra él el error. La otra te deja poner tu propio mensaje y tu código de salida.</p>
+<details><summary>En Bash</summary>
+<pre data-lang="bash"><code>if [ "$EUID" -ne 0 ]; then
+    echo "Se requieren privilegios administrativos."
+    exit 2
+fi</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Muy probable" id="extra2">
+<h4><i>2</i> Fecha de modificación en FICHERO CAMBIADO</h4>
+<p>La versión de Bash añade la fecha con stat -c %y. En PowerShell es una propiedad del objeto.</p>
+<p><b>Dónde va.</b> En check, el mensaje de FICHERO CAMBIADO.</p>
+<pre data-lang="powershell"><code>Write-Host "FICHERO CAMBIADO: $ruta ($($campos[1]) → $($f.Length)) $($f.LastWriteTime)"</code></pre>
+<p>Si no recuerdas el nombre de la propiedad: <code>$f</code> | <code>Get-Member</code>, o <code>$f</code> | <code>Format-List</code> *.</p>
+<details><summary>En Bash</summary>
+<pre data-lang="bash"><code>fecha=$(stat -c %y "$f")
+echo "FICHERO CAMBIADO: $f ($tam_ant → $tam_nuevo) $fecha"</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Probable" id="extra3">
+<h4><i>3</i> Detectar ficheros borrados</h4>
+<p>check solo recorre la carpeta, y un fichero borrado ya no está en ella: nunca lo ve. Hay que recorrer al revés, las líneas del fichero de integridad.</p>
+<p><b>Dónde va.</b> En check, después del foreach que ya tienes.</p>
+<pre data-lang="powershell"><code>foreach ($l in Get-Content $IntegrityFile) {
+    $ruta = $l.Split('|')[2]
+    if (-not (Test-Path $ruta -PathType Leaf)) {
+        Write-Host "FICHERO BORRADO: $ruta"
+    }
+}</code></pre>
+<p>Es CREADO al revés. CREADO: está en la carpeta y no en la foto. BORRADO: está en la foto y no en la carpeta.</p>
+<details><summary>En Bash</summary>
+<pre data-lang="bash"><code>while IFS='|' read -r h t ruta; do
+    if [ ! -f "$ruta" ]; then
+        echo "FICHERO BORRADO: $ruta"
+    fi
+done &lt; "$fich"</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Probable" id="extra4">
+<h4><i>4</i> Códigos de salida: 0 sin cambios, 1 con cambios</h4>
+<p>La versión de Bash devuelve 1 si había cambios. Hace falta una variable que recuerde si hubo alguno.</p>
+<p><b>Dónde va.</b> <code>$cambios</code> = 0 al principio de check, <code>$cambios</code> = 1 junto a cada mensaje, return al final de check y exit en la llamada.</p>
+<pre data-lang="powershell"><code>function check {
+    $cambios = 0
+    ...
+            $cambios = 1
+    ...
+    return $cambios
+}
+
+if ($Generate) { generate; exit 0 } else { $r = check; exit $r }</code></pre>
+<div class="trampa"><b>Trampa:</b> crea <code>$cambios</code> DENTRO de check. Si la creas fuera y dentro haces <code>$cambios</code> = 1, PowerShell crea otra variable local y la de fuera sigue en 0. Y los mensajes con <code>Write-Host</code>: con echo o <code>Write-Output</code> se mezclarían con el valor del return.</div>
+<details><summary>En Bash</summary>
+<pre data-lang="bash"><code>cambios=0
+# ... cambios=1 al detectar algo ...
+return $cambios
+# llamada:
+check
+exit $?</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Probable" id="extra5">
+<h4><i>5</i> Mensajes en colores</h4>
+<p><code>Write-Host</code> admite un color.</p>
+<p><b>Dónde va.</b> Al final de cada <code>Write-Host</code> de check.</p>
+<pre data-lang="powershell"><code>Write-Host "FICHERO CREADO: $ruta" -ForegroundColor Green
+Write-Host "FICHERO CAMBIADO: ..." -ForegroundColor Yellow
+Write-Host "FICHERO BORRADO: $ruta" -ForegroundColor Red</code></pre>
+<p>Los colores se recorren con Tab después de <code>-ForegroundColor</code>: Black, Blue, Cyan, Gray, Green, Magenta, Red, White, Yellow...</p>
+<details><summary>En Bash</summary>
+<pre data-lang="bash"><code>echo -e "\e[32mFICHERO CREADO: $f\e[0m"</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Probable" id="extra6">
+<h4><i>6</i> Elegir el algoritmo de hash</h4>
+<p>Junta dos cosas: ValidateSet y el valor por defecto.</p>
+<p><b>Dónde va.</b> La primera línea, dentro de Param (pon coma en la línea anterior). La segunda, en generate y en check.</p>
+<pre data-lang="powershell"><code>[ValidateSet("MD5","SHA1","SHA256")][String]$Algorithm = "MD5"</code></pre>
+<p>y en generate y en check:</p>
+<pre data-lang="powershell"><code>$hash = (Get-FileHash $f.FullName -Algorithm $Algorithm).Hash</code></pre>
+<p>Si pasas un valor que no está en la lista, PowerShell lo rechaza antes de ejecutar nada. Generate y Check tienen que usar el mismo algoritmo, o todos los ficheros saldrán como CAMBIADOS.</p>
+<details><summary>En Bash</summary>
+<pre data-lang="bash"><code>md5=$(md5sum "$f" | cut -d' ' -f1)      # o sha256sum</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Probable" id="extra7">
+<h4><i>7</i> Resumen final con contadores</h4>
+<p>Contar cuántos ficheros se han creado, cambiado o borrado.</p>
+<p><b>Dónde va.</b> = 0 al principio de check, ++ junto a cada mensaje, y el <code>Write-Host</code> al final de check.</p>
+<pre data-lang="powershell"><code>$creados = 0
+$creados++
+Write-Host "Creados: $creados  Cambiados: $cambiados  Borrados: $borrados"</code></pre>
+<p><code>$x</code>++ suma 1, igual que <code>$x</code> += 1.</p>
+<details><summary>En Bash</summary>
+<pre data-lang="bash"><code>creados=0
+((creados++))
+echo "Creados: $creados"</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Posible" id="extra8">
+<h4><i>8</i> Confirmar antes de sobrescribir el fichero</h4>
+<p>Se pregunta con <code>Read-Host</code>.</p>
+<p><b>Dónde va.</b> En generate, dentro del if que borra el fichero.</p>
+<pre data-lang="powershell"><code>if (Test-Path $IntegrityFile) {
+    $r = Read-Host "El fichero ya existe. Sobrescribir? (s/n)"
+    if ($r -ne "s") { exit 1 }
+    Remove-Item $IntegrityFile
+}</code></pre>
+<p><code>-ne</code> no distingue mayúsculas: "S" también vale.</p>
+<details><summary>En Bash</summary>
+<pre data-lang="bash"><code>read -p "El fichero ya existe. ¿Sobrescribir? (s/n) " r
+[ "$r" != "s" ] &amp;&amp; exit 1</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Posible" id="extra9">
+<h4><i>9</i> Menú si no se pasa ningún modo</h4>
+<p><code>Read-Host</code> más switch.</p>
+<p><b>Dónde va.</b> Antes de la comprobación del modo (el <code>-xor</code>).</p>
+<pre data-lang="powershell"><code>if (-not $Generate -and -not $Check) {
+    $op = Read-Host "1) Generate  2) Check"
+    switch ($op) {
+        1 { $Generate = $true }
+        2 { $Check = $true }
+    }
+}</code></pre>
+<p>Va antes del <code>-xor</code>: si eliges 1 o 2, la comprobación pasa; si escribes otra cosa, salta el error de siempre.</p>
+<details><summary>En Bash</summary>
+<pre data-lang="bash"><code>if [ -z "$opcion" ]; then
+    read -p "1) generate  2) check: " op
+fi</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Posible" id="extra10">
+<h4><i>10</i> Filtrar por extensión</h4>
+<p>Por ejemplo, solo los .sys de la carpeta drivers.</p>
+<p><b>Dónde va.</b> En los dos foreach que recorren la carpeta (generate y check).</p>
+<pre data-lang="powershell"><code>Get-ChildItem $Directory -Recurse -File -Filter "*.sys"</code></pre>
+<p>Si lo piden como parámetro: <code>[String]</code><code>$Filter</code> = "*" en Param y <code>-Filter</code> <code>$Filter</code>.</p>
+<details><summary>En Bash</summary>
+<pre data-lang="bash"><code>find "$dir" -type f -name "*.sys"</code></pre>
+</details>
+</section>
+<section class="ejercicio" data-nivel="Posible" id="extra11">
+<h4><i>11</i> Tamaño en KB</h4>
+<p>PowerShell entiende KB, MB y GB.</p>
+<p><b>Dónde va.</b> En el mensaje de FICHERO CAMBIADO, en lugar de los bytes.</p>
+<pre data-lang="powershell"><code>"$([math]::Round($f.Length / 1KB, 2)) KB"</code></pre>
+<p>1KB vale 1024. [math]::Round(x, 2) deja 2 decimales.</p>
+<details><summary>En Bash</summary>
+<pre data-lang="bash"><code>du -k "$f" | cut -f1</code></pre>
+</details>
+</section>
+<h3>El script con todos los extras</h3>
+<p>Las líneas nuevas llevan al lado el número del extra al que pertenecen. Si solo piden uno, copia solo las suyas.</p>
+<pre class="explicado" data-descarga="integrity_extras.ps1" data-fichero="integrity_extras.ps1" data-lang="powershell">#Requires -RunAsAdministrator § Extra 1. Solo se ejecuta como administrador
+Param(
+    [Switch]$Generate,
+    [Switch]$Check,
+    [Parameter(Mandatory)][String]$Directory,
+    [Parameter(Mandatory)][String]$IntegrityFile,
+    [ValidateSet("MD5","SHA1","SHA256")][String]$Algorithm = "MD5" § Extra 6. Algoritmo a elegir, `MD5` si no se dice nada
+)
+if (-not ($Generate -xor $Check)) {
+    Write-Host "Hay que pasar -Generate o -Check (solo uno)"
+    exit 1
+}
+if (-not (Test-Path $Directory -PathType Container)) {
+    Write-Host "No existe el directorio $Directory"
+    exit 1
+}
+if ($Check -and -not (Test-Path $IntegrityFile -PathType Leaf)) {
+    Write-Host "No existe el fichero $IntegrityFile"
+    exit 1
+}
+function generate {
+    if (Test-Path $IntegrityFile) {
+        $r = Read-Host "El fichero ya existe. Sobrescribir? (s/n)" § Extra 8. Pregunta antes de sobrescribir
+        if ($r -ne "s") { exit 1 } § Extra 8. Cualquier otra respuesta termina
+        Remove-Item $IntegrityFile
+    }
+    foreach ($f in Get-ChildItem $Directory -Recurse -File) {
+        $hash = (Get-FileHash $f.FullName -Algorithm $Algorithm).Hash
+        Add-Content $IntegrityFile "$hash|$($f.Length)|$($f.FullName)"
+    }
+}
+function check {
+    $cambios = 0 § Extra 4. Dentro de la función, no fuera
+    $creados = 0 § Extra 7. Los contadores
+    $cambiados = 0
+    $borrados = 0
+    foreach ($f in Get-ChildItem $Directory -Recurse -File) {
+        $ruta = $f.FullName
+        $linea = Get-Content $IntegrityFile | Where-Object { $_.Split('|')[2] -eq $ruta }
+        if (-not $linea) {
+            Write-Host "FICHERO CREADO: $ruta" -ForegroundColor Green § Extra 5. Color
+            $creados++ § Extra 7. Suma uno
+            $cambios = 1 § Extra 4. Ha habido algún cambio
+            continue
+        }
+        $campos = $linea.Split('|')
+        $hash = (Get-FileHash $ruta -Algorithm $Algorithm).Hash
+        if ($hash -ne $campos[0]) {
+            Write-Host "FICHERO CAMBIADO: $ruta ($($campos[1]) → $($f.Length)) $($f.LastWriteTime)" -ForegroundColor Yellow § Extras 2 y 5. Fecha de modificación y color
+            $cambiados++ § Extra 7
+            $cambios = 1 § Extra 4. Ha habido algún cambio
+        }
+    }
+    foreach ($l in Get-Content $IntegrityFile) { § Extra 3. Ahora al revés: recorre la foto y no la carpeta
+        $ruta = $l.Split('|')[2]
+        if (-not (Test-Path $ruta -PathType Leaf)) {
+            Write-Host "FICHERO BORRADO: $ruta" -ForegroundColor Red § Extras 3 y 5
+            $borrados++ § Extra 7
+            $cambios = 1 § Extra 4. Ha habido algún cambio
+        }
+    }
+    Write-Host "Creados: $creados  Cambiados: $cambiados  Borrados: $borrados" § Extra 7. El resumen
+    return $cambios § Extra 4. Devuelve si hubo cambios
+}
+if ($Generate) { generate; exit 0 } else { $r = check; exit $r } § Extra 4. El código de salida del script</pre>
+<div class="nota"><b>Menos probable:</b> que cambie el formato del fichero, por ejemplo a CSV con <code>Export-Csv</code>, porque obligaría a rehacer medio enunciado.</div>
+</section>
+<section class="tema" data-corto="Conceptos" data-grupo="La base" data-resumen="Fichas de cada comando y operador" id="conceptos">
+<h2>Conceptos</h2>
+<p class="intro">Una ficha por herramienta: para qué sirve, cómo se escribe, en qué se suele fallar y cómo era en Bash.</p>
+<h3>Las del script</h3>
+<section class="ejercicio ficha">
+<h4>Param, [Switch] y Mandatory <small>declarar los parámetros con nombre</small></h4>
+<pre data-lang="powershell"><code>Param(
+    [Switch]$Check,
+    [Parameter(Mandatory)][String]$Directory
+)</code></pre>
+<p><b>Fallo típico.</b> Poner código antes de Param (debe ser lo primero) o escribir <code>-Check</code> <code>$true</code>: un <code>[Switch]</code> no lleva valor.</p>
+<p><b>En Bash.</b> <code>opcion="$1"; dir="$2"  y  [ $# -ne 3 ]</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Comprobar el modo <small>que venga -Generate o -Check, pero no ambos ni ninguno</small></h4>
+<pre data-lang="powershell"><code>if (-not ($Generate -xor $Check)) { ...; exit 1 }
+# sin -xor:
+if (($Generate -and $Check) -or (-not $Generate -and -not $Check)) { ...; exit 1 }</code></pre>
+<p><b>Fallo típico.</b> Quitar el <code>-not</code>: entrarías en el error justo cuando todo está bien.</p>
+<p><b>En Bash.</b> <code>[ "$1" != "--generate" ] &amp;&amp; [ "$1" != "--check" ]</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Test-Path y -PathType <small>¿existe la ruta y es del tipo esperado?</small></h4>
+<pre data-lang="powershell"><code>Test-Path $Directory -PathType Container   # carpeta
+Test-Path $IntegrityFile -PathType Leaf    # fichero
+if (-not (Test-Path ...)) { ...; exit 1 }</code></pre>
+<p><b>Fallo típico.</b> Olvidar los paréntesis de <code>-not</code> (<code>Test-Path</code> ...) o el <code>-PathType</code>: una carpeta pasaría por fichero y al revés.</p>
+<p><b>En Bash.</b> <code>[ -d "$dir" ]   [ -f "$fich" ]</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Get-ChildItem -Recurse -File <small>recorrer los ficheros, también los de subcarpetas</small></h4>
+<pre data-lang="powershell"><code>foreach ($f in Get-ChildItem $Directory -Recurse -File) {
+    # $f = un fichero en cada vuelta
+}</code></pre>
+<p><b>Fallo típico.</b> Quitar <code>-File</code>: aparecerían carpetas y <code>Get-FileHash</code> daría error con ellas.</p>
+<p><b>En Bash.</b> <code>find "$dir" -type f</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Objetos y propiedades <small>cada $f es un objeto con datos dentro</small></h4>
+<pre data-lang="powershell"><code>$f.FullName   # ruta completa
+$f.Length     # tamaño en bytes
+$f.Name       # solo el nombre</code></pre>
+<p><b>Fallo típico.</b> Dentro de comillas, "$f.Length" no funciona: hay que escribir "$($f.Length)".</p>
+<p><b>En Bash.</b> <code>du -b "$f"   y   "$f" (la ruta ya es el texto)</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Get-FileHash <small>calcular el hash de un fichero</small></h4>
+<pre data-lang="powershell"><code>(Get-FileHash $f.FullName -Algorithm MD5).Hash</code></pre>
+<p><b>Fallo típico.</b> Olvidar <code>-Algorithm</code> MD5 (por defecto es SHA256) o el <code>.Hash</code> (guardarías el objeto entero, no el texto).</p>
+<p><b>En Bash.</b> <code>md5sum "$f" | cut -d' ' -f1</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Add-Content y Remove-Item <small>escribir al final de un fichero y borrarlo</small></h4>
+<pre data-lang="powershell"><code>Remove-Item $IntegrityFile
+Add-Content $IntegrityFile "$hash|$($f.Length)|$($f.FullName)"</code></pre>
+<p><b>Fallo típico.</b> No borrar antes en generate: <code>Add-Content</code> añade al final y las líneas se duplicarían.</p>
+<p><b>En Bash.</b> <code>rm "$fich"   y   echo "..." &gt;&gt; "$fich"</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Cadenas y $( ) <small>meter variables dentro de un texto</small></h4>
+<pre data-lang="powershell"><code>"$hash|$($f.Length)"   # comillas dobles: se expanden
+'$hash'                 # comillas simples: texto literal</code></pre>
+<p><b>Fallo típico.</b> Escribir "$f.FullName" (solo sustituye <code>$f</code>) o usar comillas simples esperando que se sustituya.</p>
+<p><b>En Bash.</b> <code>"$md5|$tam|$f"</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Where-Object y $_ <small>quedarse con las líneas que cumplen una condición</small></h4>
+<pre data-lang="powershell"><code>Get-Content $IntegrityFile | Where-Object { $_.Split('|')[2] -eq $ruta }
+# $_ = la línea que se está mirando</code></pre>
+<p><b>Fallo típico.</b> Usar <code>$_</code> fuera de las llaves, u olvidar el [2]: compararías el array entero.</p>
+<p><b>En Bash.</b> <code>grep "|$f$" "$fich"</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>.Split() <small>sacar hash, tamaño y ruta de una línea</small></h4>
+<pre data-lang="powershell"><code>$campos = $linea.Split('|')   # texto literal (P3)
+# $campos[0] hash   $campos[1] tamaño   $campos[2] ruta</code></pre>
+<p><b>Fallo típico.</b> Confundirlo con <code>-split</code> '|': ese usa regex y partiría cada carácter.</p>
+<p><b>En Bash.</b> <code>cut -d'|' -f1</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Select-String <small>buscar líneas que contienen un texto (como grep)</small></h4>
+<pre data-lang="powershell"><code>Get-Content $IntegrityFile | Select-String $ruta -SimpleMatch
+$linea.Line     # el texto de la línea</code></pre>
+<p><b>Fallo típico.</b> Devuelve objetos, no texto: la línea está en <code>.Line</code>. Sin <code>-SimpleMatch</code> la ruta se toma como regex: no encuentra nada o da error. Con <code>-SimpleMatch</code>, a.txt encuentra también la línea de a.txt.bak: si a.txt es nuevo, diría CAMBIADO en vez de CREADO.</p>
+<p><b>En Bash.</b> <code>grep -F "$f" "$fich"</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>continue y exit <small>saltar una vuelta o terminar el script</small></h4>
+<pre data-lang="powershell"><code>continue   # salta al siguiente fichero del foreach
+exit 1     # termina el script con código 1 (P5)</code></pre>
+<p><b>Fallo típico.</b> Confundir continue con break: break sale del bucle entero.</p>
+<p><b>En Bash.</b> <code>continue   exit 1</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Vacío = falso <small>el patrón if (-not $x)</small></h4>
+<pre data-lang="powershell"><code>if (-not $linea) { Write-Host "FICHERO CREADO: $ruta" }</code></pre>
+<p><b>Fallo típico.</b> Comparar con "" o <code>$null</code>: no hace falta.</p>
+<p><b>En Bash.</b> <code>[ -z "$x" ]</code></p>
+</section>
+<h3>Por si cae otro script</h3>
+<section class="ejercicio ficha">
+<h4>-and, -or, -not <small>operadores lógicos</small></h4>
+<pre data-lang="powershell"><code>if ($Check -and -not (Test-Path $IntegrityFile -PathType Leaf)) { ... }
+if (($a -or $b) -and $c) { ... }</code></pre>
+<p><b>Fallo típico.</b> Mezclar <code>-and</code> y <code>-or</code> sin paréntesis: <code>-and</code> se evalúa antes que <code>-or</code>.</p>
+<p><b>En Bash.</b> <code>&amp;&amp;   ||   !</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Comparaciones: -eq -ne -lt -le -gt -ge -like <small>comparar valores</small></h4>
+<pre data-lang="powershell"><code>$n1 -le $n2               # menor o igual
+$hash -ne $campos[0]       # distinto
+$m.Name -like "*\admin"    # con comodines</code></pre>
+<p><b>Fallo típico.</b> Escribir == , != , &lt; o &gt;: en PowerShell no son comparadores. Tampoco distinguen mayúsculas (<code>-ceq</code> sí).</p>
+<p><b>En Bash.</b> <code>[ "$a" -le "$b" ] (números)   [ "$a" != "$b" ] (texto)</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>-in y -contains <small>¿está el valor en la lista?</small></h4>
+<pre data-lang="powershell"><code>"WEB" -in $roles
+$roles -contains "WEB"</code></pre>
+<p><b>Fallo típico.</b> Darles la vuelta: con <code>-in</code> el valor va a la izquierda; con <code>-contains</code>, la lista.</p>
+<p><b>En Bash.</b> No hay: se recorre con for.</p>
+</section>
+<section class="ejercicio ficha">
+<h4>-match, -replace, -split, -join <small>regex y cadenas</small></h4>
+<pre data-lang="powershell"><code>$t -match "^Error"
+"Hola mundo" -replace "o","XXX"
+"A|B|C" -split '\|'
+("a","b") -join ", "</code></pre>
+<p><b>Fallo típico.</b> Olvidar que <code>-match</code>, <code>-replace</code> y <code>-split</code> usan regex: | .  hay que escaparlos.</p>
+<p><b>En Bash.</b> <code>grep -E   sed "s/o/XXX/g"   cut</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>if / elseif / else <small>decidir</small></h4>
+<pre data-lang="powershell"><code>if ($n1 -le $n2) {
+    Write-Host "$n1 $n2"
+} else {
+    Write-Host "$n2 $n1"
+}</code></pre>
+<p><b>Fallo típico.</b> Separar el else de la llave (debe ser } else {) o quitar los paréntesis de la condición.</p>
+<p><b>En Bash.</b> <code>if [ ... ]; then ...; elif ...; else ...; fi</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>switch <small>elegir entre varias opciones</small></h4>
+<pre data-lang="powershell"><code>switch ($opcion) {
+    1 { Disable-LocalUser -Name $usuario }
+    2 { Write-Host "dos" }
+    default { Write-Host "no contemplada" }
+}</code></pre>
+<p><b>Fallo típico.</b> Olvidar default, o creer que se detiene en el primer acierto: sigue comprobando los demás casos.</p>
+<p><b>En Bash.</b> <code>case "$op" in 1) ...;; *) ...;; esac</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>for, while y break <small>bucles con contador o condición</small></h4>
+<pre data-lang="powershell"><code>for ($i=0; $i -lt 10; $i++) { ... }
+while ($cmd -notmatch "quit") { $cmd = Read-Host "Comando" }
+break   # sale del bucle entero</code></pre>
+<p><b>Fallo típico.</b> Confundir break (sale del bucle) con continue (salta a la siguiente vuelta).</p>
+<p><b>En Bash.</b> <code>for ((i=0;i&lt;10;i++)); do ... done</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>ForEach-Object <small>recorrer lo que llega por la tubería</small></h4>
+<pre data-lang="powershell"><code>Get-ChildItem $dir -File | ForEach-Object { Write-Host $_.FullName }</code></pre>
+<p><b>Fallo típico.</b> Usar <code>$_</code> en un foreach normal: ahí la variable es la que declaras (<code>$f</code>).</p>
+<p><b>En Bash.</b> <code>find ... | while read f</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>function, parámetros y return <small>definir y llamar funciones</small></h4>
+<pre data-lang="powershell"><code>function suma {
+    param([int]$a, [int]$b)
+    $a + $b              # lo que sale suelto es lo que devuelve
+}
+suma -a 1 -b 2           # sin paréntesis ni comas</code></pre>
+<p><b>Fallo típico.</b> Llamarla como suma(1, 2), o llamarla antes de definirla. return existe pero no hace falta.</p>
+<p><b>En Bash.</b> <code>suma(){ echo $(( $1 + $2 )); }   y   suma 1 2</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Read-Host <small>pedir datos al usuario</small></h4>
+<pre data-lang="powershell"><code>$opcion = Read-Host "Elige una opción"</code></pre>
+<p><b>Fallo típico.</b> Comparar el resultado como número sin más: <code>Read-Host</code> devuelve texto.</p>
+<p><b>En Bash.</b> <code>read -p "..." opcion</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Write-Host, echo y Write-Output <small>mostrar texto</small></h4>
+<pre data-lang="powershell"><code>Write-Host "FICHERO CREADO: $ruta"   # directo a pantalla
+echo $x                           # alias de Write-Output</code></pre>
+<p><b>Fallo típico.</b> Dentro de una función, <code>Write-Output</code>/echo forma parte de lo que devuelve; <code>Write-Host</code> no.</p>
+<p><b>En Bash.</b> <code>echo "..."</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>$args y Param <small>dos formas de recibir parámetros</small></h4>
+<pre data-lang="powershell"><code>$p1 = $args[0]      # sin nombre, por posición
+Param([Int]$n1)      # con nombre y tipo</code></pre>
+<p><b>Fallo típico.</b> Mezclarlas: con Param se usan los nombres, no <code>$args</code>.</p>
+<p><b>En Bash.</b> <code>$1 $2 $3</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Tipos, Alias y validaciones <small>[Int], [Alias], ValidateSet, ValidateRange, valor por defecto</small></h4>
+<pre data-lang="powershell"><code>Param(
+    [Parameter(Mandatory)][Alias("num1")][Int]$n1,
+    [ValidateSet("Red","Green")][String]$Color,
+    [ValidateRange(18,99)][Int]$Age,
+    [String]$Number=3
+)</code></pre>
+<p><b>Fallo típico.</b> Poner la validación después de la variable: va justo antes. Pasar texto a un <code>[Int]</code> da error antes de ejecutar nada.</p>
+<p><b>En Bash.</b> No hay: se comprueba a mano con if.</p>
+</section>
+<section class="ejercicio ficha">
+<h4>Hashtable <small>pares clave → valor</small></h4>
+<pre data-lang="powershell"><code>$h = @{}
+$h["martes"] = 2
+$h["martes"]   # vacío si no existe</code></pre>
+<p><b>Fallo típico.</b> Pensar que una clave inexistente da error: devuelve vacío.</p>
+<p><b>En Bash.</b> <code>declare -A h; h[martes]=2</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Select-Object y Format-Table <small>elegir columnas</small></h4>
+<pre data-lang="powershell"><code>Get-LocalUser | Select-Object Name, Enabled
+Get-LocalUser | Format-Table Name, Enabled</code></pre>
+<p><b>Fallo típico.</b> Seguir encadenando tras <code>Format-Table</code>: sirve para mostrar, no para procesar.</p>
+<p><b>En Bash.</b> <code>cut -f1,2   /   awk '{print $1,$2}'</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Get-Member y GetType <small>averiguar qué tiene un objeto</small></h4>
+<pre data-lang="powershell"><code>$f | Get-Member      # propiedades y métodos
+$f.GetType()          # su tipo</code></pre>
+<p><b>Fallo típico.</b> Adivinar nombres de propiedades: <code>Get-Member</code> te los da (<code>.Length</code>, <code>.FullName</code>, <code>.Enabled</code>...).</p>
+<p><b>En Bash.</b> No aplica: en bash todo es texto.</p>
+</section>
+<section class="ejercicio ficha">
+<h4>Métodos de string <small>Length, Trim, Replace, Split</small></h4>
+<pre data-lang="powershell"><code>$t.Length
+$t.Trim()
+$t.Replace("h", "XXX")
+$t.Trim().Split(":")</code></pre>
+<p><b>Fallo típico.</b> Olvidar que no modifican la variable: devuelven un valor nuevo y hay que guardarlo.</p>
+<p><b>En Bash.</b> <code>wc -c   sed "s/h/XXX/"   cut -d: -f1</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Códigos de salida <small>exit, $LASTEXITCODE y $?</small></h4>
+<pre data-lang="powershell"><code>exit 1          # termina el script con ese código
+$LASTEXITCODE   # número del último programa o script
+$?              # True/False del último comando</code></pre>
+<p><b>Fallo típico.</b> Leer <code>$LASTEXITCODE</code> tarde: se sobrescribe con cada ejecución.</p>
+<p><b>En Bash.</b> <code>exit 1   y   echo $?</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>-ErrorAction SilentlyContinue <small>no mostrar errores</small></h4>
+<pre data-lang="powershell"><code>$cuenta = Get-LocalUser -Name $usuario -ErrorAction SilentlyContinue
+if (-not $cuenta) { Write-Host "no existe"; exit 2 }</code></pre>
+<p><b>Fallo típico.</b> Usarlo y no comprobar después: si falla, la variable queda vacía y hay que tratarla.</p>
+<p><b>En Bash.</b> <code>comando 2&gt;/dev/null</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Arrays e índices <small>$a[0], $a[-1], $a[0..4]</small></h4>
+<pre data-lang="powershell"><code>$dow[0]      # primero
+$dow[-1]     # último
+$dow[0..4]   # los 5 primeros</code></pre>
+<p><b>Fallo típico.</b> Contar desde 1: el primer elemento es el [0].</p>
+<p><b>En Bash.</b> <code>a=(x y z); echo "${a[0]}"</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Rutas <small>trozos de una ruta</small></h4>
+<pre data-lang="powershell"><code>$f.FullName         # C:\datos\a.txt
+$f.DirectoryName    # C:\datos
+$f.BaseName         # a
+$f.Extension        # .txt</code></pre>
+<p><b>Fallo típico.</b> Montar rutas pegando textos con “”: es mejor <code>Join-Path</code>.</p>
+<p><b>En Bash.</b> <code>dirname   basename</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Get-Help y alias <small>ayuda y qué hay detrás de dir / ls</small></h4>
+<pre data-lang="powershell"><code>Get-Help Get-ChildItem -Examples
+Get-Alias dir        # dir -&gt; Get-ChildItem
+Update-Help</code></pre>
+<p><b>Fallo típico.</b> Fiarse de la ayuda sin actualizar: <code>Update-Help</code> descarga lo que falta.</p>
+<p><b>En Bash.</b> <code>man ls</code></p>
+</section>
+<section class="ejercicio ficha">
+<h4>Execution policy <small>permitir ejecutar scripts</small></h4>
+<pre data-lang="powershell"><code>Get-ExecutionPolicy
+Set-ExecutionPolicy Unrestricted</code></pre>
+<p><b>Fallo típico.</b> Si sale Restricted, ningún .ps1 se ejecuta hasta cambiarla (como administrador).</p>
+<p><b>En Bash.</b> <code>chmod +x script.sh</code></p>
+</section>
+<h3>Pruébalo: por qué Select-String no basta</h3>
+<div class="caja" id="prueba">
+<p>Select-String filtra las líneas que contienen un patrón, como <code>grep</code>. Estas son tres líneas de un fichero de integridad:</p>
+<pre class="salida nocopy">A1B2C3|120|C:\datos\a.txt
+D4E5F6|98|C:\datos\a.txt.bak
+0789AB|2048|C:\datos\sub\b.txt</pre>
+<label for="sp">Patrón</label><input autocomplete="off" id="sp" spellcheck="false" type="text" value="C:\datos\a.txt"/>
+<label class="si-no" style="margin:12px 0 18px"><input id="ssm" type="checkbox"/> Con <code>-SimpleMatch</code></label>
+<p><b>Select-String</b> devuelve:</p><pre class="salida nocopy" id="sout"></pre>
+<p><b>Where-Object</b> con <code>-eq</code> devuelve:</p><pre class="salida nocopy" id="wout"></pre>
+<p>Sin <code>-SimpleMatch</code> no coincide nada, porque el patrón es una expresión regular y <code>\d</code> significa «un dígito». Con <code>-SimpleMatch</code> coinciden <code>a.txt</code> y <code>a.txt.bak</code>. Where-Object compara la ruta entera: solo <code>a.txt</code>.</p>
+</div>
+</section>
+<section class="tema" data-corto="PowerShell y Bash" data-resumen="Qué cambia, qué se parece y dónde se tropieza" id="bash">
+<h2>PowerShell y Bash</h2>
+<p class="intro">Si ya dominas Bash, aquí está qué cambia y qué se parece.</p>
+<h3>Cuatro diferencias de fondo</h3>
+<p><b>Parámetros.</b> Bash es posicional: solo hay <code>$1 $2 $3</code> y <code>--generate</code> es un simple texto que se compara a mano. PowerShell tiene parámetros con nombre y tipo en <code>Param()</code>; <code>[Switch]</code> y <code>Mandatory</code> validan por ti.</p>
+<p><b>Objetos frente a texto.</b> <code>Get-ChildItem</code> devuelve objetos con propiedades (<code>$f.Length</code>, <code>$f.FullName</code>). En bash, <code>find</code> da texto y hay que recortarlo con <code>cut</code>.</p>
+<p><b>Verdadero/falso.</b> En bash cuenta el código de salida (0 = verdadero) y se comprueba con <code>[ ]</code>; en PowerShell hay booleanos reales y un valor vacío cuenta como falso.</p>
+<p><b>Buscar la línea.</b> PowerShell filtra objetos con <code>Where-Object</code>; bash filtra texto con <code>grep</code>.</p>
+<h3>Equivalencias</h3>
+<p>Tapa la columna de Bash o la de PowerShell y pregúntate cómo era.</p>
+<table class="buscable" data-tapa="2,3">
+<thead><tr><th>Para qué</th><th>PowerShell</th><th>Bash</th></tr></thead>
+<tbody>
+<tr><td>Parámetros</td><td><code>$Directory</code>, <code>$IntegrityFile</code> (en Param)</td><td><code>$1 $2 $3</code></td></tr>
+<tr><td>Nº de parámetros</td><td>lo controla Mandatory</td><td>$#  →  [ $# -ne 3 ]</td></tr>
+<tr><td>Flag -Generate / -Check</td><td><code>[Switch]</code> → <code>$true</code> / <code>$false</code></td><td>texto en $1: [ "$1" = "--generate" ]</td></tr>
+<tr><td>XOR</td><td><code>-xor</code></td><td>no hace falta; con flags: (( g ^ c ))</td></tr>
+<tr><td>¿Es directorio?</td><td><code>Test-Path x -PathType Container</code></td><td><code>[ -d "$dir" ]</code></td></tr>
+<tr><td>¿Es fichero?</td><td><code>Test-Path x -PathType Leaf</code></td><td><code>[ -f "$fich" ]</code></td></tr>
+<tr><td>Negar / Y / O</td><td><code>-not  -and  -or</code></td><td><code>!  &amp;&amp;  ||</code></td></tr>
+<tr><td>Comparar</td><td><code>-ne</code> <code>-eq</code> (texto y números)</td><td>!= = (texto) · -ne -eq (números)</td></tr>
+<tr><td>Recorrer ficheros</td><td><code>Get-ChildItem -Recurse -File</code></td><td><code>find "$dir" -type f</code></td></tr>
+<tr><td>Ruta completa</td><td><code>$f.FullName</code></td><td>"$f" (ya es texto)</td></tr>
+<tr><td>Tamaño en bytes</td><td><code>$f.Length</code></td><td><code>du -b "$f" | cut -f1</code></td></tr>
+<tr><td>Hash MD5</td><td><code>(Get-FileHash f -Algorithm MD5).Hash</code></td><td><code>md5sum "$f" | cut -d' ' -f1</code></td></tr>
+<tr><td>Mostrar texto</td><td><code>Write-Host</code></td><td><code>echo</code></td></tr>
+<tr><td>Añadir línea al fichero</td><td><code>Add-Content f "…"</code></td><td><code>echo "…" &gt;&gt; f</code></td></tr>
+<tr><td>Borrar fichero</td><td><code>Remove-Item</code></td><td><code>rm</code></td></tr>
+<tr><td>Buscar la línea de una ruta</td><td><code>Get-Content f | Where-Object { $_.Split('|')[2] -eq $ruta }</code></td><td><code>grep "|$f$" f</code></td></tr>
+<tr><td>Trocear por |</td><td><code>.Split('|')</code></td><td><code>cut -d'|' -f1</code></td></tr>
+<tr><td>Saltar a la siguiente vuelta</td><td><code>continue</code></td><td><code>continue</code></td></tr>
+<tr><td>Salir con código</td><td><code>exit N</code></td><td><code>exit N</code></td></tr>
+<tr><td>Último código de salida</td><td><code>$LASTEXITCODE</code> (número) · <code>$?</code> (True/False)</td><td>$? (número)</td></tr>
+<tr><td>Propiedad dentro de un texto</td><td><code>"$($f.Length)"</code></td><td><code>"$var"</code></td></tr>
+</tbody>
+</table>
+<h3>Trampas: se parecen pero no son lo mismo</h3><ul>
+<li><code>$( )</code>: en bash ejecuta un comando; en PowerShell evalúa una expresión dentro de un texto.</li>
+<li><code>$?</code>: en bash es un número (0 = bien); en PowerShell es True/False. El número está en <code>$LASTEXITCODE</code>.</li>
+<li>En bash <code>[</code> es un comando: necesita espacios a ambos lados y las variables siempre entre comillas.</li>
+<li><code>find | while read</code> pierde las variables (subshell); por eso <code>done &lt; &lt;(find …)</code>. En PowerShell no pasa.</li>
+<li><code>md5sum</code> da el hash en minúsculas y <code>Get-FileHash</code> en MAYÚSCULAS: los dos ficheros de integridad no son intercambiables.</li>
+<li><code>-split</code> de PowerShell usa regex (hay que escapar <code>|</code>); <code>.Split('|')</code> no, igual que <code>cut -d'|'</code>.</li></ul>
+</section>
+<section class="tema" data-corto="De dónde sale" data-resumen="De qué práctica, apartado o pista viene cada parte" id="apuntes">
+<h2>De dónde sale cada pieza</h2>
+<p class="intro">Cada parte del script y la práctica (P1 a P6), el apartado de la teoría o la pista de la que viene.</p>
+<div class="clave"><b>Resumen:</b> todo sale de las prácticas anteriores, de la teoría o de las pistas. Lo único que no aparece en ningún sitio es <code>Add-Content</code> y <code>Remove-Item</code>, y se aprenden de una vez: añadir una línea y borrar un fichero.</div>
+<table>
+<thead><tr><th>Pieza</th><th>Dónde sale</th><th>Tipo</th></tr></thead>
+<tbody>
+<tr><td><code>Param, [Switch], [Parameter(Mandatory)], [String]</code></td><td>P4, teoría 8.2, 8.3</td><td>En las prácticas</td></tr>
+<tr><td><code>Write-Host</code> y exit N</td><td>P5</td><td>En las prácticas</td></tr>
+<tr><td><code>if, -not, -ne</code></td><td>P5, P6, teoría 9</td><td>En las prácticas</td></tr>
+<tr><td><code>-and</code> y <code>-xor</code></td><td>teoría 9.2</td><td>En la teoría</td></tr>
+<tr><td><code>Test-Path</code> <code>-PathType</code> Container</td><td>P5</td><td>En las prácticas</td></tr>
+<tr><td><code>Test-Path</code> <code>-PathType</code> Leaf</td><td>pista de P7</td><td>En las pistas</td></tr>
+<tr><td><code>foreach (... in ...)</code></td><td>P6, teoría 11.2</td><td>En las prácticas</td></tr>
+<tr><td><code>Get-ChildItem</code> (dir) y <code>Get-Content</code></td><td>P3</td><td>En las prácticas</td></tr>
+<tr><td><code>Get-ChildItem -Recurse -File</code></td><td>pista de P7</td><td>En las pistas</td></tr>
+<tr><td><code>Get-FileHash</code> <code>-Algorithm</code> MD5 y <code>.Hash</code></td><td>pista de P7</td><td>En las pistas</td></tr>
+<tr><td>Propiedades: <code>.Length</code>, <code>.FullName</code></td><td>P3, teoría 5</td><td>En las prácticas</td></tr>
+<tr><td><code>"$( )" dentro de textos</code></td><td>P5, P6, teoría 8.1</td><td>En las prácticas</td></tr>
+<tr><td><code>Where-Object { $_ ... }</code></td><td>P3, teoría 6</td><td>En las prácticas</td></tr>
+<tr><td>.Split('|') y [2]</td><td>P3, teoría 4.8</td><td>En las prácticas</td></tr>
+<tr><td>if (<code>-not</code> <code>$linea</code>): vacío = falso</td><td>P5, P6, teoría 4.5</td><td>En las prácticas</td></tr>
+<tr><td>continue</td><td>teoría 12.1</td><td>En la teoría</td></tr>
+<tr><td><code>function nombre { }</code></td><td>teoría 13</td><td>En la teoría</td></tr>
+<tr><td><code>Add-Content</code> y <code>Remove-Item</code></td><td>no aparece: es lo único nuevo</td><td>Nuevo</td></tr>
+</tbody>
+</table>
+<h3>Alternativa con la pista (Select-String)</h3><p>Si prefieres usar lo que sugiere el enunciado, solo cambian dos líneas de <code>check</code>:</p>
+<pre>$linea = Get-Content $IntegrityFile | Select-String $ruta -SimpleMatch
+...
+$campos = $linea.Line.Split('|')     # Select-String devuelve objetos: el texto está en .Line</pre>
+<div class="trampa"><b>Ojo:</b> busca el texto en cualquier parte de la línea. Si <code>a.txt.bak</code> ya existía y después creas <code>a.txt</code>, encuentra la línea de <code>a.txt.bak</code> y dice <b>FICHERO CAMBIADO</b> en vez de <b>FICHERO CREADO</b>. Y sin <code>-SimpleMatch</code> la ruta se toma como regex: según la ruta no encuentra nada o da error (<code>C:\xampp</code> falla por el <code>\x</code>). Por eso el script usa Where-Object.</div>
+</section>
+<section class="tema" data-corto="Practicar" data-grupo="Practicar" data-resumen="Con huecos y de memoria" id="practica">
+<h2>Practicar el script</h2>
+<p class="intro">Primero con huecos y después de memoria.</p>
+<p>Las dos prácticas trabajan con el script entero. No distinguen mayúsculas, igual que PowerShell, y no cuentan los espacios ni los comentarios. Los mensajes de error pueden ser otros.</p>
+<pre class="memoria" data-fichero="integrity.ps1" data-lang="powershell"><code>Param(
+    [Switch]$Generate,
+    [Switch]$Check,
+    [Parameter(Mandatory)][String]$Directory,
+    [Parameter(Mandatory)][String]$IntegrityFile
+)
+
+if (-not ($Generate -xor $Check)) {
+    Write-Host "Hay que pasar -Generate o -Check (solo uno)"
+    exit 1
+}
+if (-not (Test-Path $Directory -PathType Container)) {
+    Write-Host "No existe el directorio $Directory"
+    exit 1
+}
+if ($Check -and -not (Test-Path $IntegrityFile -PathType Leaf)) {
+    Write-Host "No existe el fichero $IntegrityFile"
+    exit 1
+}
+
+function generate {
+    if (Test-Path $IntegrityFile) {
+        Remove-Item $IntegrityFile
+    }
+    foreach ($f in Get-ChildItem $Directory -Recurse -File) {
+        $hash = (Get-FileHash $f.FullName -Algorithm MD5).Hash
+        Add-Content $IntegrityFile "$hash|$($f.Length)|$($f.FullName)"
+    }
+}
+
+function check {
+    foreach ($f in Get-ChildItem $Directory -Recurse -File) {
+        $ruta = $f.FullName
+        $linea = Get-Content $IntegrityFile | Where-Object { $_.Split('|')[2] -eq $ruta }
+        if (-not $linea) {
+            Write-Host "FICHERO CREADO: $ruta"
+            continue
+        }
+        $campos = $linea.Split('|')
+        $hash = (Get-FileHash $ruta -Algorithm MD5).Hash
+        if ($hash -ne $campos[0]) {
+            Write-Host "FICHERO CAMBIADO: $ruta ($($campos[1]) → $($f.Length))"
+        }
+    }
+}
+
+if ($Generate) { generate } else { check }</code></pre>
+</section>
+<section class="tema" data-corto="Tarjetas y test" data-resumen="40 tarjetas y 17 preguntas" id="repaso">
+<h2>Tarjetas y test</h2>
+<p class="intro">Unos diez minutos al día. Repite hoy, mañana, a los tres días y a los siete.</p>
+<div class="practica" data-ejercicios="integrity"></div>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+integrity: [
+  { t: "Tarjetas", i: "Di la respuesta en voz alta y luego ábrela.", open: [
+    ["¿Qué va siempre primero en un .ps1 con parámetros?", "`Param( ... )`"],
+    ["¿Qué valor tiene un [Switch] si lo escribes y si no?", "`$true` si lo escribes; `$false` si no."],
+    ["¿Qué hace [Parameter(Mandatory)] y por qué se pone en -Directory?", "Hace el parámetro obligatorio (si falta, lo pide). Así nunca llega vacío a `Test-Path`."],
+    ["Condición que dispara el error si no viene exactamente uno de -Generate / -Check", "`-not ($Generate -xor $Check)`"],
+    ["¿Existe -Directory y es un directorio?", "`Test-Path $Directory -PathType Container`"],
+    ["¿Existe el fichero de integridad?", "`Test-Path $IntegrityFile -PathType Leaf`"],
+    ["Recorrer todos los ficheros, también de subcarpetas", "`foreach ($f in Get-ChildItem $Directory -Recurse -File) { }`"],
+    ["MD5 de un fichero (solo el texto)", "`(Get-FileHash $f.FullName -Algorithm MD5).Hash`"],
+    ["Tamaño en bytes del fichero $f", "`$f.Length`"],
+    ["Añadir una línea al final de un fichero", "`Add-Content $IntegrityFile \"texto\"`"],
+    ["¿Por qué borrar el fichero de integridad al empezar generate?", "Porque `Add-Content` añade al final: sin borrarlo, las líneas se duplicarían."],
+    ["Línea que escribe generate", "`Add-Content $IntegrityFile \"$hash|$($f.Length)|$($f.FullName)\"`"],
+    ["Obtener la línea cuya ruta es exactamente $ruta", "`$linea = Get-Content $IntegrityFile | Where-Object { $_.Split('|')[2] -eq $ruta }`"],
+    ["Trocear la línea y qué hay en cada posición", "`$campos = $linea.Split('|')\n[0] hash   [1] tamaño   [2] ruta`"],
+    ["¿Por qué Where-Object y no Select-String?", "`Select-String` busca el texto en cualquier parte: a.txt encontraría también a.txt.bak. Con `-eq` la ruta tiene que ser igual."],
+    ["¿Qué devuelve Select-String y dónde está el texto?", "Objetos MatchInfo: el texto de la línea está en `.Line`"],
+    ["¿Cómo detectas que no había línea (fichero creado)?", "if (`-not` `$linea`) { ... }  → vacío = falso"],
+    ["¿Para qué sirve continue?", "Salta a la siguiente vuelta del foreach."],
+    ["Mensaje de fichero cambiado, completo", "`Write-Host \"FICHERO CAMBIADO: $ruta ($($campos[1]) → $($f.Length))\"`"],
+    ["Última línea del script", "if (`$Generate`) { generate } else { check }"],
+    ["¿Qué hace -xor?", "Verdadero solo si UNO de los dos operandos lo es (con los dos o con ninguno, falso)."],
+    ["Operadores de comparación de PowerShell", "`-eq -ne -lt -le -gt -ge -like -match  (no existen == ni < ni >)`"],
+    ["¿Cómo recibes parámetros sin nombre?", "`$args[0], $args[1]...  (con nombre: Param)`"],
+    ["Filtrar los usuarios no habilitados", "`Get-LocalUser | Where-Object { $_.Enabled -eq $false }`"],
+    ["Mostrar solo las columnas Name y Enabled", "`Select-Object` Name, Enabled   (o `Format-Table`)"],
+    ["¿Cómo ves las propiedades y métodos de un objeto?", "`$obj | Get-Member`"],
+    ["Quitar espacios y trocear por \":\"", "`$t.Trim().Split(\":\")`"],
+    ["Último elemento y 5 primeros de un array", "`$a[-1]   y   $a[0..4]`"],
+    ["¿Qué cmdlet hay detrás de dir y ls?", "`Get-ChildItem (son alias; se ve con Get-Alias dir)`"],
+    ["Ver y cambiar la política de ejecución", "`Get-ExecutionPolicy  /  Set-ExecutionPolicy Unrestricted`"],
+    ["La → sale rara al ejecutar en PowerShell 5.1. ¿Solución?", "Guardar el .ps1 como “UTF-8 con BOM” en el Bloc de notas."],
+    ["$LASTEXITCODE frente a $?", "`$LASTEXITCODE`: número del último programa/script. `$?`: True/False del último comando."],
+    ["break frente a continue", "break sale del bucle entero; continue pasa a la siguiente vuelta."],
+    ["Extra: comprobar que eres administrador (forma corta)", "`#Requires -RunAsAdministrator   (primera línea del script)`"],
+    ["Extra: fecha de modificación de $f", "`$f.LastWriteTime`"],
+    ["Extra: ¿qué recorre el foreach de FICHERO BORRADO?", "Las líneas del fichero de integridad: foreach (`$l` in `Get-Content` `$IntegrityFile`), y `Test-Path` de la ruta [2]."],
+    ["Extra: ¿dónde se crea $cambios y por qué?", "Dentro de check. Si se crea fuera, `$cambios` = 1 dentro de la función crea otra variable local y la de fuera sigue en 0."],
+    ["Extra: algoritmo con lista cerrada y valor por defecto", "`[ValidateSet(\"MD5\",\"SHA1\",\"SHA256\")][String]$Algorithm = \"MD5\"`"],
+    ["Extra: mensaje en verde", "`Write-Host \"FICHERO CREADO: $ruta\" -ForegroundColor Green`"],
+    ["-split frente a .Split()", "`-split` usa regex: \"A|B\" `-split` '\\|'.  .Split('|') usa texto literal."]
+  ] },
+  { t: "Test", i: "Pulsa una opción y verás al momento si aciertas y por qué.", x: [
+    ["¿Qué devuelve `Where-Object` { `$_`.Split('|')[2] `-eq` \"C:\\d\\a.txt\" } si el fichero tiene las rutas C:\\d\\a.txt y C:\\d\\a.txt.bak?", ["Las dos líneas", "Solo la línea de a.txt", "Ninguna", "Un error"], 1, "`-eq` exige que la ruta sea igual entera."],
+    ["`Get-Content` f | `Select-String` \"abc\": ¿qué devuelve si hay coincidencia?", ["Un string con la línea", "Objetos MatchInfo (la línea está en `.Line`)", "`$true`", "El número de línea"], 1, "`Select-String` devuelve objetos MatchInfo; el texto completo es la propiedad `.Line`."],
+    ["¿Qué `-PathType` comprueba que algo es un directorio?", ["Leaf", "Folder", "Container", "Directory"], 2, "Container = directorio; Leaf = fichero."],
+    ["Quitas `Remove-Item` de generate y lo ejecutas dos veces. ¿Qué pasa?", ["Da error", "Las líneas se duplican", "Se sobrescribe", "No escribe nada"], 1, "`Add-Content` añade al final del fichero."],
+    ["¿Qué línea escribe bien la ruta dentro del texto?", ["\"$hash|$tam|$f.FullName\"", "\"$hash|$tam|$($f.FullName)\"", "\"$hash|$tam|{$f.FullName}\"", "\"$hash|$tam|$f(FullName)\""], 1, "Para una propiedad dentro de comillas dobles se necesita `$( )`."],
+    ["Tras `$campos` = `$linea`.Split('|'), ¿qué contiene `$campos[1]`?", ["El hash", "El tamaño", "La ruta", "La línea entera"], 1, "Orden: [0] hash, [1] tamaño, [2] ruta."],
+    ["¿Qué hace continue dentro del foreach de check?", ["Termina el script", "Sale del foreach", "Pasa al siguiente fichero", "Repite el mismo fichero"], 2, "continue termina la vuelta actual y sigue con la siguiente (break saldría del bucle)."],
+    ["¿Qué da `$true` `-xor` `$true`?", ["`$true`", "`$false`", "Un error", "`$null`"], 1, "`-xor` solo es verdadero cuando exactamente uno de los dos lo es."],
+    ["¿Por qué `Test-Path` del fichero solo se exige en `-Check`?", ["Por rapidez", "Porque en `-Generate` lo crea el propio script", "Porque Leaf no funciona con `-Generate`", "No hace falta nunca"], 1, "En `-Generate` el fichero puede no existir todavía: lo crea `Add-Content`."],
+    ["¿Qué operador significa “menor o igual” en PowerShell?", ["<=", "`-le`", "=<", "`-lte`"], 1, "Se usan `-lt` `-le` `-gt` `-ge` `-eq` `-ne`."],
+    ["En `Where-Object` { `$_.Enabled` `-eq` `$false` }, ¿qué es `$_` ?", ["La tubería entera", "El objeto actual", "Una variable global", "El último error"], 1, "`$_` es el objeto que se está procesando en ese momento."],
+    ["¿Equivalente bash de `Test-Path` x `-PathType` Leaf?", ["[ -d x ]", "[ -f x ]", "[ -e x ]", "ls x"], 1, "-f = fichero normal; -d = directorio."],
+    ["¿Qué hace \"A|B|C\" `-split` '|'?", ["Divide en A, B y C", "Divide en cada carácter", "Da error", "No divide"], 1, "`-split` usa regex y | significa “o”: habría que escribir '\\|', o usar .Split('|')."],
+    ["`$cambios` = 0 fuera de las funciones; dentro de check haces `$cambios` = 1. Al terminar, ¿cuánto vale `$cambios` fuera?", ["1", "0", "Da error", "`$null`"], 1, "Dentro de la función se crea otra variable local. Créala dentro de check y devuélvela con return."],
+    ["¿Qué recorre el foreach que detecta ficheros BORRADOS?", ["La carpeta (`Get-ChildItem`)", "Las líneas del fichero de integridad", "Las dos cosas", "La papelera"], 1, "Un fichero borrado ya no está en la carpeta: solo aparece en la foto."],
+    ["Script con #Requires `-RunAsAdministrator` ejecutado sin ser administrador:", ["Se ejecuta igual", "No se ejecuta nada: PowerShell avisa antes de empezar", "Se ejecuta hasta la primera línea que lo necesite", "Pide la contraseña"], 1, "PowerShell lee los #Requires antes de ejecutar ninguna línea."],
+    ["¿Por qué en bash se escribe done < <(find ...) y no find | while?", ["Es más corto", "Con tubería el while va en un subshell y pierde las variables", "find no admite tuberías", "No hay diferencia"], 1, "Las variables asignadas en un subshell no sobreviven fuera."]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+<script>
+/* Select-String contra Where-Object: las mismas tres líneas con los dos métodos */
+(() => {
+  const lineas = ['A1B2C3|120|C:\\datos\\a.txt', 'D4E5F6|98|C:\\datos\\a.txt.bak', '0789AB|2048|C:\\datos\\sub\\b.txt'], g = s => document.getElementById(s);
+  const prueba = () => {
+    const p = g('sp').value; let r;
+    try { const re = g('ssm').checked ? null : new RegExp(p, 'i'); r = lineas.filter(l => re ? re.test(l) : l.toLowerCase().indexOf(p.toLowerCase()) >= 0); } catch (e) { r = null; }
+    g('sout').textContent = r === null ? 'Error: no es una expresión regular válida' : r.length && p ? r.join('\n') : '(nada)';
+    g('wout').textContent = lineas.filter(l => l.split('|')[2].toLowerCase() === p.toLowerCase()).join('\n') || '(nada)';
+  };
+  g('sp').oninput = g('ssm').onchange = prueba; prueba();
+})();
+</script>
+</body>
+</html>

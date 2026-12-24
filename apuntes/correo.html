@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="sri">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correo electrónico, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Servicios de red: qué son el MTA, el MDA y el MUA, el camino de un mensaje, SMTP, POP3 e IMAP con sus puertos, cabeceras, MIME, open relay, smart host y defensa contra el spam.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>Correo electrónico</h1>
+    <p class="intro">Qué recorre un mensaje desde que pulsas enviar hasta que aparece en el buzón del otro: los programas que intervienen, los protocolos y sus puertos, y cómo se frena el spam.</p>
+  </header>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="El camino de un mensaje" data-grupo="Cómo funciona" data-grupo-texto="Los programas, el mensaje, los protocolos y la seguridad." data-resumen="El MUA, el MTA, el MDA y lo que se le pregunta al DNS" id="camino">
+<h2>El camino de un mensaje</h2>
+<p class="intro">Es un servicio asíncrono: quien envía y quien recibe no tienen que estar conectados a la vez. El mensaje espera en un buzón.</p>
+<pre class="nocopy"><code>   ana@asir.es                              luis@ejemplo.com
+
+    [ MUA ]                                     [ MUA ]
+       |                                           ^
+       | SMTP                                      | IMAP o POP3
+       v                                           |
+    [ MTA ] ---- SMTP ----&gt; [ MTA ] -&gt; [ MDA ] -&gt; [ buzón ]
+    asir.es               ejemplo.com
+       |
+       | ¿qué servidor recibe el correo de ejemplo.com?
+       v
+    [ DNS ]</code></pre>
+<table data-tapa="3" data-tapa-t="Tapar qué hace">
+<thead><tr><th>Agente</th><th>Nombre completo</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td>MUA</td><td><em>Mail User Agent</em></td><td>El programa con el que se escribe y se lee: Thunderbird, Outlook o una web como Gmail</td></tr>
+<tr><td>MTA</td><td><em>Mail Transfer Agent</em></td><td>Lleva el mensaje de un servidor a otro con SMTP. Es el servidor de correo propiamente dicho</td></tr>
+<tr><td>MDA</td><td><em>Mail Delivery Agent</em></td><td>Recoge el mensaje del MTA y lo deja en el buzón, después de filtrarlo y clasificarlo</td></tr>
+</tbody>
+</table>
+<ul>
+<li>El <b>MTA</b> hace de cliente SMTP cuando envía a otro servidor y de servidor cuando recibe.</li>
+<li>El <b>MUA</b> es cliente SMTP para enviar y cliente POP3 o IMAP para leer.</li>
+<li>El <b>MDA</b> no mueve mensajes entre máquinas y el usuario nunca lo ve. A veces va dentro del propio MTA.</li>
+</ul>
+<div class="clave"><b>¿Cómo sabe el MTA a quién entregárselo?</b> Le pregunta al DNS cuál es el servidor de correo del dominio que hay después de la <code>@</code>. Es el registro <code>MX</code>, que está en los apuntes de <a href="dns-examen.html">DNS</a>.</div>
+<p>Hay tres clases de MUA: de texto, como <code>mailutils</code>, que en Linux lee el buzón directamente si está en la misma máquina; gráficos, como Thunderbird; y web, como SquirrelMail.</p>
+</section>
+<section class="tema" data-corto="Direcciones y mensajes" data-resumen="Alias, cuentas redirigidas, las cabeceras y MIME" id="mensaje">
+<h2>Direcciones y mensajes</h2>
+<p class="intro">En <code>ana@asir.es</code>, lo de delante es el buzón y lo de detrás, el dominio.</p>
+<ul>
+<li><b>Alias</b>: otra dirección del mismo dominio que lleva al mismo buzón. <code>info@asir.es</code> puede acabar en <code>ana@asir.es</code>.</li>
+<li><b>Cuenta redirigida</b>: no tiene buzón. Todo lo que recibe lo reenvía a una cuenta de otro dominio.</li>
+</ul>
+<h3>Las dos partes de un mensaje</h3>
+<p>La <b>cabecera</b> son líneas de texto con un nombre y un valor. El <b>cuerpo</b> es el mensaje. Entre las dos hay una línea en blanco.</p>
+<table data-tapa="2" data-tapa-t="Tapar qué lleva">
+<thead><tr><th>Cabecera</th><th>Qué lleva</th></tr></thead>
+<tbody>
+<tr><td><code>From</code></td><td>Quién lo envía</td></tr>
+<tr><td><code>To</code></td><td>A quién</td></tr>
+<tr><td><code>Cc</code></td><td>Destinatarios en copia, a la vista de todos</td></tr>
+<tr><td><code>Bcc</code></td><td>Destinatarios en copia oculta. En los programas en español sale como CCO</td></tr>
+<tr><td><code>Subject</code></td><td>El asunto</td></tr>
+<tr><td><code>Date</code></td><td>Cuándo se envió</td></tr>
+<tr><td><code>Reply-To</code></td><td>A qué dirección se responde</td></tr>
+<tr><td><code>Received</code></td><td>La añade cada servidor por el que pasa. Leyéndolas se ve el recorrido</td></tr>
+<tr><td><code>Delivered-To</code></td><td>La dirección real en la que se entregó, sin el alias</td></tr>
+<tr><td><code>X-…</code></td><td>Las que inventa cada programa</td></tr>
+</tbody>
+</table>
+<h3>MIME</h3>
+<p>El correo nació para texto ASCII, sin tildes. MIME es lo que permite enviar todo lo demás: tildes, HTML, imágenes y adjuntos. Divide el mensaje en partes y dice cómo leer cada una.</p>
+<table>
+<thead><tr><th>Cabecera</th><th>Qué dice</th></tr></thead>
+<tbody>
+<tr><td><code>MIME-Version</code></td><td>Que el mensaje usa MIME. Casi siempre <code>1.0</code></td></tr>
+<tr><td><code>Content-Type</code></td><td>Qué tipo de dato es: <code>text/plain</code>, <code>text/html</code>, <code>image/png</code>, <code>application/pdf</code>… Si hay varias partes, lleva también el separador, <em>boundary</em></td></tr>
+<tr><td><code>Content-Transfer-Encoding</code></td><td>Cómo se ha codificado para que llegue entero, por ejemplo en <code>base64</code></td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Protocolos y puertos" data-resumen="SMTP para enviar, POP3 o IMAP para leer y las dos formas de cifrar" id="protocolos">
+<h2>Protocolos y puertos</h2>
+<p class="intro">SMTP envía. POP3 e IMAP leen. Los tres usan TCP.</p>
+<table data-tapa="2" data-tapa-t="Tapar los puertos">
+<thead><tr><th>Protocolo</th><th>Puertos</th><th>Para qué</th></tr></thead>
+<tbody>
+<tr><td>SMTP</td><td><b>25</b></td><td>Entre servidores</td></tr>
+<tr><td>SMTP</td><td><b>587</b></td><td>Del cliente al servidor, con usuario y STARTTLS</td></tr>
+<tr><td>SMTPS</td><td><b>465</b></td><td>Del cliente al servidor, con TLS desde el principio</td></tr>
+<tr><td>POP3</td><td><b>110</b>, y <b>995</b> con TLS</td><td>Descargar los mensajes</td></tr>
+<tr><td>IMAP</td><td><b>143</b>, y <b>993</b> con TLS</td><td>Trabajar con ellos en el servidor</td></tr>
+</tbody>
+</table>
+<div class="columnas">
+<div><h3>POP3</h3>
+<ul>
+<li>Descarga los mensajes al equipo y, normalmente, los borra del servidor. Se puede dejar una copia.</li>
+<li>Se leen sin conexión.</li>
+<li>No sincroniza: si lo lees en el móvil, en el ordenador sigue como nuevo.</li>
+<li>No maneja las carpetas del servidor.</li>
+</ul>
+</div>
+<div><h3>IMAP</h3>
+<ul>
+<li>Los mensajes se quedan en el servidor.</li>
+<li>Se ve lo mismo en todos los dispositivos: leídos, borrados y carpetas.</li>
+<li>Puede bajar solo las cabeceras y el resto cuando lo abras.</li>
+<li>Ocupa sitio en el servidor.</li>
+</ul>
+</div>
+</div>
+<h3>Dos formas de cifrar</h3>
+<table>
+<thead><tr><th></th><th>Cómo empieza</th><th>Puertos</th></tr></thead>
+<tbody>
+<tr><td>TLS implícito</td><td>Cifrado desde el primer momento</td><td>465, 995 y 993</td></tr>
+<tr><td>STARTTLS o TLS explícito</td><td>Sin cifrar, y el cliente pide pasar a cifrado</td><td>587, 110 y 143</td></tr>
+</tbody>
+</table>
+<div class="trampa"><b>STARTTLS no es otro puerto cifrado.</b> Usa el puerto normal y se cifra a mitad de la conversación. Es la misma diferencia que hay en <a href="ftp.html">FTP</a> entre FTPS explícito e implícito.</div>
+</section>
+<section class="tema" data-corto="Open relay y smart host" data-resumen="Un servidor mal configurado y otro que envía por los demás" id="servidores">
+<h2>Open relay y smart host</h2>
+<p class="intro">Los dos reenvían correo de otros. La diferencia es a quién se lo permiten.</p>
+<div class="columnas">
+<div><h3>Open relay</h3>
+<p>Reenvía el correo de <b>cualquiera</b> hacia cualquier sitio, sin comprobar nada. Alguien de fuera puede usar el servidor de <code>asir.es</code> para enviar un mensaje entre dos direcciones que no tienen nada que ver con <code>asir.es</code>.</p>
+<p>Hoy, si hay uno, es por un error de configuración o porque lo han atacado. Los usan para enviar spam.</p>
+</div>
+<div><h3>Smart host</h3>
+<p>Un intermediario al que otro servidor le <b>encarga</b> los envíos, normalmente los que van a otros dominios.</p>
+<p>Solo reenvía a clientes autorizados, por usuario y contraseña o por su IP.</p>
+</div>
+</div>
+<h3>El buzón</h3>
+<p>Es donde el servidor guarda los mensajes de cada cuenta. Puede estar en la misma máquina que el MTA o en otra, y cada MTA tiene su propio formato para guardarlos.</p>
+</section>
+<section class="tema" data-corto="Spam y defensa" data-resumen="Los riesgos y los ocho mecanismos para frenarlo" id="spam">
+<h2>Spam y defensa</h2>
+<p class="intro">El spam es correo enviado en masa a quien no lo ha pedido. Casi siempre es publicidad, pero también se usa para engañar o para meter malware.</p>
+<table>
+<thead><tr><th>Riesgo</th><th>Qué es</th></tr></thead>
+<tbody>
+<tr><td><em>Phishing</em></td><td>Hacerse pasar por alguien para que des tus datos</td></tr>
+<tr><td><em>Spoofing</em></td><td>Falsificar el remitente</td></tr>
+<tr><td>Malware</td><td>Programas dañinos en adjuntos o enlaces</td></tr>
+<tr><td>Saturación</td><td>El servidor gasta recursos, disco y red en mensajes que no sirven</td></tr>
+</tbody>
+</table>
+<h3>Cómo se frena</h3>
+<table data-tapa="2" data-tapa-t="Tapar cómo funciona">
+<thead><tr><th>Mecanismo</th><th>Cómo funciona</th></tr></thead>
+<tbody>
+<tr><td>Filtros antispam</td><td>Miran el contenido y las cabeceras</td></tr>
+<tr><td>Filtros bayesianos</td><td>Clasifican con estadística</td></tr>
+<tr><td>Antivirus</td><td>Revisa los mensajes y los adjuntos</td></tr>
+<tr><td>Listas negras</td><td>IP y dominios conocidos por enviar spam</td></tr>
+<tr><td>Listas blancas</td><td>Remitentes de confianza</td></tr>
+<tr><td><em>Greylisting</em></td><td>Rechaza el mensaje la primera vez y espera a que el servidor lo intente de nuevo</td></tr>
+<tr><td>Límite de envíos</td><td>Cuántos mensajes puede enviar un usuario o un servidor</td></tr>
+<tr><td>SPF, DKIM y DMARC</td><td>Comprueban que el correo viene de donde dice</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Test" data-grupo="Repaso" data-grupo-texto="Un test para comprobar que lo tienes." data-resumen="Quince preguntas sobre agentes, puertos y seguridad" id="test">
+<h2>Test</h2>
+<p class="intro">Los puertos caen siempre. Empieza por ellos.</p>
+<div class="practica" data-ejercicios="TEST"></div>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+TEST: [
+  { t: "Correo electrónico", i: "Elige una y mira la explicación.", x: [
+    ["¿Quién deja el mensaje en el buzón del usuario?", ["El MDA", "El MTA", "El MUA", "El DNS"], 0, ""],
+    ["Thunderbird, ¿qué es?", ["Un MUA", "Un MTA", "Un MDA", "Un smart host"], 0, ""],
+    ["¿Con qué protocolo se pasan un mensaje dos servidores de correo?", ["SMTP", "IMAP", "POP3", "HTTP"], 0, ""],
+    ["¿Por qué puerto?", ["25", "587", "143", "465"], 0, "El 587 y el 465 son para que los clientes envíen al servidor."],
+    ["Quieres leer el correo en el móvil y en el ordenador y que se vea igual en los dos", ["IMAP", "POP3", "SMTP", "MIME"], 0, "POP3 no sincroniza lo que haces en cada dispositivo."],
+    ["¿Qué puerto usa IMAP con TLS desde el principio?", ["993", "995", "143", "465"], 0, ""],
+    ["¿Y POP3?", ["995", "993", "110", "587"], 0, ""],
+    ["¿Qué hace STARTTLS?", ["Cifra una conexión que empezó sin cifrar", "Abre un puerto distinto", "Firma los mensajes", "Comprueba el remitente"], 0, ""],
+    ["¿Qué le pregunta el MTA al DNS?", ["Cuál es el servidor de correo del dominio de destino", "Si el usuario existe", "La contraseña del buzón", "Si el mensaje es spam"], 0, "El registro `MX`."],
+    ["¿Qué cabecera añade cada servidor por el que pasa el mensaje?", ["`Received`", "`From`", "`Subject`", "`Reply-To`"], 0, ""],
+    ["¿Para qué sirve MIME?", ["Para enviar tildes, HTML y adjuntos", "Para cifrar el mensaje", "Para ordenar el buzón", "Para reenviar a otro dominio"], 0, ""],
+    ["Un servidor reenvía el correo de cualquiera sin comprobar nada. ¿Cómo se llama?", ["Open relay", "Smart host", "Alias", "Greylisting"], 0, ""],
+    ["Tu servidor entrega todos los envíos a otro para que los mande él. ¿Qué es ese otro?", ["Un smart host", "Un open relay", "Un MDA", "Un MUA"], 0, ""],
+    ["¿Cómo funciona el greylisting?", ["Rechaza el mensaje la primera vez y espera un segundo intento", "Bloquea una lista de IP", "Analiza las palabras del mensaje", "Limita los envíos por hora"], 0, ""],
+    ["`info@asir.es` y `ana@asir.es` llegan al mismo buzón. ¿Qué es `info`?", ["Un alias", "Una cuenta redirigida", "Un segundo buzón", "Una cabecera"], 0, "Si reenviara a otro dominio y no tuviera buzón, sería una cuenta redirigida."]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>

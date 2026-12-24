@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="iaw">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aplicaciones web, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Implantación de aplicaciones web: qué es una aplicación web, cliente y servidor, servidores web y de aplicaciones, bases de datos, la nube y frameworks, con un test.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="texto">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>Aplicaciones web</h1>
+    <p class="intro">El primer tema, el de los nombres: qué parte trabaja en el navegador, cuál en el servidor y qué programa hace cada cosa.</p>
+  </header>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="Qué es" data-grupo="Teoría" data-grupo-texto="Es corto. Lo que más se pregunta es la diferencia entre servidor web y servidor de aplicaciones." data-resumen="En qué se diferencia de una de escritorio, con lo bueno y lo malo" id="que-son">
+<h2>Qué es una aplicación web</h2>
+<p class="intro">Un programa que se usa desde el navegador. No hay que instalarlo y se entra desde cualquier dispositivo con conexión.</p>
+<p>Las tradicionales, como las que se escriben en C, C++ o Java, sí hay que instalarlas y las ejecuta directamente el sistema operativo.</p>
+<div class="columnas">
+<div><h3>Ventajas</h3>
+<ul>
+<li>Solo hace falta un navegador actualizado, así que la misma sirve en Windows y en Linux.</li>
+<li>El equipo puede ser antiguo o muy sencillo.</li>
+<li>Se actualiza una sola vez, en el servidor. El usuario no hace nada y siempre se sabe qué versión tiene.</li>
+<li>Los datos están juntos en una base de datos.</li>
+<li>No hay instalación ni cajas, y se paga por uso y no por equipo.</li>
+</ul>
+</div>
+<div><h3>Desventajas</h3>
+<ul>
+<li>Suelen ser menos completas que las de escritorio, por ejemplo en videojuegos o procesadores de texto.</li>
+<li>Aprovechan peor un ordenador rápido.</li>
+<li>Hace falta conexión todo el tiempo.</li>
+<li>La información la guarda otro: las copias de seguridad y los permisos no dependen de ti.</li>
+</ul>
+</div>
+</div>
+</section>
+<section class="tema" data-corto="Cliente y servidor" data-resumen="Front-end, back-end y el camino de una petición" id="partes">
+<h2>Cliente y servidor</h2>
+<p class="intro">El front-end es lo que interpreta el navegador. El back-end, lo que se ejecuta en el servidor.</p>
+<pre class="nocopy"><code>navegador
+   |   ^
+   |   |   HTML, CSS y JavaScript
+   v   |
+servidor web               Apache
+   |   ^
+   |   |   si la página lleva PHP
+   v   |
+servidor de aplicaciones   PHP
+   |   ^
+   |   |   si necesita datos
+   v   |
+base de datos              MySQL</code></pre>
+<p>El navegador nunca ve el código del servidor. Recibe la página ya traducida.</p>
+<h3>Quién trabaja en cada lado</h3>
+<table data-tapa="2" data-tapa-t="Tapar el lado">
+<thead><tr><th>Tecnología</th><th>Lado</th></tr></thead>
+<tbody>
+<tr><td>HTML y CSS</td><td>Cliente</td></tr>
+<tr><td>JavaScript y jQuery</td><td>Cliente</td></tr>
+<tr><td>PHP</td><td>Servidor</td></tr>
+<tr><td>ASP .NET</td><td>Servidor</td></tr>
+<tr><td>Python</td><td>Servidor</td></tr>
+<tr><td>Java</td><td>Servidor. Antes también se usó en el navegador</td></tr>
+<tr><td>TypeScript</td><td>Los dos</td></tr>
+</tbody>
+</table>
+<p>Cuando casi todo el trabajo lo hace el navegador se habla de <b>cliente pesado</b>.</p>
+<h3>Servidor web o servidor de aplicaciones</h3>
+<table data-tapa="2,3" data-tapa-t="Tapar las respuestas">
+<thead><tr><th></th><th>Servidor web</th><th>Servidor de aplicaciones</th></tr></thead>
+<tbody>
+<tr><td>Qué hace</td><td>Atiende las peticiones HTTP y HTTPS</td><td>Ejecuta el código y prepara la respuesta</td></tr>
+<tr><td>Qué entrega</td><td>Contenido estático: HTML, CSS, imágenes y JavaScript</td><td>Contenido dinámico, distinto para cada usuario</td></tr>
+<tr><td>Con quién habla</td><td>Con el navegador</td><td>Con el servidor web y con otros, como la base de datos</td></tr>
+<tr><td>Ejemplos</td><td>Apache, nginx, IIS</td><td>PHP, .NET, Java</td></tr>
+</tbody>
+</table>
+<p>El usuario no nota que hay un servidor de aplicaciones: es transparente para él.</p>
+<h3>Los tres trabajos</h3>
+<dl>
+<div><dt>Front-end</dt><dd>Hace lo que se ve: el HTML de la página y que se use bien en el navegador.</dd></div>
+<div><dt>Back-end</dt><dd>Programa lo que no se ve, con los lenguajes que ejecuta el servidor.</dd></div>
+<div><dt>Full-stack</dt><dd>Las dos cosas.</dd></div>
+</dl>
+</section>
+<section class="tema" data-corto="Servidores y bases de datos" data-resumen="Apache, nginx, IIS, LiteSpeed y Tomcat, y para qué está MySQL" id="servidores">
+<h2>Servidores y bases de datos</h2>
+<p class="intro">Todos entregan páginas. Cambia de quién son y qué se les da mejor.</p>
+<table data-tapa="2" data-tapa-t="Tapar qué tiene de especial">
+<thead><tr><th>Servidor</th><th>Qué tiene de especial</th></tr></thead>
+<tbody>
+<tr><td>Apache</td><td>De 1995. Gratuito, de código abierto y modular. Va muy bien con PHP. Para Windows, Mac y Linux</td></tr>
+<tr><td>nginx</td><td>De 2004. Código abierto, con una versión de pago. Lo usa Netflix</td></tr>
+<tr><td>IIS</td><td>De Microsoft, para Windows Server</td></tr>
+<tr><td>LiteSpeed</td><td>De código cerrado y más rápido que Apache, del que entiende la configuración. OpenLiteSpeed es la versión gratuita</td></tr>
+<tr><td>Apache Tomcat</td><td>Para aplicaciones hechas en Java</td></tr>
+</tbody>
+</table>
+<p>Hacia dónde va: contenedores con Docker y Kubernetes, servicios en la nube y mezclar servidores web y de aplicaciones para gastar menos.</p>
+<h3>La base de datos</h3>
+<p>Un <b>sistema gestor de bases de datos</b> es el programa que crea y maneja las bases de datos y se encarga de que se guarden bien, estén seguras y se consulten rápido.</p>
+<ul>
+<li><b>MySQL</b> es relacional: guarda los datos en tablas que se relacionan entre sí. Se le pregunta con SQL y también lleva los usuarios, los permisos y las copias.</li>
+<li><b>phpMyAdmin</b> es una web para manejar MySQL sin escribir comandos.</li>
+</ul>
+</section>
+<section class="tema" data-corto="Nube y frameworks" data-resumen="IaaS, PaaS, SaaS y con qué lenguaje va cada framework" id="nube">
+<h2>La nube y los frameworks</h2>
+<p class="intro">Usar la nube es usar por Internet el ordenador de otro, y normalmente pagar por lo que gastas.</p>
+<table data-tapa="2,3" data-tapa-t="Tapar las respuestas">
+<thead><tr><th>Tipo</th><th>Qué te dan</th><th>Ejemplo</th></tr></thead>
+<tbody>
+<tr><td>IaaS</td><td>La infraestructura: un servidor en el que montas lo que quieras</td><td>AWS</td></tr>
+<tr><td>PaaS</td><td>La plataforma: subes tu programa y del equipo se ocupan ellos</td><td>Heroku</td></tr>
+<tr><td>SaaS</td><td>El programa ya hecho, para usarlo</td><td>Google Drive y Docs</td></tr>
+</tbody>
+</table>
+<h3>Frameworks</h3>
+<p>Un framework es una base ya hecha sobre la que se desarrolla el programa. Da orden, ahorra tiempo y evita errores.</p>
+<table data-tapa="2" data-tapa-t="Tapar el lenguaje">
+<thead><tr><th>Framework</th><th>Lenguaje</th></tr></thead>
+<tbody>
+<tr><td>Spring</td><td>Java</td></tr>
+<tr><td>Angular.js y Backbone.js</td><td>JavaScript</td></tr>
+<tr><td>Symfony, Laravel y CodeIgniter</td><td>PHP</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Test" data-grupo="Repaso" data-grupo-texto="Para comprobar que los nombres están claros." data-resumen="Doce preguntas del tema" id="test">
+<h2>Test</h2>
+<p class="intro">Doce preguntas, casi todas sobre quién hace cada cosa.</p>
+<div class="practica" data-ejercicios="TEST" data-examen="12"></div>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+TEST: [
+  { t: "Test", i: "Elige una y mira la explicación.", x: [
+    ["¿Qué necesita el usuario para usar una aplicación web?", ["Un navegador", "Instalarla", "El mismo sistema operativo que el servidor", "Un servidor de aplicaciones en su equipo"], 0, ""],
+    ["¿Cuál es una desventaja de las aplicaciones web?", ["Necesitan conexión todo el tiempo", "Hay que actualizarlas en cada equipo", "Solo funcionan en Windows", "Piden un equipo potente"], 0, ""],
+    ["¿Dónde se ejecuta PHP?", ["En el servidor", "En el navegador", "En los dos", "En la base de datos"], 0, "Al navegador le llega ya convertido en HTML."],
+    ["¿Cuál trabaja en el lado del cliente?", ["jQuery", "PHP", "ASP .NET", "MySQL"], 0, ""],
+    ["¿Qué entrega un servidor web por sí solo?", ["Contenido estático, como HTML, CSS e imágenes", "Páginas distintas para cada usuario", "Tablas de la base de datos", "Código PHP ya ejecutado"], 0, ""],
+    ["¿Quién ejecuta el código y prepara la respuesta?", ["El servidor de aplicaciones", "El servidor web", "El navegador", "phpMyAdmin"], 0, ""],
+    ["¿Qué es una aplicación de cliente pesado?", ["Una en la que casi todo el trabajo lo hace el navegador", "Una que ocupa mucho en el disco", "Una que solo funciona instalada", "Una con muchos usuarios"], 0, ""],
+    ["¿Qué servidor web es de Microsoft?", ["IIS", "nginx", "LiteSpeed", "Tomcat"], 0, ""],
+    ["Tienes una aplicación hecha en Java. ¿Qué servidor eliges?", ["Apache Tomcat", "nginx", "LiteSpeed", "phpMyAdmin"], 0, ""],
+    ["Alquilas un servidor vacío para montarlo a tu gusto. ¿Qué tipo de servicio es?", ["IaaS", "PaaS", "SaaS", "Un framework"], 0, ""],
+    ["¿Y usar Google Docs?", ["SaaS", "PaaS", "IaaS", "Back-end"], 0, ""],
+    ["¿Con qué lenguaje va Laravel?", ["PHP", "Java", "JavaScript", "Python"], 0, ""]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>

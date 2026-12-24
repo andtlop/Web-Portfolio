@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="es" data-asignatura="aso">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Procesos y servicios, apuntes de 2.º de ASIR</title>
+<meta name="description" content="Apuntes de Administración de sistemas operativos: información del sistema, registros con rsyslog y journalctl, procesos y señales, servicios con SysV y systemd, y lo mismo en Windows, con test.">
+<meta name="theme-color" content="#05080f">
+<link rel="icon" href="../assets/icono.svg" type="image/svg+xml">
+<script>document.documentElement.className='js';try{var t=localStorage.getItem('tema');if(t)document.documentElement.setAttribute('data-modo',t)}catch(e){}</script>
+<link rel="stylesheet" href="../assets/letras.css">
+<link rel="stylesheet" href="../assets/base.css">
+<link rel="stylesheet" href="../assets/apuntes.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+<header class="barra fija">
+  <a class="marca" href="index.html">Apuntes de ASIR</a>
+  <nav aria-label="Secciones"><a href="../index.html">Portfolio</a></nav>
+</header>
+
+<main class="apuntes" id="contenido" data-lang="bash">
+<section class="inicio" id="inicio">
+  <header class="cabecera">
+    <h1>Procesos y servicios</h1>
+    <p class="intro">Cómo saber qué está pasando en un equipo y cómo cambiarlo: el sistema, los registros, los procesos y los servicios. Primero en Linux y después en Windows.</p>
+  </header>
+  <div class="guion"></div>
+</section>
+
+<section class="tema" data-corto="Información del sistema" data-grupo="Linux" data-grupo-texto="Todo desde la consola." data-resumen="La versión, los usuarios, la memoria, los dispositivos y la carpeta /proc" id="sistema">
+<h2>Información del sistema</h2>
+<p class="intro">Lo primero al entrar en un equipo que no conoces: qué sistema es, quién está dentro y cómo va de recursos.</p>
+<h3>Qué sistema es</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué dice">
+<thead><tr><th>Orden</th><th>Qué dice</th></tr></thead>
+<tbody>
+<tr><td><code>lsb_release -a</code></td><td>Distribución y versión. También está en <code>/etc/os-release</code> y <code>/etc/issue</code></td></tr>
+<tr><td><code>uname -a</code></td><td>Núcleo, nombre del equipo y arquitectura</td></tr>
+<tr><td><code>hostname</code></td><td>Solo el nombre del equipo</td></tr>
+</tbody>
+</table>
+<h3>Quién hay</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué dice">
+<thead><tr><th>Orden</th><th>Qué dice</th></tr></thead>
+<tbody>
+<tr><td><code>id</code></td><td>Tu usuario y tus grupos</td></tr>
+<tr><td><code>who</code></td><td>Quién está conectado</td></tr>
+<tr><td><code>w</code></td><td>Quién está conectado y qué está haciendo</td></tr>
+<tr><td><code>last</code></td><td>Las últimas sesiones y los reinicios</td></tr>
+<tr><td><code>lastb</code></td><td>Los intentos de entrar que han fallado</td></tr>
+<tr><td><code>lastlog</code></td><td>Cuándo entró cada usuario por última vez</td></tr>
+</tbody>
+</table>
+<p>Las cuentas están en cuatro ficheros: <code>/etc/passwd</code>, los usuarios; <code>/etc/shadow</code>, sus contraseñas; <code>/etc/group</code>, los grupos, y <code>/etc/sudoers</code>, quién puede usar <code>sudo</code>.</p>
+<h3>Memoria, procesador y dispositivos</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué dice">
+<thead><tr><th>Orden</th><th>Qué dice</th></tr></thead>
+<tbody>
+<tr><td><code>free -h</code></td><td>La memoria libre y la usada, en unidades que se leen</td></tr>
+<tr><td><code>lscpu</code></td><td>El procesador y su caché</td></tr>
+<tr><td><code>vmstat 2 100</code></td><td>El uso de la memoria, cada 2 segundos, 100 veces</td></tr>
+<tr><td><code>iostat 2 100</code></td><td>Lo mismo con los discos</td></tr>
+<tr><td><code>mpstat -P ALL</code></td><td>El uso de cada procesador</td></tr>
+<tr><td><code>lsusb</code></td><td>Los dispositivos USB</td></tr>
+<tr><td><code>hdparm -tT /dev/sda</code></td><td>A qué velocidad lee un disco</td></tr>
+</tbody>
+</table>
+<h3>La carpeta <code>/proc</code></h3>
+<p>No está en el disco. La crea el núcleo en memoria al arrancar, y de ahí sacan sus datos muchos de los comandos de arriba.</p>
+<table>
+<thead><tr><th>Fichero</th><th>Qué tiene</th></tr></thead>
+<tbody>
+<tr><td><code>/proc/cpuinfo</code> y <code>/proc/meminfo</code></td><td>El procesador y la memoria</td></tr>
+<tr><td><code>/proc/partitions</code> y <code>/proc/filesystems</code></td><td>Las particiones y los sistemas de ficheros que admite</td></tr>
+<tr><td><code>/proc/version</code> y <code>/proc/cmdline</code></td><td>El núcleo y cómo se ha arrancado</td></tr>
+<tr><td><code>/proc/modules</code></td><td>Los módulos cargados</td></tr>
+</tbody>
+</table>
+<p>Además hay una carpeta por cada proceso, con su número:</p>
+<table>
+<thead><tr><th>Dentro de <code>/proc/PID/</code></th><th>Qué tiene</th></tr></thead>
+<tbody>
+<tr><td><code>exe</code></td><td>Un enlace al programa</td></tr>
+<tr><td><code>cwd</code></td><td>Un enlace a la carpeta desde la que se lanzó</td></tr>
+<tr><td><code>cmdline</code></td><td>La orden completa</td></tr>
+<tr><td><code>environ</code></td><td>Sus variables de entorno</td></tr>
+<tr><td><code>status</code></td><td>Su estado</td></tr>
+<tr><td><code>fd/</code></td><td>Los ficheros que tiene abiertos</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Paquetes y red" data-resumen="Qué hay instalado, de qué paquete es un fichero y qué puertos están abiertos" id="paquetes">
+<h2>Paquetes y red</h2>
+<p class="intro">Los paquetes se preguntan de una forma en Debian y Ubuntu, y de otra en Red Hat y las que vienen de ella.</p>
+<h3>Paquetes</h3>
+<table data-tapa="2,3" data-tapa-t="Tapar las órdenes">
+<thead><tr><th>Para qué</th><th>Debian</th><th>Red Hat</th></tr></thead>
+<tbody>
+<tr><td>Ver todos los instalados</td><td><code>dpkg -l</code></td><td><code>rpm -qa</code></td></tr>
+<tr><td>Información de uno</td><td><code>dpkg -s paquete</code></td><td><code>rpm -qi paquete</code></td></tr>
+<tr><td>Qué ficheros ha puesto</td><td><code>dpkg -L paquete</code></td><td><code>rpm -ql paquete</code></td></tr>
+<tr><td>De qué paquete es un fichero</td><td><code>dpkg -S /ruta</code></td><td><code>rpm -qf /ruta</code></td></tr>
+<tr><td>Buscar en los repositorios</td><td><code>apt-cache search texto</code></td><td><code>yum search texto</code></td></tr>
+<tr><td>Información de uno del repositorio</td><td><code>apt-cache show paquete</code></td><td><code>yum info paquete</code></td></tr>
+</tbody>
+</table>
+<ul>
+<li>En <code>dpkg -l</code>, <code>ii</code> es instalado, y <code>rc</code>, desinstalado pero con su configuración todavía en el equipo.</li>
+<li><code>apt-cache depends</code> dice qué necesita un paquete, y <code>apt-cache rdepends</code>, quién lo necesita a él.</li>
+<li>Los <code>.deb</code> que se descargan se quedan en <code>/var/cache/apt/archives/</code>.</li>
+</ul>
+<h3>Red</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué dice">
+<thead><tr><th>Orden</th><th>Qué dice</th></tr></thead>
+<tbody>
+<tr><td><code>ifconfig -a</code></td><td>Todas las interfaces y sus direcciones</td></tr>
+<tr><td><code>netstat -plnt</code></td><td>Los puertos TCP que están escuchando y qué programa los tiene</td></tr>
+<tr><td><code>netstat -atu</code></td><td>Todas las conexiones TCP y UDP</td></tr>
+<tr><td><code>route</code></td><td>La tabla de rutas</td></tr>
+<tr><td><code>arp</code></td><td>Las direcciones MAC que conoce</td></tr>
+<tr><td><code>cat /etc/resolv.conf</code></td><td>Qué servidor DNS usa</td></tr>
+<tr><td><code>cat /etc/hosts</code></td><td>Los nombres puestos a mano</td></tr>
+<tr><td><code>iptables -L</code></td><td>Las reglas del cortafuegos</td></tr>
+<tr><td><code>nmcli dev show eth0</code></td><td>Los datos de una interfaz, si la lleva NetworkManager</td></tr>
+<tr><td><code>nmcli dev wifi list</code></td><td>Las redes wifi que se ven</td></tr>
+<tr><td><code>tcpdump</code></td><td>Captura los paquetes que pasan</td></tr>
+<tr><td><code>iftop</code> e <code>iptraf</code></td><td>El tráfico, mientras ocurre</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Registros" data-resumen="Dónde se guardan los mensajes del sistema, los niveles, la rotación y journalctl" id="registros">
+<h2>Registros</h2>
+<p class="intro">Cuando algo falla, casi siempre ha dejado un mensaje. Hay dos sistemas que los guardan, y suelen convivir: rsyslog, en ficheros de texto, y journald, en uno binario.</p>
+<h3>Los ocho niveles</h3>
+<p>Del 0, el más grave, al 7:</p>
+<table data-tapa="2" data-tapa-t="Tapar el nombre">
+<thead><tr><th>Nivel</th><th>Nombre</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><code>emerg</code></td></tr>
+<tr><td>1</td><td><code>alert</code></td></tr>
+<tr><td>2</td><td><code>crit</code></td></tr>
+<tr><td>3</td><td><code>err</code></td></tr>
+<tr><td>4</td><td><code>warning</code></td></tr>
+<tr><td>5</td><td><code>notice</code></td></tr>
+<tr><td>6</td><td><code>info</code></td></tr>
+<tr><td>7</td><td><code>debug</code></td></tr>
+</tbody>
+</table>
+<h3>rsyslog</h3>
+<p>Se configura en <code>/etc/rsyslog.conf</code>. Cada línea dice <b>de quién</b>, <b>desde qué nivel</b> y <b>qué hacer</b> con el mensaje:</p>
+<pre class="explicado" data-lang="texto">mail.*            /var/log/maillog      § Todo lo del correo, a ese fichero.
+uucp,news.crit    /var/log/spooler      § Dos orígenes a la vez, de `crit` hacia arriba.
+*.emerg           *                     § Las emergencias de cualquiera, a la pantalla de todos.
+auth.info         @192.168.1.10         § Los accesos, a otro servidor.</pre>
+<p>El nivel es un mínimo: <code>crit</code> incluye también <code>alert</code> y <code>emerg</code>. Algunos orígenes son <code>auth</code>, <code>cron</code>, <code>daemon</code>, <code>kern</code>, <code>mail</code>, <code>user</code> y de <code>local0</code> a <code>local7</code>, que están libres para tus programas.</p>
+<p>Para enviar un mensaje a mano: <code>logger -p mail.info "Esto es una prueba"</code>. Entre equipos usa el puerto 514.</p>
+<h3>Dónde mirar</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué tiene">
+<thead><tr><th>Fichero</th><th>Qué tiene</th></tr></thead>
+<tbody>
+<tr><td><code>/var/log/auth.log</code></td><td>Los accesos y el uso de <code>sudo</code>. En Red Hat es <code>/var/log/secure</code></td></tr>
+<tr><td><code>/var/log/syslog</code> o <code>/var/log/messages</code></td><td>Los mensajes generales</td></tr>
+<tr><td><code>/var/log/dmesg</code></td><td>Los del núcleo. También con la orden <code>dmesg</code>, y con fecha, <code>dmesg -T</code></td></tr>
+<tr><td><code>/var/log/dpkg.log</code></td><td>Los paquetes que se instalan y se quitan</td></tr>
+</tbody>
+</table>
+<p>Otros son binarios y necesitan su comando:</p>
+<table>
+<thead><tr><th>Fichero</th><th>Se lee con</th><th>Qué tiene</th></tr></thead>
+<tbody>
+<tr><td><code>/var/log/wtmp</code></td><td><code>last</code></td><td>Las sesiones</td></tr>
+<tr><td><code>/var/log/btmp</code></td><td><code>lastb</code></td><td>Los intentos fallidos</td></tr>
+<tr><td><code>/var/log/lastlog</code></td><td><code>lastlog</code></td><td>La última vez de cada usuario</td></tr>
+<tr><td><code>/run/utmp</code></td><td><code>who</code></td><td>Quién está conectado ahora</td></tr>
+</tbody>
+</table>
+<h3>Que no crezcan sin fin</h3>
+<p>De eso se encarga <code>logrotate</code>: cada cierto tiempo cambia de nombre el fichero (<code>syslog.1</code>, <code>syslog.2.gz</code>…), lo comprime y borra los más viejos. Lo general está en <code>/etc/logrotate.conf</code> y lo de cada servicio, en <code>/etc/logrotate.d/</code>.</p>
+<h3>journalctl</h3>
+<p>Con systemd, los mensajes del núcleo, del arranque y de los servicios van a parar al mismo sitio y se consultan con una sola orden:</p>
+<table data-tapa="2" data-tapa-t="Tapar qué enseña">
+<thead><tr><th>Orden</th><th>Qué enseña</th></tr></thead>
+<tbody>
+<tr><td><code>journalctl</code></td><td>Todo, por páginas</td></tr>
+<tr><td><code>journalctl -e</code></td><td>Lo mismo, empezando por el final</td></tr>
+<tr><td><code>journalctl -f</code></td><td>Los mensajes según van llegando</td></tr>
+<tr><td><code>journalctl -n 50</code></td><td>Los 50 últimos</td></tr>
+<tr><td><code>journalctl -u ssh</code></td><td>Los de un servicio</td></tr>
+<tr><td><code>journalctl -k</code></td><td>Los del núcleo</td></tr>
+<tr><td><code>journalctl -p err</code></td><td>De ese nivel hacia arriba</td></tr>
+<tr><td><code>journalctl -b</code></td><td>Desde el último arranque. Con <code>-b -1</code>, el anterior</td></tr>
+<tr><td><code>journalctl --list-boots</code></td><td>Qué arranques hay guardados</td></tr>
+<tr><td><code>journalctl --since "2 hour ago"</code></td><td>Desde hace dos horas. También <code>"yesterday"</code> o <code>"17:00"</code>, y <code>--until</code> para el final</td></tr>
+<tr><td><code>journalctl _PID=1234</code></td><td>Los de un proceso. <code>_UID=</code> para un usuario</td></tr>
+</tbody>
+</table>
+<p>En <code>/etc/systemd/journald.conf</code> se decide si se guardan:</p>
+<table>
+<thead><tr><th><code>Storage=</code></th><th>Dónde quedan</th></tr></thead>
+<tbody>
+<tr><td><code>persistent</code></td><td>En el disco, en <code>/var/log/journal</code>. Siguen ahí al reiniciar</td></tr>
+<tr><td><code>volatile</code></td><td>En memoria, en <code>/run/log/journal</code>. Se pierden al reiniciar</td></tr>
+<tr><td><code>auto</code></td><td>En el disco si existe esa carpeta, y si no, en memoria. Es lo normal</td></tr>
+</tbody>
+</table>
+<p><code>SystemMaxUse=50M</code> limita cuánto pueden ocupar.</p>
+</section>
+<section class="tema" data-corto="Procesos" data-resumen="Verlos, pasarlos a segundo plano, darles prioridad y enviarles señales" id="procesos">
+<h2>Procesos</h2>
+<p class="intro">Un proceso es un programa en marcha. Cada uno tiene un número, el PID, y un padre, que es el proceso que lo ha creado.</p>
+<dl>
+<div><dt>PID</dt><dd>El número del proceso.</dd></div>
+<div><dt>PPID</dt><dd>El número de su padre.</dd></div>
+<div><dt>init o systemd</dt><dd>El primero de todos, con el PID 1. Adopta a los que se quedan sin padre.</dd></div>
+<div><dt>daemon</dt><dd>Un proceso que se queda en segundo plano para dar un servicio.</dd></div>
+<div><dt>zombi</dt><dd>Ya ha terminado, pero sigue en la lista hasta que su padre lea cómo ha acabado.</dd></div>
+</dl>
+<h3>Verlos</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué hace">
+<thead><tr><th>Orden</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>ps aux</code></td><td>Todos, de todos los usuarios, con lo que consumen</td></tr>
+<tr><td><code>ps -ef</code></td><td>Todos, con su padre</td></tr>
+<tr><td><code>ps ax -o pid,user,comm</code></td><td>Todos, solo con esas columnas</td></tr>
+<tr><td><code>ps aux --sort=-pcpu</code></td><td>Todos, primero los que más procesador gastan</td></tr>
+<tr><td><code>ps -C bash</code></td><td>Los que se llaman así</td></tr>
+<tr><td><code>ps --ppid 1234</code></td><td>Los hijos de ese proceso</td></tr>
+<tr><td><code>pstree</code></td><td>En forma de árbol</td></tr>
+<tr><td><code>pidof bash</code></td><td>Solo los números de los que se llaman exactamente así</td></tr>
+<tr><td><code>pgrep -l ba</code></td><td>Los que tienen ese texto en el nombre</td></tr>
+<tr><td><code>top</code> y <code>htop</code></td><td>La lista, actualizándose</td></tr>
+</tbody>
+</table>
+<p>Dentro de <code>top</code>, <code>k</code> mata un proceso, <code>r</code> le cambia la prioridad y <code>h</code> enseña la ayuda. Con <code>top -p 1234</code> solo sale ese.</p>
+<p>En un script, <code>$$</code> es el PID del propio script, <code>$PPID</code> el de su padre y <code>$!</code> el del último que has lanzado en segundo plano.</p>
+<h3>¿Quién está usando esto?</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué responde">
+<thead><tr><th>Orden</th><th>Qué responde</th></tr></thead>
+<tbody>
+<tr><td><code>lsof /var/log/syslog</code></td><td>Quién tiene abierto ese fichero</td></tr>
+<tr><td><code>lsof -p 1234</code></td><td>Qué ficheros tiene abiertos ese proceso</td></tr>
+<tr><td><code>lsof -u alumno</code></td><td>Qué ficheros tiene abiertos ese usuario</td></tr>
+<tr><td><code>fuser -vm /media/DATOS</code></td><td>Quién está usando ese disco</td></tr>
+<tr><td><code>fuser -km /media/DATOS</code></td><td>Los mata a todos</td></tr>
+<tr><td><code>sudo fuser -n tcp 21</code></td><td>Quién tiene abierto el puerto 21</td></tr>
+</tbody>
+</table>
+<p>Es lo que hace falta cuando un disco no se deja desmontar o un puerto ya está ocupado.</p>
+<h3>Primer y segundo plano</h3>
+<pre class="nocopy"><code>   orden              orden &amp;
+     |                   |
+     v                   v
++----------+        +----------+
+|  primer  |&lt;--fg---| segundo  |
+|  plano   |        |  plano   |
++----------+        +----------+
+   |    ^                ^
+Ctrl+Z  | fg             | bg
+   v    |                |
++----------+             |
+| detenido |-------------+
++----------+</code></pre>
+<table data-tapa="2" data-tapa-t="Tapar qué hace">
+<thead><tr><th>Orden</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>orden &amp;</code></td><td>La lanza en segundo plano</td></tr>
+<tr><td><kbd>Ctrl + Z</kbd></td><td>Detiene la que está en primer plano, sin cerrarla</td></tr>
+<tr><td><kbd>Ctrl + C</kbd></td><td>La cierra</td></tr>
+<tr><td><code>jobs</code></td><td>Las de esta sesión, con su número de tarea</td></tr>
+<tr><td><code>fg 1</code></td><td>Trae la tarea 1 al primer plano. También <code>%1</code></td></tr>
+<tr><td><code>bg 1</code></td><td>La que estaba detenida sigue en segundo plano</td></tr>
+<tr><td><code>nohup orden &amp;</code></td><td>No se cierra al salir de la sesión</td></tr>
+</tbody>
+</table>
+<div class="trampa"><b>El número de <code>jobs</code> no es el PID.</b> <code>fg 1</code> y <code>bg 1</code> usan el número de tarea, el que sale entre corchetes. Con <code>jobs -p</code> se ven los PID.</div>
+<h3>Prioridad</h3>
+<p>El valor <em>nice</em> va de <b>−20</b>, la prioridad más alta, a <b>19</b>, la más baja. Lo normal es 0.</p>
+<pre data-lang="bash"><code>nice -n 10 ./copia.sh      # lo lanza con menos prioridad
+renice -n 5 -p 1234        # se la cambia a uno que ya está en marcha</code></pre>
+<p>Un usuario normal solo puede bajar la prioridad de sus procesos. Subirla, o usar números negativos, es cosa de root.</p>
+<h3>Señales</h3>
+<p>Matar un proceso es enviarle una señal. Hay varias:</p>
+<table data-tapa="3" data-tapa-t="Tapar qué hace">
+<thead><tr><th>Número</th><th>Nombre</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td>15</td><td><code>SIGTERM</code></td><td>Le pide que termine y cierre bien sus ficheros. Puede ignorarla. Es la que se envía si no dices otra</td></tr>
+<tr><td>9</td><td><code>SIGKILL</code></td><td>Lo termina a la fuerza. No puede ignorarla</td></tr>
+<tr><td>2</td><td><code>SIGINT</code></td><td>La que envía <kbd>Ctrl + C</kbd></td></tr>
+<tr><td>20</td><td><code>SIGTSTP</code></td><td>La que envía <kbd>Ctrl + Z</kbd>: lo detiene. Puede ignorarla</td></tr>
+<tr><td>19</td><td><code>SIGSTOP</code></td><td>Lo detiene y no puede ignorarla</td></tr>
+<tr><td>18</td><td><code>SIGCONT</code></td><td>Uno detenido continúa</td></tr>
+</tbody>
+</table>
+<pre data-lang="bash"><code>kill 1234                  # la 15, a ese PID
+kill -9 1234               # la 9
+killall geany              # a todos los que se llaman así
+killall -i geany           # preguntando antes
+pkill -9 -u alumno gea     # a los de ese usuario que tienen ese texto en el nombre
+kill -l                    # la lista de todas</code></pre>
+<div class="clave"><b>Primero la 15 y, si no hace caso, la 9.</b> Con la 9 no le da tiempo a guardar nada.</div>
+</section>
+<section class="tema" data-corto="Servicios y arranque" data-resumen="SysV, systemd, los niveles de ejecución, systemctl y cuánto tarda en arrancar" id="servicios">
+<h2>Servicios y arranque</h2>
+<p class="intro">Los servicios son procesos que trabajan en segundo plano. Antes los arrancaba SysV, uno detrás de otro. Ahora lo hace systemd, varios a la vez.</p>
+<table data-tapa="2,3" data-tapa-t="Tapar las respuestas">
+<thead><tr><th></th><th>SysV</th><th>systemd</th></tr></thead>
+<tbody>
+<tr><td>Arranca los servicios</td><td>De uno en uno, por orden</td><td>En paralelo, según sus dependencias</td></tr>
+<tr><td>Dónde están</td><td>Scripts en <code>/etc/init.d/</code></td><td><em>Units</em> en <code>/lib/systemd/system/</code> y <code>/etc/systemd/system/</code></td></tr>
+<tr><td>Qué decide cuáles arrancan</td><td>El nivel de ejecución</td><td>El target</td></tr>
+<tr><td>Iniciar uno</td><td><code>service ssh start</code></td><td><code>systemctl start ssh</code></td></tr>
+<tr><td>Que arranque con el equipo</td><td><code>update-rc.d ssh defaults</code></td><td><code>systemctl enable ssh</code></td></tr>
+</tbody>
+</table>
+<p>systemd entiende en parte lo antiguo: <code>service</code> sigue funcionando, pero por dentro llama a <code>systemctl</code>.</p>
+<h3>systemctl</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué hace">
+<thead><tr><th>Orden</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>systemctl status ssh</code></td><td>Cómo está y sus últimos mensajes</td></tr>
+<tr><td><code>systemctl start ssh</code></td><td>Lo inicia</td></tr>
+<tr><td><code>systemctl stop ssh</code></td><td>Lo para</td></tr>
+<tr><td><code>systemctl restart ssh</code></td><td>Lo para y lo inicia</td></tr>
+<tr><td><code>systemctl reload ssh</code></td><td>Vuelve a leer su configuración sin pararlo</td></tr>
+<tr><td><code>systemctl enable ssh</code></td><td>Se iniciará al arrancar</td></tr>
+<tr><td><code>systemctl disable ssh</code></td><td>No se iniciará al arrancar</td></tr>
+<tr><td><code>systemctl is-active ssh</code></td><td>¿Está en marcha?</td></tr>
+<tr><td><code>systemctl is-enabled ssh</code></td><td>¿Se inicia al arrancar?</td></tr>
+<tr><td><code>systemctl --failed</code></td><td>Los que han fallado</td></tr>
+<tr><td><code>systemctl list-units --type=service</code></td><td>Los que están activos. Con <code>--all</code>, todos</td></tr>
+</tbody>
+</table>
+<div class="trampa"><b><code>enable</code> no lo inicia ahora.</b> Solo lo deja preparado para el próximo arranque. Y <code>start</code> lo inicia ahora, pero no se acuerda al reiniciar. Casi siempre hacen falta los dos.</div>
+<p><code>is-enabled</code> también puede contestar <code>static</code>: ese servicio no se puede habilitar, lo inicia otro o tú a mano.</p>
+<h3>Dependencias</h3>
+<table>
+<thead><tr><th>En la <em>unit</em></th><th>Qué significa</th></tr></thead>
+<tbody>
+<tr><td><code>Requires</code></td><td>Lo necesita. Si el otro falla, este no se inicia</td></tr>
+<tr><td><code>Wants</code></td><td>Le vendría bien. Si el otro falla, este sigue</td></tr>
+<tr><td><code>Before</code> y <code>After</code></td><td>Solo el orden, si van a iniciarse los dos</td></tr>
+</tbody>
+</table>
+<p><code>systemctl list-dependencies cron</code> enseña qué necesita <code>cron</code>, y con <code>--reverse</code>, quién lo necesita a él.</p>
+<h3>Niveles de ejecución y targets</h3>
+<table data-tapa="2,3" data-tapa-t="Tapar las respuestas">
+<thead><tr><th>Nivel</th><th>Qué es</th><th>Target</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>Apagado</td><td><code>poweroff.target</code></td></tr>
+<tr><td>1</td><td>Un solo usuario, sin red. Para reparar</td><td><code>rescue.target</code></td></tr>
+<tr><td>3</td><td>Varios usuarios y red, sin escritorio</td><td><code>multi-user.target</code></td></tr>
+<tr><td>5</td><td>Lo mismo, con escritorio</td><td><code>graphical.target</code></td></tr>
+<tr><td>6</td><td>Reinicio</td><td><code>reboot.target</code></td></tr>
+</tbody>
+</table>
+<p>En SysV, el 2 es varios usuarios sin red y el 4 no se usa. En systemd, los dos llevan a <code>multi-user.target</code>.</p>
+<table>
+<thead><tr><th>Para qué</th><th>SysV</th><th>systemd</th></tr></thead>
+<tbody>
+<tr><td>Ver el actual, o el del arranque</td><td><code>runlevel</code></td><td><code>systemctl get-default</code></td></tr>
+<tr><td>Cambiar ahora</td><td><code>init 3</code></td><td><code>systemctl isolate multi-user.target</code></td></tr>
+<tr><td>Cambiar el del arranque</td><td>En <code>/etc/inittab</code></td><td><code>systemctl set-default multi-user.target</code></td></tr>
+</tbody>
+</table>
+<h3>Las carpetas <code>rcX.d</code></h3>
+<p>En SysV hay una por nivel, de <code>/etc/rc0.d</code> a <code>/etc/rc6.d</code>, con enlaces a los scripts de <code>/etc/init.d/</code>. El nombre lo dice todo:</p>
+<table>
+<thead><tr><th>Parte de <code>S20ssh</code></th><th>Qué es</th></tr></thead>
+<tbody>
+<tr><td><code>S</code></td><td>Al entrar en ese nivel, se inicia. Con <code>K</code>, se para</td></tr>
+<tr><td><code>20</code></td><td>El orden: primero los números más bajos</td></tr>
+<tr><td><code>ssh</code></td><td>El servicio</td></tr>
+</tbody>
+</table>
+<p><code>update-rc.d</code> crea esos enlaces y <code>update-rc.d -n</code> solo enseña lo que haría. En Red Hat, lo mismo se hace con <code>chkconfig</code>.</p>
+<h3>¿Qué hace que tarde en arrancar?</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué dice">
+<thead><tr><th>Orden</th><th>Qué dice</th></tr></thead>
+<tbody>
+<tr><td><code>systemd-analyze time</code></td><td>Cuánto ha tardado el núcleo y cuánto los servicios</td></tr>
+<tr><td><code>systemd-analyze blame</code></td><td>Los servicios, del que más tarda al que menos</td></tr>
+<tr><td><code>systemd-analyze critical-chain</code></td><td>La cadena de los que han hecho esperar a los demás</td></tr>
+<tr><td><code>systemd-analyze plot &gt; arranque.svg</code></td><td>Un dibujo con todo</td></tr>
+</tbody>
+</table>
+<h3>Apagar</h3>
+<table>
+<thead><tr><th>Para qué</th><th>Con systemd</th><th>De siempre</th></tr></thead>
+<tbody>
+<tr><td>Apagar</td><td><code>systemctl poweroff</code></td><td><code>poweroff</code> o <code>shutdown -h now</code></td></tr>
+<tr><td>Reiniciar</td><td><code>systemctl reboot</code></td><td><code>reboot</code> o <code>shutdown -r now</code></td></tr>
+<tr><td>Suspender</td><td><code>systemctl suspend</code></td><td><code>pm-suspend</code></td></tr>
+<tr><td>Hibernar</td><td><code>systemctl hibernate</code></td><td><code>pm-hibernate</code></td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Información del sistema" data-grupo="Windows" data-grupo-texto="Lo mismo, con sus herramientas." data-resumen="Los monitores, el visor de eventos y las variables de entorno" id="windows">
+<h2>Información del sistema</h2>
+<p class="intro">Hay una herramienta para cada pregunta, y casi todas vienen instaladas.</p>
+<table data-tapa="2" data-tapa-t="Tapar para qué sirve">
+<thead><tr><th>Herramienta</th><th>Para qué sirve</th></tr></thead>
+<tbody>
+<tr><td>Monitor de recursos</td><td>Qué procesos usan el procesador, la memoria, el disco y la red, y qué puertos están abiertos</td></tr>
+<tr><td>Monitor de confiabilidad</td><td>Un calendario con los fallos, los cierres inesperados y las actualizaciones</td></tr>
+<tr><td>Monitor de rendimiento</td><td>Gráficas con cientos de contadores a elegir</td></tr>
+<tr><td><code>msinfo32</code></td><td>Un resumen del equipo</td></tr>
+<tr><td>Visor de eventos</td><td>Los registros, como <code>/var/log</code> en Linux</td></tr>
+<tr><td>Sysinternals</td><td>Herramientas avanzadas de Microsoft: Process Explorer, Autoruns, RAMMap</td></tr>
+<tr><td>CPU-Z y AIDA64</td><td>De otros fabricantes: el hardware con mucho detalle y, la segunda, las temperaturas</td></tr>
+</tbody>
+</table>
+<h3>Contadores que conviene mirar</h3>
+<table>
+<thead><tr><th>Contador</th><th>Qué mide</th></tr></thead>
+<tbody>
+<tr><td>Procesador, % de tiempo de procesador</td><td>Cuánto trabaja</td></tr>
+<tr><td>Memoria, Mbytes disponibles</td><td>Cuánta queda</td></tr>
+<tr><td>Memoria, Páginas/s</td><td>Cuántas veces tiene que ir al disco porque no cabe en memoria</td></tr>
+<tr><td>Disco físico, Longitud actual de la cola</td><td>Cuántas peticiones están esperando</td></tr>
+<tr><td>Disco lógico, % de espacio disponible</td><td>Cuánto sitio queda</td></tr>
+<tr><td>Interfaz de red, Total de bytes/s</td><td>Lo que entra y sale</td></tr>
+</tbody>
+</table>
+<h3>Visor de eventos</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué guarda">
+<thead><tr><th>Registro</th><th>Qué guarda</th></tr></thead>
+<tbody>
+<tr><td>Aplicación</td><td>Lo que cuentan los programas, por ejemplo cuando uno falla</td></tr>
+<tr><td>Seguridad</td><td>Los inicios de sesión, buenos y malos, y el uso de ficheros si se audita</td></tr>
+<tr><td>Instalación</td><td>Programas, características y actualizaciones</td></tr>
+<tr><td>Sistema</td><td>Los componentes de Windows, como un controlador que falla al arrancar</td></tr>
+</tbody>
+</table>
+<p>Se pueden filtrar, guardar como vistas y limitar de tamaño. Con un Windows Server, todos los equipos pueden enviar los suyos al servidor.</p>
+<h3>Variables de entorno</h3>
+<table>
+<thead><tr><th>Variable</th><th>Qué vale</th></tr></thead>
+<tbody>
+<tr><td><code>%userprofile%</code></td><td>La carpeta del usuario</td></tr>
+<tr><td><code>%username%</code> y <code>%computername%</code></td><td>El usuario y el equipo</td></tr>
+<tr><td><code>%windir%</code> o <code>%systemroot%</code></td><td>La carpeta de Windows</td></tr>
+<tr><td><code>%programfiles%</code> y <code>%programdata%</code></td><td>Los programas y sus datos</td></tr>
+<tr><td><code>%tmp%</code></td><td>Los temporales</td></tr>
+<tr><td><code>%number_of_processors%</code></td><td>Cuántos procesadores hay</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Procesos y servicios" data-resumen="El administrador de tareas, tasklist, taskkill, los servicios y sc" id="win-procesos">
+<h2>Procesos y servicios en Windows</h2>
+<p class="intro">Con ventanas, el Administrador de tareas y la herramienta Servicios. En la consola, <code>tasklist</code>, <code>taskkill</code> y <code>sc</code>.</p>
+<h3>Administrador de tareas</h3>
+<p>Se abre con <kbd>Ctrl + Mayús + Esc</kbd> o ejecutando <code>taskmgr</code>.</p>
+<table data-tapa="2" data-tapa-t="Tapar para qué sirve">
+<thead><tr><th>Pestaña</th><th>Para qué sirve</th></tr></thead>
+<tbody>
+<tr><td>Procesos</td><td>Ver las aplicaciones y lo que hay detrás, y cerrarlas</td></tr>
+<tr><td>Rendimiento</td><td>Las gráficas de procesador, memoria, disco y red</td></tr>
+<tr><td>Inicio</td><td>Qué se abre al arrancar. Se puede deshabilitar</td></tr>
+<tr><td>Usuarios</td><td>Qué gasta cada uno, y cerrarle la sesión</td></tr>
+<tr><td>Detalles</td><td>Cada proceso con su PID: finalizar también a sus hijos, cambiarle la prioridad o elegir en qué núcleos trabaja</td></tr>
+<tr><td>Servicios</td><td>Iniciarlos y pararlos, y ver con qué proceso van</td></tr>
+</tbody>
+</table>
+<h3>En la consola</h3>
+<table data-tapa="2" data-tapa-t="Tapar qué hace">
+<thead><tr><th>Orden</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>tasklist</code></td><td>Los procesos. Con <code>/v</code>, más detalles</td></tr>
+<tr><td><code>tasklist /svc</code></td><td>Qué servicios hay en cada proceso</td></tr>
+<tr><td><code>tasklist /m archivo.dll</code></td><td>Quién usa ese módulo</td></tr>
+<tr><td><code>tasklist /fo csv</code></td><td>La lista en otro formato: <code>table</code>, <code>list</code> o <code>csv</code></td></tr>
+<tr><td><code>taskkill /pid 1234</code></td><td>Termina ese proceso. Con <code>/f</code>, a la fuerza</td></tr>
+<tr><td><code>taskkill /im chrome.exe</code></td><td>Termina todos los que se llaman así. Admite <code>chrome*</code></td></tr>
+<tr><td><code>start /low notepad.exe</code></td><td>Lo lanza con prioridad baja</td></tr>
+</tbody>
+</table>
+<h3>Servicios</h3>
+<p>De cada servicio interesan cuatro cosas:</p>
+<dl>
+<div><dt>Estado</dt><dd>En ejecución, detenido o en pausa.</dd></div>
+<div><dt>Tipo de inicio</dt><dd><b>Automático</b>, al arrancar. <b>Automático retrasado</b>, cuando ya ha cargado todo lo demás. <b>Manual</b>, si lo pide alguien. <b>Deshabilitado</b>, nunca.</dd></div>
+<div><dt>Iniciar sesión como</dt><dd>Con qué cuenta trabaja. Si alguien entra por un fallo del servicio, tendrá los permisos de esa cuenta.</dd></div>
+<div><dt>Recuperación</dt><dd>Qué hacer si falla: reiniciar el servicio, reiniciar el equipo o ejecutar un programa.</dd></div>
+</dl>
+<table data-tapa="2" data-tapa-t="Tapar qué hace">
+<thead><tr><th>Orden</th><th>Qué hace</th></tr></thead>
+<tbody>
+<tr><td><code>sc query</code></td><td>Los servicios en ejecución</td></tr>
+<tr><td><code>sc qc nombre</code></td><td>La configuración de uno</td></tr>
+<tr><td><code>sc start nombre</code></td><td>Lo inicia</td></tr>
+<tr><td><code>sc stop nombre</code></td><td>Lo para</td></tr>
+<tr><td><code>sc pause nombre</code> y <code>sc continue nombre</code></td><td>Lo pone en pausa y lo reanuda</td></tr>
+<tr><td><code>sc config nombre opción= valor</code></td><td>Le cambia una opción</td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Linux y Windows" data-grupo="Repaso" data-grupo-texto="Una tabla para comparar y un test." data-resumen="La misma tarea en los dos sistemas" id="comparar">
+<h2>Linux y Windows</h2>
+<p class="intro">La pregunta es la misma. Cambia cómo se escribe.</p>
+<table data-tapa="2,3" data-tapa-t="Tapar las órdenes">
+<thead><tr><th>Para qué</th><th>Linux</th><th>Windows</th></tr></thead>
+<tbody>
+<tr><td>Ver los procesos</td><td><code>ps aux</code></td><td><code>tasklist</code></td></tr>
+<tr><td>Verlos mientras cambian</td><td><code>top</code></td><td>Administrador de tareas</td></tr>
+<tr><td>Terminar uno por su número</td><td><code>kill 1234</code></td><td><code>taskkill /pid 1234</code></td></tr>
+<tr><td>Terminarlo a la fuerza</td><td><code>kill -9 1234</code></td><td><code>taskkill /pid 1234 /f</code></td></tr>
+<tr><td>Terminarlos por el nombre</td><td><code>killall geany</code></td><td><code>taskkill /im geany.exe</code></td></tr>
+<tr><td>Lanzarlo con menos prioridad</td><td><code>nice -n 10 programa</code></td><td><code>start /low programa</code></td></tr>
+<tr><td>Iniciar un servicio</td><td><code>systemctl start nombre</code></td><td><code>sc start nombre</code></td></tr>
+<tr><td>Parar un servicio</td><td><code>systemctl stop nombre</code></td><td><code>sc stop nombre</code></td></tr>
+<tr><td>Leer los registros</td><td><code>journalctl</code></td><td>Visor de eventos</td></tr>
+<tr><td>Resumen del equipo</td><td><code>lscpu</code>, <code>free -h</code>, <code>uname -a</code></td><td><code>msinfo32</code></td></tr>
+</tbody>
+</table>
+</section>
+<section class="tema" data-corto="Test" data-resumen="Señales, segundo plano, systemctl, registros y órdenes para escribir" id="test">
+<h2>Test</h2>
+<p class="intro">Los números de las señales y la diferencia entre <code>start</code> y <code>enable</code> son lo que más se confunde.</p>
+<div class="practica" data-ejercicios="TEST" data-examen="20"></div>
+</section>
+
+</main>
+
+<footer class="fin"><a href="index.html">Todos los apuntes</a><a href="../index.html">Ir al portfolio</a></footer>
+
+<script>
+window.PRACTICA = {
+TEST: [
+  { t: "Teoría", i: "Elige una y mira la explicación.", x: [
+    ["¿Qué señal envía `kill` si no dices ninguna?", ["La 15, `SIGTERM`", "La 9, `SIGKILL`", "La 2, `SIGINT`", "La 19, `SIGSTOP`"], 0, ""],
+    ["¿Cuál no se puede ignorar?", ["`SIGKILL`", "`SIGTERM`", "`SIGINT`", "`SIGTSTP`"], 0, "Tampoco `SIGSTOP`."],
+    ["Un proceso se ha quedado colgado y no hace caso a `kill 1234`. ¿Qué pruebas?", ["`kill -9 1234`", "`kill -18 1234`", "`renice -n 19 -p 1234`", "`fg 1234`"], 0, ""],
+    ["¿Qué le hace Ctrl + Z a la orden que está en primer plano?", ["La detiene, y se puede reanudar", "La cierra", "La pasa a segundo plano sin pararla", "La reinicia"], 0, ""],
+    ["¿Cómo sigue en segundo plano uno que está detenido?", ["Con `bg`", "Con `fg`", "Con `jobs`", "Con `nohup`"], 0, ""],
+    ["¿Qué proceso tiene siempre el PID 1?", ["`init` o `systemd`", "`bash`", "`root`", "`cron`"], 0, ""],
+    ["¿Qué es un proceso zombi?", ["Uno que ha terminado y sigue en la lista hasta que su padre lea cómo ha acabado", "Uno que no hace caso a las señales", "Uno que se ha quedado sin padre", "Uno que está detenido"], 0, ""],
+    ["¿Qué valor de `nice` da más prioridad?", ["−20", "0", "19", "20"], 0, ""],
+    ["¿Quién puede subir la prioridad de un proceso?", ["Solo root", "Su dueño", "Cualquiera", "Nadie"], 0, ""],
+    ["Has instalado un servicio y quieres que se inicie en cada arranque. ¿Qué ejecutas?", ["`systemctl enable`", "`systemctl start`", "`systemctl reload`", "`systemctl isolate`"], 0, "`enable` no lo inicia ahora. Para eso está `start`."],
+    ["¿Qué hace `systemctl reload`?", ["Vuelve a leer la configuración sin parar el servicio", "Lo para y lo inicia", "Reinicia el equipo", "Lo habilita"], 0, ""],
+    ["Un servicio lleva `Wants` y el otro falla. ¿Qué pasa?", ["El primero se inicia igual", "El primero no se inicia", "Se para todo el arranque", "Se vuelve a intentar sin fin"], 0, "Con `Requires`, no se iniciaría."],
+    ["¿Qué target equivale al nivel 3?", ["`multi-user.target`", "`graphical.target`", "`rescue.target`", "`reboot.target`"], 0, ""],
+    ["En `/etc/rc3.d` hay un enlace `K01apache2`. ¿Qué hace?", ["Para el servicio al entrar en ese nivel", "Lo inicia al entrar en ese nivel", "Lo borra", "Lo inicia el primero"], 0, ""],
+    ["En rsyslog, ¿qué guarda `mail.crit`?", ["Del correo, los mensajes `crit`, `alert` y `emerg`", "Solo los `crit` del correo", "Los `crit` de todos los programas", "Del correo, de `crit` a `debug`"], 0, ""],
+    ["¿Qué nivel es el más grave?", ["`emerg`", "`alert`", "`crit`", "`debug`"], 0, ""],
+    ["¿Con qué se leen los intentos fallidos de entrar?", ["`lastb`", "`last`", "`who`", "`lastlog`"], 0, ""],
+    ["¿Quién evita que los ficheros de registro crezcan sin fin?", ["`logrotate`", "`rsyslog`", "`cron`", "`journalctl`"], 0, ""],
+    ["En Windows, ¿qué termina a la fuerza el proceso 1234?", ["`taskkill /pid 1234 /f`", "`tasklist /pid 1234`", "`sc stop 1234`", "`taskkill /im 1234`"], 0, ""],
+    ["¿Qué herramienta de Windows enseña los fallos en un calendario?", ["El monitor de confiabilidad", "El monitor de recursos", "El visor de eventos", "`msinfo32`"], 0, ""],
+    ["¿Por qué importa con qué cuenta se ejecuta un servicio?", ["Porque quien se aproveche de un fallo tendrá los permisos de esa cuenta", "Porque decide el orden de arranque", "Porque decide su prioridad", "Porque sin contraseña no se inicia"], 0, ""]
+  ] },
+  { t: "Escríbelo tú", i: "Una sola línea, en Linux si no dice otra cosa.", cmd: [
+    ["Enseña todos los procesos de todos los usuarios, con lo que consumen", ["ps aux", "ps -aux"], ""],
+    ["Enseña los procesos que tienen `ba` en el nombre", ["pgrep -l ba", "pgrep ba", "ps aux | grep ba"], ""],
+    ["Envía la señal 9 al proceso 1234", ["kill -9 1234", "kill -KILL 1234", "kill -SIGKILL 1234", "kill -s 9 1234", "kill -s KILL 1234"], ""],
+    ["Lanza `./copia.sh` en segundo plano", ["./copia.sh &"], ""],
+    ["Averigua qué proceso tiene abierto el puerto 21", ["sudo fuser -n tcp 21", "fuser -n tcp 21", "sudo fuser 21/tcp"], ""],
+    ["Inicia el servicio `ssh`", ["systemctl start ssh", "sudo systemctl start ssh", "systemctl start ssh.service", "sudo systemctl start ssh.service", "service ssh start", "sudo service ssh start"], ""],
+    ["Haz que `cron` no se inicie al arrancar", ["systemctl disable cron", "sudo systemctl disable cron", "systemctl disable cron.service", "sudo systemctl disable cron.service"], ""],
+    ["Enseña los mensajes del servicio `ssh` con `journalctl`", ["journalctl -u ssh", "journalctl -u ssh.service", "sudo journalctl -u ssh"], ""],
+    ["Enseña los mensajes según van llegando", ["journalctl -f", "sudo journalctl -f"], ""],
+    ["Averigua qué servicios han tardado más en arrancar", ["systemd-analyze blame"], ""],
+    ["En Windows, termina todos los procesos `chrome.exe`", ["taskkill /im chrome.exe", "taskkill /im chrome.exe /f", "taskkill /f /im chrome.exe"], ""]
+  ] }
+]
+};
+</script>
+<script src="lista.js"></script>
+<script src="../assets/ascii.js"></script>
+<script src="../assets/menu.js"></script>
+<script src="../assets/apuntes.js" onerror="document.documentElement.className=''"></script>
+</body>
+</html>
