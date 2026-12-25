@@ -1,0 +1,9 @@
+{
+  // Cloudflare: publica esta carpeta y usa 404.html cuando una dirección no existe
+  "name": "andtlop",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./",
+    "not_found_handling": "404-page"
+  }
+}
